@@ -1,5 +1,5 @@
 name: VeriCall Gatekeeper CI
-run-name: "${{ (contains(github.event.head_commit.message, '[CLI-GATEKEEPER]') || startsWith(github.ref_name, 'gatekeeper/')) && '🛡️ [CLI-GATEKEEPER]' || '🛠️ [IDE-BUILDER]' }} ${{ github.event.head_commit.message || github.ref_name }}"
+run-name: "${{ startsWith(github.event.head_commit.message, '[CLI-GATEKEEPER]') && format('🛡️ {0}', github.event.head_commit.message) || (startsWith(github.ref_name, 'gatekeeper/') && format('🛡️ [CLI-GATEKEEPER] {0}', github.event.head_commit.message || github.ref_name) || format('🛠️ [IDE-BUILDER] {0}', github.event.head_commit.message || github.ref_name)) }}"
 
 on:
   push:

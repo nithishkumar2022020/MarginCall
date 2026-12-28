@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "generator": "datasets/build_datasets.py",
+  "datasets": {
+    "US_10Q": {
+      "dataset_key": "US_10Q",
+      "folder": "us_10q_sample",
+      "company_name": "Lattice Semiconductor Corporation",
+      "ticker": "LSCC",
+      "fiscal_period": "Q3 2024",
+      "public_source_citation": "U.S. SEC EDGAR Form 10-Q \u2014 Lattice Semiconductor Corporation (NASDAQ: LSCC, CIK 0000855658, Commission File No. 000-18032) for Q3 ended September 28, 2024 (referencing reported $104,918 thousand net inventories and $6,899 thousand Q3 2024 restructuring charge, scaled with deterministic forensic benchmark schedules).",
+      "pdf_path": "us_10q_sample/filing.pdf",
+      "audio_path": "us_10q_sample/audio.wav",
+      "live_question_raw_path": "us_10q_sample/live_question_16k.raw",
+      "history_jsonl_path": "us_10q_sample/history_q1_q2.jsonl",
+      "ground_truth_path": "us_10q_sample/ground_truth.json",
+      "pdf_page_count": 12,
+      "audio_synthesis_source": "deterministic_16khz_pcm16_formant_synth",
+      "artifacts": {
+        "filing_pdf_bytes": 18543,
+        "filing_pdf_sha256": "3d284402546b18890f1f58d896de00195939dd5f4e39b76d335e989d7d3ac8cc",
+        "audio_wav_bytes": 256044,
+        "audio_wav_sha256": "8e51ea19461668e3f3422dda14b5d4024e3922100df87703587c0faf1183b0b3",
+        "live_question_raw_bytes": 32000,
+        "live_question_raw_sha256": "8d285f4e3a5c990d5cc89e5f9a489f1ad55b30afd60b1eecfa62a3d1a604ac15",
+        "history_jsonl_bytes": 1362,
+        "ground_truth_json_bytes": 20166
+      }
+    },
+    "SEBI_LODR": {
+      "dataset_key": "SEBI_LODR",
+      "folder": "india_sebi_sample",
+      "company_name": "Dixon Technologies (India) Limited",
+      "ticker": "DIXON",
+      "fiscal_period": "Q2 FY25",
+      "public_source_citation": "NSE & BSE Regulation 33 SEBI (LODR) Filing \u2014 Dixon Technologies (India) Limited (NSE: DIXON, BSE: 540699, CIN L32101UP1993PLC066581) Unaudited Consolidated & Standalone Financial Results for Q2 FY25 ended September 30, 2024 (referencing reported Rs. 11,528.00 Crores / 1,152,800.00 Lakhs Q2 FY25 consolidated revenue and Rs. 420.00 Crores headline EBITDA benchmark formatted in Rs. Lakhs).",
+      "pdf_path": "india_sebi_sample/filing.pdf",
+      "audio_path": "india_sebi_sample/audio.wav",
+      "live_question_raw_path": "india_sebi_sample/live_question_16k.raw",
+      "history_jsonl_path": "india_sebi_sample/history_q1_q2.jsonl",
+      "ground_truth_path": "india_sebi_sample/ground_truth.json",
+      "pdf_page_count": 12,
+      "audio_synthesis_source": "deterministic_16khz_pcm16_formant_synth",
+      "artifacts": {
+        "filing_pdf_bytes": 15785,
+        "filing_pdf_sha256": "8fdce21cb51ac4b51cfb77a152dfa57c8b40f2b9b441b7ce8fe806228a5d3a0a",
+        "audio_wav_bytes": 256044,
+        "audio_wav_sha256": "128724fc4418b5a01bd110afeaf4ca75417389e8fe8368f5f969dcca17ffe13e",
+        "live_question_raw_bytes": 32000,
+        "live_question_raw_sha256": "8d285f4e3a5c990d5cc89e5f9a489f1ad55b30afd60b1eecfa62a3d1a604ac15",
+        "history_jsonl_bytes": 1310,
+        "ground_truth_json_bytes": 15325
+      }
+    },
+    "IPO_DRHP": {
+      "dataset_key": "IPO_DRHP",
+      "folder": "ipo_drhp_sample",
+      "company_name": "Ather Energy Limited",
+      "ticker": "ATHER",
+      "fiscal_period": "FY2024 Restated",
+      "public_source_citation": "SEBI Draft Red Herring Prospectus (DRHP, September 2024) \u2014 Ather Energy Limited (CIN U40100KA2013PLC093769) Restated Consolidated Financial Information for Fiscal 2024 (referencing exact FY24 Restated Revenue from Operations of Rs. 17,838.49M, Net Cash Flow Used in Operating Activities of -Rs. 4,441.51M, Restated Net Worth of Rs. 1,085.74M, and Quantified Contingent Liabilities of Rs. 608.00M).",
+      "pdf_path": "ipo_drhp_sample/filing.pdf",
+      "audio_path": "ipo_drhp_sample/audio.wav",
+      "live_question_raw_path": "ipo_drhp_sample/live_question_16k.raw",
+      "history_jsonl_path": "ipo_drhp_sample/history_q1_q2.jsonl",
+      "ground_truth_path": "ipo_drhp_sample/ground_truth.json",
+      "pdf_page_count": 12,
+      "audio_synthesis_source": "deterministic_16khz_pcm16_formant_synth",
+      "artifacts": {
+        "filing_pdf_bytes": 16370,
+        "filing_pdf_sha256": "efa0176f41efc60287fd15a3f44481a959064da90a6b47dc1c6d05ba230fc7e1",
+        "audio_wav_bytes": 256044,
+        "audio_wav_sha256": "3050d4f1f303038cb91d1e505200d3c227455e738a690e51fabfcbfa897eab91",
+        "live_question_raw_bytes": 32000,
+        "live_question_raw_sha256": "8d285f4e3a5c990d5cc89e5f9a489f1ad55b30afd60b1eecfa62a3d1a604ac15",
+        "history_jsonl_bytes": 1452,
+        "ground_truth_json_bytes": 19953
+      }
+    }
+  }
+}

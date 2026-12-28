@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REMOTE_NAME="${1:-origin}"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Ignore empty lines
+  [[ -z "${remote_ref:-}" ]] && continue
+  # Unused positional fields kept for git pre-push protocol clarity
+  : "${local_ref}" "${local_sha}" "${remote_sha}"
+
+  if [[ "${remote_ref}" == "refs/heads/main" ]]; then
+    echo "[pre-push] BLOCKED direct push to '${REMOTE_NAME}' (${remote_ref})." >&2
+    echo "[pre-push] VeriCall policy requires pushing to 'develop' (or 'gatekeeper/*' / 'feat/*') and opening a Pull Request from 'develop' -> 'main'." >&2
+    exit 1
+  fi
+done
+
+exit 0

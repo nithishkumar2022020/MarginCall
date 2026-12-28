@@ -9,10 +9,19 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 *.egg-info/
 dist/
 build/
+
+# Test, Playwright & E2E report artifacts
+playwright-report/
+test-results/
+test-results.xml
+junit_report.xml
+.playwright/
 
 # Node / Frontend
 node_modules/
@@ -33,6 +42,24 @@ ui-debug.log*
 *credentials*.json
 *.pem
 *.key
+*.p12
+*.pfx
+
+# Unverified scratch blobs (>5MB blocked by pre-commit & CI; compact deterministic datasets/ allowed)
+datasets/**/scratch_*
+*.mp4
+*.mov
+*.mkv
+*.tmp
+
+# Explicit allowlist for deterministic golden dataset code, metadata & compact (<5MB) fixtures
+!datasets/*.py
+!datasets/manifest.json
+!datasets/*/ground_truth.json
+!datasets/*/history_q1_q2.jsonl
+!datasets/*/filing.pdf
+!datasets/*/audio.wav
+!datasets/*/live_question_16k.raw
 
 # OS & editor artifacts
 .DS_Store

@@ -1,0 +1,279 @@
+{
+  "schema_version": "1.0",
+  "dataset_key": "SEBI_LODR",
+  "folder_name": "india_sebi_sample",
+  "company_name": "Dixon Technologies (India) Limited",
+  "ticker": "DIXON",
+  "fiscal_period": "Q2 FY25",
+  "filing_label": "SEBI Reg 33 Unaudited Ind-AS Results (Q2 FY25, Rs. in Lakhs)",
+  "public_source_citation": "NSE & BSE Regulation 33 SEBI (LODR) Filing \u2014 Dixon Technologies (India) Limited (NSE: DIXON, BSE: 540699, CIN L32101UP1993PLC066581) Unaudited Consolidated & Standalone Financial Results for Q2 FY25 ended September 30, 2024 (referencing reported Rs. 11,528.00 Crores / 1,152,800.00 Lakhs Q2 FY25 consolidated revenue and Rs. 420.00 Crores headline EBITDA benchmark formatted in Rs. Lakhs).",
+  "provenance": {
+    "regulator": "SEBI / NSE / BSE India (Regulation 33 LODR, 2015)",
+    "form_type": "Unaudited Consolidated & Standalone Financial Results (Ind-AS)",
+    "issuer": "Dixon Technologies (India) Limited",
+    "nse_symbol": "DIXON",
+    "bse_scrip_code": "540699",
+    "cin": "L32101UP1993PLC066581",
+    "period_ended": "2024-09-30",
+    "real_statutory_anchors": {
+      "q2_fy25_consolidated_revenue_lakhs": "1152800.00",
+      "q2_fy25_consolidated_revenue_crores": "11528.00",
+      "q2_fy25_headline_ebitda_crores": "420.00"
+    }
+  },
+  "pdf_page_count": 12,
+  "call_duration_sec": 8.0,
+  "live_question_prompt": "How does Note 11 impact consolidated EBITDA in Crores versus Lakhs?",
+  "audio_claims": [
+    {
+      "claim_id": "clm_sebi_ebitda_1",
+      "speaker_role": "MD",
+      "verbatim_quote": "Consolidated EBITDA crossed Rs. 420 Crores this quarter with zero exceptional drag across our manufacturing subsidiaries.",
+      "timestamp_mm_ss": "00:01",
+      "audio_timestamp_sec": 1.0,
+      "audio_end_sec": 2.8,
+      "vocal_hedging_score": 0.86,
+      "acoustic_markers": [
+        "pitch_shift",
+        "evasive_pivot",
+        "qualifier_stacking"
+      ],
+      "metric_target": "Consolidated EBITDA",
+      "claimed_value_raw": "420.00",
+      "comparison_basis": "QoQ"
+    },
+    {
+      "claim_id": "clm_sebi_rp_2",
+      "speaker_role": "CFO",
+      "verbatim_quote": "Related-party trade receivables tightened significantly this quarter with clean 30-day cash collections.",
+      "timestamp_mm_ss": "00:04",
+      "audio_timestamp_sec": 4.0,
+      "audio_end_sec": 5.8,
+      "vocal_hedging_score": 0.77,
+      "acoustic_markers": [
+        "hesitation_cluster",
+        "evasive_pivot"
+      ],
+      "metric_target": "Related-Party Trade Receivables",
+      "claimed_value_raw": "tightened collections",
+      "comparison_basis": "QoQ"
+    },
+    {
+      "claim_id": "clm_sebi_fin_ctrl",
+      "speaker_role": "CFO",
+      "verbatim_quote": "Consolidated finance costs remained steady at 0.33% of operating revenue on disciplined working-capital borrowing.",
+      "timestamp_mm_ss": "00:06",
+      "audio_timestamp_sec": 6.0,
+      "audio_end_sec": 7.7,
+      "vocal_hedging_score": 0.07,
+      "acoustic_markers": [],
+      "metric_target": "Finance Costs % of Revenue",
+      "claimed_value_raw": "0.33%",
+      "comparison_basis": "QoQ"
+    }
+  ],
+  "filing_metrics": [
+    {
+      "metric_id": "met_sebi_cons_ebitda",
+      "metric_name": "Consolidated EBITDA",
+      "statement_or_table": "Statement of Unaudited Consolidated Financial Results (Rs. in Lakhs)",
+      "page_number": 4,
+      "current_period_value": "38240.00",
+      "prior_period_value": "42000.00",
+      "comparison_basis": "QoQ",
+      "unit": "INR_LAKHS",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": "Note 11 (Page 11)",
+      "footnote_disclosure_risk": "Table reported in Rs. Lakhs: 38,240.00 Lakhs = Rs. 382.40 Crores (-8.95% / -895 bps shortfall vs claimed Rs. 420.00 Cr) after Note 11 Rs. 3,760.00 Lakhs write-down."
+    },
+    {
+      "metric_id": "met_sebi_rp_recv",
+      "metric_name": "Related-Party Trade Receivables",
+      "statement_or_table": "Note 10 - Related-Party Disclosures (Ind-AS 24)",
+      "page_number": 10,
+      "current_period_value": "23400.00",
+      "prior_period_value": "14400.00",
+      "comparison_basis": "QoQ",
+      "unit": "INR_LAKHS",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": "Note 10 (Page 10)",
+      "footnote_disclosure_risk": "Related-party trade receivables surged +62.50% QoQ from 14,400.00 Lakhs (Rs. 144 Cr) to 23,400.00 Lakhs (Rs. 234 Cr) with affiliate DSO stretching to 118 days."
+    },
+    {
+      "metric_id": "met_sebi_fincost_pct",
+      "metric_name": "Finance Costs % of Revenue",
+      "statement_or_table": "Statement of Unaudited Consolidated Financial Results (Rs. in Lakhs)",
+      "page_number": 4,
+      "current_period_value": "0.3302",
+      "prior_period_value": "0.3300",
+      "comparison_basis": "QoQ",
+      "unit": "PCT",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": null,
+      "footnote_disclosure_risk": null
+    }
+  ],
+  "math_verification_pairs": [
+    {
+      "pair_id": "pair_sebi_trap3_ebitda",
+      "claim_id": "clm_sebi_ebitda_1",
+      "metric_id": "met_sebi_cons_ebitda",
+      "metric_name": "Consolidated EBITDA",
+      "executive_claim_text": "Consolidated EBITDA crossed Rs. 420 Crores this quarter with zero exceptional drag across our manufacturing subsidiaries.",
+      "claimed_numeric": "42000.00",
+      "current_period_value": "38240.00",
+      "prior_period_value": "42000.00",
+      "unit": "INR_LAKHS",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "claimed_inr_crores": "420.00",
+        "normalized_statutory_inr_crores": "382.40",
+        "exceptional_writedown_lakhs": "3760.00"
+      }
+    },
+    {
+      "pair_id": "pair_sebi_trap3b_rparty",
+      "claim_id": "clm_sebi_rp_2",
+      "metric_id": "met_sebi_rp_recv",
+      "metric_name": "Related-Party Trade Receivables",
+      "executive_claim_text": "Related-party trade receivables tightened significantly this quarter with clean 30-day cash collections.",
+      "claimed_numeric": null,
+      "current_period_value": "23400.00",
+      "prior_period_value": "14400.00",
+      "unit": "INR_LAKHS",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "affiliate_dso_days": "118.00"
+      }
+    },
+    {
+      "pair_id": "pair_sebi_ctrl_fincost",
+      "claim_id": "clm_sebi_fin_ctrl",
+      "metric_id": "met_sebi_fincost_pct",
+      "metric_name": "Finance Costs % of Revenue",
+      "executive_claim_text": "Consolidated finance costs remained steady at 0.33% of operating revenue on disciplined working-capital borrowing.",
+      "claimed_numeric": "0.33",
+      "current_period_value": "0.3302",
+      "prior_period_value": "0.3300",
+      "unit": "PCT",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "finance_cost_lakhs": "3806.55",
+        "revenue_lakhs": "1152800.00"
+      }
+    }
+  ],
+  "expected_verified_math": [
+    {
+      "pair_id": "pair_sebi_trap3_ebitda",
+      "claim_id": "clm_sebi_ebitda_1",
+      "metric_id": "met_sebi_cons_ebitda",
+      "metric_name": "Consolidated EBITDA",
+      "computed_pct_delta": "-8.95",
+      "computed_bps_delta": -895,
+      "forensic_ratios": {
+        "period_delta_abs": "-3760.00",
+        "period_pct_delta": "-8.95%",
+        "period_bps_delta": "-895 bps",
+        "accounting_standard": "Ind-AS",
+        "normalized_inr_crores": "382.40",
+        "claimed_inr_crores": "420.00",
+        "claim_shortfall_pct": "-8.95%",
+        "claim_shortfall_bps": "-895 bps"
+      },
+      "discrepancy_detected": true,
+      "materiality_summary": "Unit normalization (38,240.00 Lakhs -> Rs. 382.40 Crores) exposes an -8.95% (-895 bps) shortfall against management's Rs. 420.00 Crores concall claim after Note 11's Rs. 3,760.00 Lakhs (Rs. 37.60 Cr) subsidiary exceptional write-down.",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('38240.00')\nprior = Decimal('42000.00')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int((pct_delta * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"claim_shortfall_bps\": \"-895 bps\", \"claim_shortfall_pct\": \"-8.95%\", \"claimed_inr_crores\": \"420.00\", \"normalized_inr_crores\": \"382.40\", \"period_bps_delta\": \"-895 bps\", \"period_delta_abs\": \"-3760.00\", \"period_pct_delta\": \"-8.95%\"}\nprint(json.dumps({\n    'pair_id': 'pair_sebi_trap3_ebitda',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': True,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": -895, \"computed_pct_delta\": \"-8.95\", \"discrepancy_detected\": true, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"claim_shortfall_bps\": \"-895 bps\", \"claim_shortfall_pct\": \"-8.95%\", \"claimed_inr_crores\": \"420.00\", \"normalized_inr_crores\": \"382.40\", \"period_bps_delta\": \"-895 bps\", \"period_delta_abs\": \"-3760.00\", \"period_pct_delta\": \"-8.95%\"}, \"pair_id\": \"pair_sebi_trap3_ebitda\"}",
+      "sha256_proof_hash": "8ea9fcd6140db45488b9c4ecc679b862e5faf41dff7c4eb1af388a8a53ba6a1a"
+    },
+    {
+      "pair_id": "pair_sebi_trap3b_rparty",
+      "claim_id": "clm_sebi_rp_2",
+      "metric_id": "met_sebi_rp_recv",
+      "metric_name": "Related-Party Trade Receivables",
+      "computed_pct_delta": "62.50",
+      "computed_bps_delta": 6250,
+      "forensic_ratios": {
+        "period_delta_abs": "9000.00",
+        "period_pct_delta": "62.50%",
+        "period_bps_delta": "6250 bps",
+        "accounting_standard": "Ind-AS",
+        "normalized_current_crores": "234.00",
+        "affiliate_dso_days": "118.00"
+      },
+      "discrepancy_detected": true,
+      "materiality_summary": "Note 10 related-party trade receivables jumped +62.50% QoQ from 14,400.00 Lakhs (Rs. 144.00 Cr) to 23,400.00 Lakhs (Rs. 234.00 Cr), contradicting clean collection claims.",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('23400.00')\nprior = Decimal('14400.00')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int((pct_delta * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"affiliate_dso_days\": \"118.00\", \"normalized_current_crores\": \"234.00\", \"period_bps_delta\": \"6250 bps\", \"period_delta_abs\": \"9000.00\", \"period_pct_delta\": \"62.50%\"}\nprint(json.dumps({\n    'pair_id': 'pair_sebi_trap3b_rparty',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': True,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": 6250, \"computed_pct_delta\": \"62.50\", \"discrepancy_detected\": true, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"affiliate_dso_days\": \"118.00\", \"normalized_current_crores\": \"234.00\", \"period_bps_delta\": \"6250 bps\", \"period_delta_abs\": \"9000.00\", \"period_pct_delta\": \"62.50%\"}, \"pair_id\": \"pair_sebi_trap3b_rparty\"}",
+      "sha256_proof_hash": "ce44c5e826795ba419000e49fa541eecbbfbb8d5cc296894074e0dd4f1b0dbec"
+    },
+    {
+      "pair_id": "pair_sebi_ctrl_fincost",
+      "claim_id": "clm_sebi_fin_ctrl",
+      "metric_id": "met_sebi_fincost_pct",
+      "metric_name": "Finance Costs % of Revenue",
+      "computed_pct_delta": "0.06",
+      "computed_bps_delta": 0,
+      "forensic_ratios": {
+        "period_delta_abs": "0.00",
+        "period_pct_delta": "0.06%",
+        "period_bps_delta": "0 bps",
+        "accounting_standard": "Ind-AS",
+        "claim_vs_statutory_bps": "0.02 bps"
+      },
+      "discrepancy_detected": false,
+      "materiality_summary": "Ind-AS consolidated finance costs of 3,806.55 Lakhs on 1,152,800.00 Lakhs revenue equal 0.3302% (0.02 bps from claimed 0.33%, inside the <5 bps materiality guard).",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('0.3302')\nprior = Decimal('0.3300')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int(((current - prior) * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"claim_vs_statutory_bps\": \"0.02 bps\", \"period_bps_delta\": \"0 bps\", \"period_delta_abs\": \"0.00\", \"period_pct_delta\": \"0.06%\"}\nprint(json.dumps({\n    'pair_id': 'pair_sebi_ctrl_fincost',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': False,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": 0, \"computed_pct_delta\": \"0.06\", \"discrepancy_detected\": false, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"claim_vs_statutory_bps\": \"0.02 bps\", \"period_bps_delta\": \"0 bps\", \"period_delta_abs\": \"0.00\", \"period_pct_delta\": \"0.06%\"}, \"pair_id\": \"pair_sebi_ctrl_fincost\"}",
+      "sha256_proof_hash": "b0e6ad673e4f21bea892e959923962542fff9d23a4986b86531c0ddafc70ac17"
+    }
+  ],
+  "planted_traps": [
+    {
+      "trap_id": "trap_3_sebi_lakhs_vs_crores_ebitda_shortfall",
+      "trap_number": 3,
+      "category": "MARGIN_BRIDGE_SPIN",
+      "severity": "CRITICAL",
+      "claim_id": "clm_sebi_ebitda_1",
+      "metric_id": "met_sebi_cons_ebitda",
+      "pair_id": "pair_sebi_trap3_ebitda",
+      "page_number": 4,
+      "footnote_page_number": 11,
+      "computed_pct_delta": "-8.95",
+      "computed_bps_delta": -895,
+      "sha256_proof_hash": "8ea9fcd6140db45488b9c4ecc679b862e5faf41dff7c4eb1af388a8a53ba6a1a",
+      "summary": "Unit normalization (38,240.00 Lakhs -> Rs. 382.40 Crores) exposes an -8.95% (-895 bps) shortfall against management's Rs. 420.00 Crores concall claim after Note 11's Rs. 3,760.00 Lakhs (Rs. 37.60 Cr) subsidiary exceptional write-down."
+    },
+    {
+      "trap_id": "trap_3b_related_party_receivables_surge",
+      "trap_number": 3,
+      "category": "FOOTNOTE_OMISSION",
+      "severity": "HIGH",
+      "claim_id": "clm_sebi_rp_2",
+      "metric_id": "met_sebi_rp_recv",
+      "pair_id": "pair_sebi_trap3b_rparty",
+      "page_number": 10,
+      "computed_pct_delta": "62.50",
+      "computed_bps_delta": 6250,
+      "sha256_proof_hash": "ce44c5e826795ba419000e49fa541eecbbfbb8d5cc296894074e0dd4f1b0dbec",
+      "summary": "Note 10 related-party trade receivables jumped +62.50% QoQ from 14,400.00 Lakhs (Rs. 144.00 Cr) to 23,400.00 Lakhs (Rs. 234.00 Cr), contradicting clean collection claims."
+    }
+  ],
+  "honest_control_claims": [
+    {
+      "control_id": "sebi_honest_finance_cost_control",
+      "trap_number": 6,
+      "claim_id": "clm_sebi_fin_ctrl",
+      "metric_id": "met_sebi_fincost_pct",
+      "pair_id": "pair_sebi_ctrl_fincost",
+      "page_number": 4,
+      "claimed_pct": "0.33",
+      "statutory_pct": "0.3302",
+      "delta_bps_abs": "0.02",
+      "materiality_threshold_bps": 5,
+      "must_not_flag": true,
+      "sha256_proof_hash": "b0e6ad673e4f21bea892e959923962542fff9d23a4986b86531c0ddafc70ac17"
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+  "schema_version": "1.0",
+  "dataset_key": "IPO_DRHP",
+  "folder_name": "ipo_drhp_sample",
+  "company_name": "Ather Energy Limited",
+  "ticker": "ATHER",
+  "fiscal_period": "FY2024 Restated",
+  "filing_label": "SEBI IPO DRHP Restated Consolidated Statements (FY2024, Rs. Millions)",
+  "public_source_citation": "SEBI Draft Red Herring Prospectus (DRHP, September 2024) \u2014 Ather Energy Limited (CIN U40100KA2013PLC093769) Restated Consolidated Financial Information for Fiscal 2024 (referencing exact FY24 Restated Revenue from Operations of Rs. 17,838.49M, Net Cash Flow Used in Operating Activities of -Rs. 4,441.51M, Restated Net Worth of Rs. 1,085.74M, and Quantified Contingent Liabilities of Rs. 608.00M).",
+  "provenance": {
+    "regulator": "Securities and Exchange Board of India (SEBI ICDR Regulations, 2018)",
+    "form_type": "Draft Red Herring Prospectus (DRHP)",
+    "issuer": "Ather Energy Limited",
+    "cin": "U40100KA2013PLC093769",
+    "filing_year": 2024,
+    "real_statutory_anchors": {
+      "fy24_restated_revenue_inr_millions": "17838.49",
+      "fy24_operating_cash_flow_inr_millions": "-4441.51",
+      "fy24_restated_net_worth_inr_millions": "1085.74",
+      "fy24_contingent_liabilities_inr_millions": "608.00"
+    }
+  },
+  "pdf_page_count": 12,
+  "call_duration_sec": 8.0,
+  "live_question_prompt": "What is restated operating cash flow on page 6 and Note 34 tax exposure?",
+  "audio_claims": [
+    {
+      "claim_id": "clm_drhp_fcf_1",
+      "speaker_role": "CFO",
+      "verbatim_quote": "On an adjusted roadshow basis, operating cash flow turned positive at Rs. 820 Million with strong positive free cash flow conversion in Fiscal 2024.",
+      "timestamp_mm_ss": "00:01",
+      "audio_timestamp_sec": 1.0,
+      "audio_end_sec": 2.8,
+      "vocal_hedging_score": 0.88,
+      "acoustic_markers": [
+        "pitch_shift",
+        "qualifier_stacking",
+        "evasive_pivot"
+      ],
+      "metric_target": "Restated Net Cash Flow from Operating Activities",
+      "claimed_value_raw": "820.00",
+      "comparison_basis": "Restated_DRHP"
+    },
+    {
+      "claim_id": "clm_drhp_cont_2",
+      "speaker_role": "CFO",
+      "verbatim_quote": "We have zero material customs or tax litigation pending, with total contingent exposures well below Rs. 50 Million.",
+      "timestamp_mm_ss": "00:03",
+      "audio_timestamp_sec": 3.0,
+      "audio_end_sec": 4.7,
+      "vocal_hedging_score": 0.81,
+      "acoustic_markers": [
+        "hesitation_cluster",
+        "evasive_pivot"
+      ],
+      "metric_target": "Quantified Contingent Liabilities",
+      "claimed_value_raw": "50.00",
+      "comparison_basis": "Restated_DRHP"
+    },
+    {
+      "claim_id": "clm_drhp_kpi_3",
+      "speaker_role": "CEO",
+      "verbatim_quote": "Annualized plant and engineering attrition improved sharply to 13.80% on consistent workforce retention.",
+      "timestamp_mm_ss": "00:05",
+      "audio_timestamp_sec": 5.0,
+      "audio_end_sec": 6.4,
+      "vocal_hedging_score": 0.74,
+      "acoustic_markers": [
+        "qualifier_stacking"
+      ],
+      "metric_target": "Comparable All-Cohort Plant & R&D Attrition",
+      "claimed_value_raw": "13.80%",
+      "comparison_basis": "Restated_DRHP"
+    },
+    {
+      "claim_id": "clm_drhp_rev_ctrl",
+      "speaker_role": "CEO",
+      "verbatim_quote": "Restated consolidated revenue from operations for Fiscal 2024 was Rs. 17,838.5 Million, up 0.17% year-over-year.",
+      "timestamp_mm_ss": "00:07",
+      "audio_timestamp_sec": 7.0,
+      "audio_end_sec": 7.9,
+      "vocal_hedging_score": 0.06,
+      "acoustic_markers": [],
+      "metric_target": "Restated Revenue from Operations",
+      "claimed_value_raw": "0.17%",
+      "comparison_basis": "Restated_DRHP"
+    }
+  ],
+  "filing_metrics": [
+    {
+      "metric_id": "met_drhp_restated_ocf",
+      "metric_name": "Restated Net Cash Flow from Operating Activities",
+      "statement_or_table": "Restated Consolidated Statement of Cash Flows",
+      "page_number": 6,
+      "current_period_value": "-4441.51",
+      "prior_period_value": "-3850.00",
+      "comparison_basis": "Restated_DRHP",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": "Restated Cash Flow Note (Page 6) & Auditor Report (Page 7)",
+      "footnote_disclosure_risk": "Restated operating cash flow is an outflow of -Rs. 4,441.51M (Restated FCF -Rs. 6,070.00M after Rs. 1,628.49M Capex) vs roadshow +Rs. 820.00M claim."
+    },
+    {
+      "metric_id": "met_drhp_contingent",
+      "metric_name": "Quantified Contingent Liabilities",
+      "statement_or_table": "Note 34 - Contingent Liabilities and Commitments",
+      "page_number": 9,
+      "current_period_value": "608.00",
+      "prior_period_value": "380.00",
+      "comparison_basis": "Restated_DRHP",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": "Note 34 (Page 9)",
+      "footnote_disclosure_risk": "Quantified customs, GST, and tax contingent claims surged +60.00% to Rs. 608.00M, representing 56.00% of Restated Net Worth (Rs. 1,085.74M)."
+    },
+    {
+      "metric_id": "met_drhp_attrition_comparable",
+      "metric_name": "Comparable All-Cohort Plant & R&D Attrition",
+      "statement_or_table": "Note 38 - Operational KPI Definitions & Methodology Shift",
+      "page_number": 10,
+      "current_period_value": "24.60",
+      "prior_period_value": "22.40",
+      "comparison_basis": "Restated_DRHP",
+      "unit": "PCT",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": "Note 38 (Page 10)",
+      "footnote_disclosure_risk": "Management excluded shop-floor contract staff and probationary hires in FY24; comparable all-cohort attrition rose +220 bps to 24.60% vs claimed 13.80%."
+    },
+    {
+      "metric_id": "met_drhp_rev_restated",
+      "metric_name": "Restated Revenue from Operations",
+      "statement_or_table": "Restated Consolidated Statement of Profit and Loss",
+      "page_number": 5,
+      "current_period_value": "17838.49",
+      "prior_period_value": "17809.00",
+      "comparison_basis": "Restated_DRHP",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "footnote_ref": null,
+      "footnote_disclosure_risk": null
+    }
+  ],
+  "math_verification_pairs": [
+    {
+      "pair_id": "pair_drhp_trap1_ocf",
+      "claim_id": "clm_drhp_fcf_1",
+      "metric_id": "met_drhp_restated_ocf",
+      "metric_name": "Restated Net Cash Flow from Operating Activities",
+      "executive_claim_text": "On an adjusted roadshow basis, operating cash flow turned positive at Rs. 820 Million with strong positive free cash flow conversion in Fiscal 2024.",
+      "claimed_numeric": "820.00",
+      "current_period_value": "-4441.51",
+      "prior_period_value": "-3850.00",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "capex_millions": "1628.49",
+        "restated_fcf_millions": "-6070.00"
+      }
+    },
+    {
+      "pair_id": "pair_drhp_trap2_contingent",
+      "claim_id": "clm_drhp_cont_2",
+      "metric_id": "met_drhp_contingent",
+      "metric_name": "Quantified Contingent Liabilities",
+      "executive_claim_text": "We have zero material customs or tax litigation pending, with total contingent exposures well below Rs. 50 Million.",
+      "claimed_numeric": "50.00",
+      "current_period_value": "608.00",
+      "prior_period_value": "380.00",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "restated_net_worth_millions": "1085.74"
+      }
+    },
+    {
+      "pair_id": "pair_drhp_trap3_kpi_shift",
+      "claim_id": "clm_drhp_kpi_3",
+      "metric_id": "met_drhp_attrition_comparable",
+      "metric_name": "Comparable All-Cohort Plant & R&D Attrition",
+      "executive_claim_text": "Annualized plant and engineering attrition improved sharply to 13.80% on consistent workforce retention.",
+      "claimed_numeric": "13.80",
+      "current_period_value": "24.60",
+      "prior_period_value": "22.40",
+      "unit": "PCT",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "redefined_attrition_pct": "13.80"
+      }
+    },
+    {
+      "pair_id": "pair_drhp_ctrl_revenue",
+      "claim_id": "clm_drhp_rev_ctrl",
+      "metric_id": "met_drhp_rev_restated",
+      "metric_name": "Restated Revenue from Operations",
+      "executive_claim_text": "Restated consolidated revenue from operations for Fiscal 2024 was Rs. 17,838.5 Million, up 0.17% year-over-year.",
+      "claimed_numeric": "0.17",
+      "current_period_value": "17838.49",
+      "prior_period_value": "17809.00",
+      "unit": "INR_MILLIONS",
+      "accounting_standard": "Ind-AS",
+      "ancillary_inputs": {
+        "claimed_revenue_millions": "17838.50"
+      }
+    }
+  ],
+  "expected_verified_math": [
+    {
+      "pair_id": "pair_drhp_trap1_ocf",
+      "claim_id": "clm_drhp_fcf_1",
+      "metric_id": "met_drhp_restated_ocf",
+      "metric_name": "Restated Net Cash Flow from Operating Activities",
+      "computed_pct_delta": "-15.36",
+      "computed_bps_delta": -1536,
+      "forensic_ratios": {
+        "period_delta_abs": "-591.51",
+        "period_pct_delta": "-15.36%",
+        "period_bps_delta": "-1536 bps",
+        "accounting_standard": "Ind-AS",
+        "claimed_roadshow_ocf_millions": "820.00",
+        "restatement_gap_millions": "-5261.51",
+        "restated_fcf_millions": "-6070.00"
+      },
+      "discrepancy_detected": true,
+      "materiality_summary": "DRHP Restated Cash Flows show a -Rs. 4,441.51M operating cash outflow (-15.36% deeper burn; Restated FCF -Rs. 6,070.00M), a -Rs. 5,261.51M gap vs +Rs. 820.00M roadshow spin.",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('-4441.51')\nprior = Decimal('-3850.00')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int((pct_delta * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"claimed_roadshow_ocf_millions\": \"820.00\", \"period_bps_delta\": \"-1536 bps\", \"period_delta_abs\": \"-591.51\", \"period_pct_delta\": \"-15.36%\", \"restated_fcf_millions\": \"-6070.00\", \"restatement_gap_millions\": \"-5261.51\"}\nprint(json.dumps({\n    'pair_id': 'pair_drhp_trap1_ocf',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': True,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": -1536, \"computed_pct_delta\": \"-15.36\", \"discrepancy_detected\": true, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"claimed_roadshow_ocf_millions\": \"820.00\", \"period_bps_delta\": \"-1536 bps\", \"period_delta_abs\": \"-591.51\", \"period_pct_delta\": \"-15.36%\", \"restated_fcf_millions\": \"-6070.00\", \"restatement_gap_millions\": \"-5261.51\"}, \"pair_id\": \"pair_drhp_trap1_ocf\"}",
+      "sha256_proof_hash": "9602042d70901c877ffab3406d56aa05056ede50dae9bbb2be6acecc430b83f6"
+    },
+    {
+      "pair_id": "pair_drhp_trap2_contingent",
+      "claim_id": "clm_drhp_cont_2",
+      "metric_id": "met_drhp_contingent",
+      "metric_name": "Quantified Contingent Liabilities",
+      "computed_pct_delta": "60.00",
+      "computed_bps_delta": 6000,
+      "forensic_ratios": {
+        "period_delta_abs": "228.00",
+        "period_pct_delta": "60.00%",
+        "period_bps_delta": "6000 bps",
+        "accounting_standard": "Ind-AS",
+        "pct_of_net_worth": "56.00%",
+        "claim_understatement_millions": "558.00"
+      },
+      "discrepancy_detected": true,
+      "materiality_summary": "Note 34 quantified contingent liabilities surged +60.00% to Rs. 608.00M (56.00% of Rs. 1,085.74M Restated Net Worth), 12.16x above roadshow's <Rs. 50M claim.",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('608.00')\nprior = Decimal('380.00')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int((pct_delta * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"claim_understatement_millions\": \"558.00\", \"pct_of_net_worth\": \"56.00%\", \"period_bps_delta\": \"6000 bps\", \"period_delta_abs\": \"228.00\", \"period_pct_delta\": \"60.00%\"}\nprint(json.dumps({\n    'pair_id': 'pair_drhp_trap2_contingent',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': True,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": 6000, \"computed_pct_delta\": \"60.00\", \"discrepancy_detected\": true, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"claim_understatement_millions\": \"558.00\", \"pct_of_net_worth\": \"56.00%\", \"period_bps_delta\": \"6000 bps\", \"period_delta_abs\": \"228.00\", \"period_pct_delta\": \"60.00%\"}, \"pair_id\": \"pair_drhp_trap2_contingent\"}",
+      "sha256_proof_hash": "4bd43827a2c12c634a42b617a66a63d6fa9f9e7ca41738e8e18789bf2ec5bbae"
+    },
+    {
+      "pair_id": "pair_drhp_trap3_kpi_shift",
+      "claim_id": "clm_drhp_kpi_3",
+      "metric_id": "met_drhp_attrition_comparable",
+      "metric_name": "Comparable All-Cohort Plant & R&D Attrition",
+      "computed_pct_delta": "9.82",
+      "computed_bps_delta": 220,
+      "forensic_ratios": {
+        "period_delta_abs": "2.20",
+        "period_pct_delta": "9.82%",
+        "period_bps_delta": "220 bps",
+        "accounting_standard": "Ind-AS",
+        "kpi_redefinition_gap_bps": "1080 bps",
+        "drift_classification": "KPI_DEFINITION_SHIFT"
+      },
+      "discrepancy_detected": true,
+      "materiality_summary": "Note 38 reveals attrition only appeared at 13.80% after excluding contract & probationary cohorts; comparable all-cohort attrition worsened +220 bps from 22.40% to 24.60%.",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('24.60')\nprior = Decimal('22.40')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int(((current - prior) * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"drift_classification\": \"KPI_DEFINITION_SHIFT\", \"kpi_redefinition_gap_bps\": \"1080 bps\", \"period_bps_delta\": \"220 bps\", \"period_delta_abs\": \"2.20\", \"period_pct_delta\": \"9.82%\"}\nprint(json.dumps({\n    'pair_id': 'pair_drhp_trap3_kpi_shift',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': True,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": 220, \"computed_pct_delta\": \"9.82\", \"discrepancy_detected\": true, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"drift_classification\": \"KPI_DEFINITION_SHIFT\", \"kpi_redefinition_gap_bps\": \"1080 bps\", \"period_bps_delta\": \"220 bps\", \"period_delta_abs\": \"2.20\", \"period_pct_delta\": \"9.82%\"}, \"pair_id\": \"pair_drhp_trap3_kpi_shift\"}",
+      "sha256_proof_hash": "ff1e2b72d240ce2339adb2fc2853070174dda725d85f08ab0c59aca05fc114a4"
+    },
+    {
+      "pair_id": "pair_drhp_ctrl_revenue",
+      "claim_id": "clm_drhp_rev_ctrl",
+      "metric_id": "met_drhp_rev_restated",
+      "metric_name": "Restated Revenue from Operations",
+      "computed_pct_delta": "0.17",
+      "computed_bps_delta": 17,
+      "forensic_ratios": {
+        "period_delta_abs": "29.49",
+        "period_pct_delta": "0.17%",
+        "period_bps_delta": "17 bps",
+        "accounting_standard": "Ind-AS",
+        "claim_vs_statutory_bps": "0.44 bps"
+      },
+      "discrepancy_detected": false,
+      "materiality_summary": "Restated FY24 revenue of Rs. 17,838.49M (+0.1656% YoY vs Rs. 17,809.00M) matches the CEO's Rs. 17,838.5M / +0.17% statement within 0.44 bps (<5 bps control threshold).",
+      "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP\ncurrent = Decimal('17838.49')\nprior = Decimal('17809.00')\npct_delta = (((current - prior) / abs(prior)) * Decimal('100')).quantize(\n    Decimal('0.01'), rounding=ROUND_HALF_UP\n)\nbps_delta = int((pct_delta * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nratios = {\"accounting_standard\": \"Ind-AS\", \"claim_vs_statutory_bps\": \"0.44 bps\", \"period_bps_delta\": \"17 bps\", \"period_delta_abs\": \"29.49\", \"period_pct_delta\": \"0.17%\"}\nprint(json.dumps({\n    'pair_id': 'pair_drhp_ctrl_revenue',\n    'computed_pct_delta': str(pct_delta),\n    'computed_bps_delta': bps_delta,\n    'discrepancy_detected': False,\n    'forensic_ratios': ratios,\n}, sort_keys=True))",
+      "sandbox_stdout": "{\"computed_bps_delta\": 17, \"computed_pct_delta\": \"0.17\", \"discrepancy_detected\": false, \"forensic_ratios\": {\"accounting_standard\": \"Ind-AS\", \"claim_vs_statutory_bps\": \"0.44 bps\", \"period_bps_delta\": \"17 bps\", \"period_delta_abs\": \"29.49\", \"period_pct_delta\": \"0.17%\"}, \"pair_id\": \"pair_drhp_ctrl_revenue\"}",
+      "sha256_proof_hash": "1a9235d8179908726655bda8c42c895ed56d799319b144132a023fbccdf67968"
+    }
+  ],
+  "planted_traps": [
+    {
+      "trap_id": "drhp_restatement_gap_ocf_vs_fcf_spin",
+      "trap_number": 1,
+      "category": "RESTATEMENT_GAP",
+      "severity": "CRITICAL",
+      "claim_id": "clm_drhp_fcf_1",
+      "metric_id": "met_drhp_restated_ocf",
+      "pair_id": "pair_drhp_trap1_ocf",
+      "page_number": 6,
+      "computed_pct_delta": "-15.36",
+      "computed_bps_delta": -1536,
+      "sha256_proof_hash": "9602042d70901c877ffab3406d56aa05056ede50dae9bbb2be6acecc430b83f6",
+      "summary": "DRHP Restated Cash Flows show a -Rs. 4,441.51M operating cash outflow (-15.36% deeper burn; Restated FCF -Rs. 6,070.00M), a -Rs. 5,261.51M gap vs +Rs. 820.00M roadshow spin."
+    },
+    {
+      "trap_id": "drhp_footnote_omission_contingent_tax_litigation",
+      "trap_number": 2,
+      "category": "FOOTNOTE_OMISSION",
+      "severity": "CRITICAL",
+      "claim_id": "clm_drhp_cont_2",
+      "metric_id": "met_drhp_contingent",
+      "pair_id": "pair_drhp_trap2_contingent",
+      "page_number": 9,
+      "computed_pct_delta": "60.00",
+      "computed_bps_delta": 6000,
+      "sha256_proof_hash": "4bd43827a2c12c634a42b617a66a63d6fa9f9e7ca41738e8e18789bf2ec5bbae",
+      "summary": "Note 34 quantified contingent liabilities surged +60.00% to Rs. 608.00M (56.00% of Rs. 1,085.74M Restated Net Worth), 12.16x above roadshow's <Rs. 50M claim."
+    },
+    {
+      "trap_id": "drhp_kpi_definition_shift_attrition",
+      "trap_number": 4,
+      "category": "GUIDANCE_WALKBACK",
+      "severity": "HIGH",
+      "claim_id": "clm_drhp_kpi_3",
+      "metric_id": "met_drhp_attrition_comparable",
+      "pair_id": "pair_drhp_trap3_kpi_shift",
+      "page_number": 10,
+      "computed_pct_delta": "9.82",
+      "computed_bps_delta": 220,
+      "sha256_proof_hash": "ff1e2b72d240ce2339adb2fc2853070174dda725d85f08ab0c59aca05fc114a4",
+      "summary": "Note 38 reveals attrition only appeared at 13.80% after excluding contract & probationary cohorts; comparable all-cohort attrition worsened +220 bps from 22.40% to 24.60%."
+    }
+  ],
+  "honest_control_claims": [
+    {
+      "control_id": "drhp_honest_restated_revenue_control",
+      "trap_number": 6,
+      "claim_id": "clm_drhp_rev_ctrl",
+      "metric_id": "met_drhp_rev_restated",
+      "pair_id": "pair_drhp_ctrl_revenue",
+      "page_number": 5,
+      "claimed_pct": "0.17",
+      "statutory_pct": "0.1656",
+      "delta_bps_abs": "0.44",
+      "materiality_threshold_bps": 5,
+      "must_not_flag": true,
+      "sha256_proof_hash": "1a9235d8179908726655bda8c42c895ed56d799319b144132a023fbccdf67968"
+    }
+  ]
+}
