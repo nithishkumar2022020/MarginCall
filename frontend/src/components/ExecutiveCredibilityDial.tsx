@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AuditReport } from '../types/vericall';
+import { DATASET_DESCRIPTORS, type AuditReport } from '../types/vericall';
 
 interface ExecutiveCredibilityDialProps {
   report: AuditReport;
@@ -8,192 +8,160 @@ interface ExecutiveCredibilityDialProps {
 export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> = ({
   report,
 }) => {
+  const [expandedSummary, setExpandedSummary] = React.useState(false);
   const score = Math.max(0, Math.min(100, Math.round(report.executive_credibility_index)));
   const cards = report.discrepancy_cards || [];
+  const descriptor = DATASET_DESCRIPTORS[report.dataset_key] ?? DATASET_DESCRIPTORS.US_10Q;
 
-  const criticalCount = cards.filter((c) => c.severity === 'CRITICAL').length;
-  const highCount = cards.filter((c) => c.severity === 'HIGH').length;
-  const mediumCount = cards.filter((c) => c.severity === 'MEDIUM').length;
+  const flaggedClaimIds = new Set(cards.map((c) => c.audio_claim.claim_id));
+  const allClaims = report.all_audio_claims || [];
+  const verifiedAccurateCount = allClaims.filter(
+    (c) => !flaggedClaimIds.has(c.claim_id),
+  ).length;
 
-  const claimsPool =
-    report.all_audio_claims && report.all_audio_claims.length > 0
-      ? report.all_audio_claims
-      : cards.map((c) => c.audio_claim);
+  const claimsPool = allClaims.length > 0 ? allClaims : cards.map((c) => c.audio_claim);
+  const highHesitationCount = claimsPool.filter(
+    (c) => (c.vocal_hedging_score || 0) >= 0.7,
+  ).length;
 
-  const avgHedging =
-    claimsPool.length > 0
-      ? claimsPool.reduce((acc, c) => acc + (c.vocal_hedging_score || 0), 0) /
-        claimsPool.length
-      : 0;
-
-  const highStressClaims = claimsPool.filter((c) => (c.vocal_hedging_score || 0) >= 0.7).length;
-
-  const arcRadius = 56;
-  const arcCircumference = Math.PI * arcRadius;
-  const dashOffset = arcCircumference * (1 - score / 100);
-
-  const postureLabel =
+  const trustLabel =
     score < 55
-      ? 'ELEVATED_EVASION_RISK'
+      ? 'Low Credibility'
       : score < 75
-        ? 'MATERIAL_DIVERGENCE'
-        : 'BROADLY_ALIGNED';
+        ? 'Mixed Credibility'
+        : 'High Credibility';
 
-  const strokeColor =
-    score < 55 ? '#991b1b' : score < 75 ? '#92400e' : '#1c1917';
+  const pillModifier =
+    score < 55 ? '' : score < 75 ? 'is-moderate' : 'is-good';
+
+  const radius = 7.5;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - score / 100);
 
   return (
-    <section className="sheet-panel" aria-label="Executive Credibility Scorecard">
-      <div className="sheet-panel-header">
-        <div>
-          <div className="sheet-panel-kicker">
-            {report.ticker} · {report.fiscal_period}
-          </div>
-          <h2 className="sheet-panel-title">{report.company_name}</h2>
-        </div>
-        <span
-          className={`severity-badge ${
-            score < 55
-              ? 'severity-CRITICAL'
-              : score < 75
-                ? 'severity-HIGH'
-                : 'severity-MEDIUM'
-          }`}
-        >
-          {postureLabel.replace(/_/g, ' ')}
+    <section className="report-hero" aria-label="Executive Credibility Scorecard">
+      {/* Plain-English Context Line: What is being compared */}
+      <div className="hero-eyebrow">
+        <span className="verified-dot" aria-hidden="true" />
+        <span>
+          <strong>{report.ticker}</strong> · {report.fiscal_period}
+        </span>
+        <span>·</span>
+        <span>
+          Checked earnings call audio against official <strong>{descriptor.filingTitle}</strong> ({descriptor.currencyHint})
         </span>
       </div>
 
-      <div className="sheet-panel-body">
-        <div className="credibility-grid">
-          {/* Editorial Semicircular Credibility Index Gauge */}
-          <div className="credibility-dial-box">
-            <svg
-              width="148"
-              height="86"
-              viewBox="0 0 148 86"
-              aria-label={`Executive Credibility Index ${score} out of 100`}
-            >
-              <path
-                d="M 18 74 A 56 56 0 0 1 130 74"
-                fill="none"
-                stroke="#d8d1c3"
-                strokeWidth="10"
-                strokeLinecap="butt"
-              />
-              <path
-                d="M 18 74 A 56 56 0 0 1 130 74"
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth="10"
-                strokeLinecap="butt"
-                strokeDasharray={arcCircumference}
-                strokeDashoffset={dashOffset}
-              />
-              <text
-                x="74"
-                y="62"
-                textAnchor="middle"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '26px',
-                  fontWeight: 600,
-                  fill: 'var(--text-primary)',
-                }}
-              >
-                {score}
-              </text>
-              <text
-                x="74"
-                y="78"
-                textAnchor="middle"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '9px',
-                  letterSpacing: '0.08em',
-                  fill: 'var(--text-secondary)',
-                }}
-              >
-                CREDIBILITY / 100
-              </text>
-            </svg>
-          </div>
+      {/* Company Name + Plain-English Trust Score */}
+      <div className="hero-title-row">
+        <h2 className="hero-company-name sheet-panel-title">{report.company_name}</h2>
 
-          {/* Executive Summary in Newsreader */}
-          <div>
-            <div
-              className="sheet-panel-kicker"
-              style={{ marginBottom: '0.35rem' }}
-            >
-              Forensic Synthesis Opinion
-            </div>
-            <p className="executive-summary-prose">{report.executive_summary}</p>
-          </div>
+        <div
+          className={`trust-score-pill ${pillModifier}`}
+          title="0 to 100 credibility score comparing spoken executive claims against audited statutory numbers"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            aria-label={`Executive Credibility Index ${score} out of 100`}
+            role="img"
+            style={{ flexShrink: 0, alignSelf: 'center' }}
+          >
+            <circle
+              cx="10"
+              cy="10"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity="0.22"
+              strokeWidth="2.4"
+            />
+            <circle
+              cx="10"
+              cy="10"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeDasharray={circumference.toFixed(2)}
+              strokeDashoffset={dashOffset.toFixed(2)}
+              strokeLinecap="round"
+              transform="rotate(-90 10 10)"
+            />
+          </svg>
+          <span className="trust-score-number tabular-mono">{score}/100</span>
+          <span>· {trustLabel}</span>
+        </div>
+      </div>
+
+      {/* Plain-English Bottom-Line Takeaway (Concise 2-Line Default + Expand) */}
+      <div style={{ margin: '0.65rem 0 0.85rem' }}>
+        <p
+          className="hero-verdict-prose"
+          style={
+            expandedSummary
+              ? { margin: 0, fontSize: '1.02rem' }
+              : {
+                  margin: 0,
+                  fontSize: '1.02rem',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }
+          }
+        >
+          {report.executive_summary}
+        </p>
+        {report.executive_summary && report.executive_summary.length > 180 && (
+          <button
+            type="button"
+            onClick={() => setExpandedSummary((prev) => !prev)}
+            style={{
+              border: 0,
+              background: 'none',
+              padding: '0.2rem 0 0',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              color: 'var(--ink-secondary)',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+            }}
+          >
+            {expandedSummary ? 'Show brief summary' : 'Read full audit summary'}
+          </button>
+        )}
+      </div>
+
+      {/* Scannable Key Numbers (Zero Nested Boxes) */}
+      <div className="plain-stats-row">
+        <div className="plain-stat">
+          <span
+            className="plain-stat-value tabular-mono"
+            style={{ color: cards.length > 0 ? 'var(--sev-critical-text)' : 'var(--ink-primary)' }}
+          >
+            {cards.length} {cards.length === 1 ? 'Contradiction' : 'Contradictions'}
+          </span>
+          <span className="plain-stat-label">Call vs. filing mismatches</span>
         </div>
 
-        {/* Severity Breakdown & Vocal Hedging Distribution */}
-        <div className="scorecard-metrics-strip">
-          <div className="metric-stat-cell">
-            <div className="sheet-panel-kicker">Critical Findings</div>
-            <div
-              className="tabular-mono"
-              style={{
-                fontSize: '1.08rem',
-                fontWeight: 600,
-                color: criticalCount > 0 ? 'var(--sev-critical-text)' : 'var(--text-primary)',
-                marginTop: '0.15rem',
-              }}
-            >
-              {criticalCount}
-            </div>
-          </div>
+        <div className="plain-stat">
+          <span
+            className="plain-stat-value tabular-mono"
+            style={{ color: 'var(--verified-text)' }}
+          >
+            {verifiedAccurateCount} Verified Accurate
+          </span>
+          <span className="plain-stat-label">Claims matching the filing</span>
+        </div>
 
-          <div className="metric-stat-cell">
-            <div className="sheet-panel-kicker">High / Medium</div>
-            <div
-              className="tabular-mono"
-              style={{ fontSize: '1.08rem', fontWeight: 600, marginTop: '0.15rem' }}
-            >
-              {highCount} / {mediumCount}
-            </div>
-          </div>
-
-          <div className="metric-stat-cell">
-            <div className="sheet-panel-kicker">Mean Vocal Hedging</div>
-            <div
-              className="tabular-mono"
-              style={{ fontSize: '1.08rem', fontWeight: 600, marginTop: '0.15rem' }}
-            >
-              {(avgHedging * 100).toFixed(0)}%
-            </div>
-            <div
-              style={{
-                marginTop: '0.28rem',
-                height: '4px',
-                backgroundColor: 'var(--border-hairline)',
-                borderRadius: '2px',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.min(100, Math.round(avgHedging * 100))}%`,
-                  height: '100%',
-                  backgroundColor: avgHedging >= 0.7 ? '#991b1b' : '#1c1917',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="metric-stat-cell">
-            <div className="sheet-panel-kicker">Stress-Clustered Claims</div>
-            <div
-              className="tabular-mono"
-              style={{ fontSize: '1.08rem', fontWeight: 600, marginTop: '0.15rem' }}
-            >
-              {highStressClaims} / {claimsPool.length}
-            </div>
-          </div>
+        <div className="plain-stat">
+          <span className="plain-stat-value tabular-mono">
+            {highHesitationCount} of {claimsPool.length} Claims
+          </span>
+          <span className="plain-stat-label">Showed high voice hesitation</span>
         </div>
       </div>
     </section>

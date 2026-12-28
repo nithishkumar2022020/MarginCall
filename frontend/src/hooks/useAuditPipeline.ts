@@ -498,7 +498,7 @@ export function useAuditPipeline() {
         setIsRunningAudit(false);
         return true;
       } catch (err) {
-        setPipelineError((err as Error).message || 'Unable to reach VeriCall Orchestrator');
+        setPipelineError((err as Error).message || 'Unable to reach MarginCall Orchestrator');
         setIsRunningAudit(false);
         return false;
       }

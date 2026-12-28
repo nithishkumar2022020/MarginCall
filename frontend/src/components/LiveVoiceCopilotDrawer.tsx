@@ -281,7 +281,7 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
                     marginBottom: '0.22rem',
                   }}
                 >
-                  {entry.role === 'user' ? 'Analyst Interrogation' : 'VeriCall Live Copilot'}
+                  {entry.role === 'user' ? 'Analyst Interrogation' : 'MarginCall Live Copilot'}
                   {!entry.finished ? ' · streaming…' : ''}
                 </div>
                 {renderCitedTranscriptText(entry.text)}
