@@ -101,6 +101,9 @@ textarea {
 /* Main Editorial Shell */
 .editorial-shell {
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   background-color: var(--bg-canvas);
@@ -137,6 +140,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .masthead-kicker {
@@ -170,12 +175,16 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Dataset Switcher Pills */
 .segmented-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   background-color: var(--surface-secondary);
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
@@ -393,7 +402,7 @@ textarea {
 
 @media (max-width: 1180px) {
   .editorial-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -403,6 +412,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--section-gap);
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 1180px) {
@@ -415,6 +426,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--section-gap);
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Editorial Sheet Panel */
@@ -423,6 +436,8 @@ textarea {
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sheet-panel-header {
@@ -545,7 +560,7 @@ textarea {
 
 @media (max-width: 680px) {
   .credibility-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -595,6 +610,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--card-gap);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .discrepancy-card {
@@ -602,6 +619,8 @@ textarea {
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
   padding: var(--card-pad);
+  min-width: 0;
+  max-width: 100%;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -656,14 +675,16 @@ textarea {
 /* Claim vs Reality Comparison Grid */
 .comparison-ledger-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.75rem;
   margin-bottom: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 740px) {
   .comparison-ledger-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -675,6 +696,8 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .comparison-box-label {
@@ -776,6 +799,8 @@ textarea {
   background-color: var(--surface-secondary);
   margin-bottom: 0.75rem;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proof-drawer-trigger {
@@ -801,11 +826,14 @@ textarea {
   padding: 0.75rem;
   border-top: 1px solid var(--border-hairline);
   background-color: var(--surface-primary);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .code-ledger-block {
   margin: 0;
   padding: 0.65rem 0.75rem;
+  max-width: 100%;
   background-color: #f3efe6;
   border: 1px solid var(--border-hairline);
   border-radius: 3px;

@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
-import threading
-from typing import Any, Generator, get_args
+from typing import Any, get_args
+from urllib.parse import unquote, urlparse
 
 from pydantic import BaseModel
 import pytest
@@ -43,19 +40,22 @@ _TS_INTERFACE_RE = re.compile(
 )
 _TS_FIELD_RE = re.compile(r"^\s*([A-Za-z0-9_]+)\??\s*:", re.MULTILINE)
 _SHA256_64_RE = re.compile(r"\b([0-9a-f]{64})\b")
+_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 def _require_frontend_root() -> Path:
     """Resolve application root containing frontend/src or fail cleanly when uncommitted."""
     explicit = os.getenv("VERICALL_APP_ROOT", "").strip()
-    candidates: list[Path] = []
+    candidates: list[Path] = [HARNESS_ROOT]
     if explicit:
-        candidates.append(Path(explicit).expanduser().resolve())
-    candidates.append(HARNESS_ROOT)
+        candidates.insert(0, Path(explicit).expanduser().resolve())
 
     for cand in candidates:
-        if (cand / "frontend" / "src").is_dir():
-            return cand
+        try:
+            if (cand / "frontend" / "src").is_dir():
+                return cand
+        except OSError:
+            continue
 
     if os.getenv("STRICT_MONOREPO", "").strip().lower() in _TRUTHY:
         raise FileNotFoundError("frontend/src is missing in STRICT_MONOREPO mode")
@@ -107,26 +107,175 @@ def _extract_fallback_showcase_verified_maths(ts_source: str) -> list[dict[str, 
     return extracted
 
 
-class _QuietStaticHandler(SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+def _build_synthetic_wav_bytes(duration_sec: int = 110, sample_rate: int = 8000) -> bytes:
+    """Build valid 16-bit mono RIFF WAVE bytes supporting showcase [MM:SS] seeks offline."""
+    num_samples = duration_sec * sample_rate
+    pcm_size = num_samples * 2
+    header = (
+        b"RIFF"
+        + (36 + pcm_size).to_bytes(4, "little")
+        + b"WAVEfmt "
+        + (16).to_bytes(4, "little")
+        + (1).to_bytes(2, "little")
+        + (1).to_bytes(2, "little")
+        + sample_rate.to_bytes(4, "little")
+        + (sample_rate * 2).to_bytes(4, "little")
+        + (2).to_bytes(2, "little")
+        + (16).to_bytes(2, "little")
+        + b"data"
+        + pcm_size.to_bytes(4, "little")
+    )
+    return header + (b"\x00\x00" * num_samples)
+
+
+def _load_local_pdf_fixture() -> bytes:
+    pdf_cand = HARNESS_ROOT / "datasets" / "us_10q_sample" / "filing.pdf"
+    if pdf_cand.is_file():
+        return pdf_cand.read_bytes()
+    return (
+        b"%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
+        b"2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n"
+        b"3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>endobj\n"
+        b"xref\n0 4\n0000000000 65535 f \ntrailer<< /Root 1 0 R /Size 4 >>\n%%EOF\n"
+    )
+
+
+def _discover_cached_chromium_executable() -> str | None:
+    """Locate an installed Playwright chrome-headless-shell binary when minor versions differ."""
+    cache_roots = [
+        Path.home() / "Library" / "Caches" / "ms-playwright",
+        Path.home() / ".cache" / "ms-playwright",
+    ]
+    candidates: list[Path] = []
+    for root in cache_roots:
+        if not root.is_dir():
+            continue
+        for match in root.glob("chromium_headless_shell-*/*/chrome-headless-shell"):
+            if match.is_file() and os.access(match, os.X_OK):
+                candidates.append(match)
+    if not candidates:
+        return None
+    candidates.sort(key=lambda p: str(p), reverse=True)
+    return str(candidates[0])
+
+
+def _launch_chromium_headless(playwright_instance: Any) -> Any:
+    """Launch headless Chromium using default binary or newest cached chrome-headless-shell."""
+    try:
+        return playwright_instance.chromium.launch(headless=True)
+    except Exception as exc:
+        if "Executable doesn't exist" not in str(exc):
+            raise
+        fallback_exe = _discover_cached_chromium_executable()
+        if not fallback_exe:
+            pytest.skip("Chromium headless binary not installed (`playwright install chromium`).")
+        return playwright_instance.chromium.launch(headless=True, executable_path=fallback_exe)
+
+
+def _fulfill_local_static_route(
+    route: Any,
+    *,
+    origin: str,
+    dist_dir: Path,
+    wav_payload: bytes,
+    pdf_payload: bytes,
+) -> None:
+    """Serve frontend/dist & /api/* showcase media directly into Chromium when offline."""
+    req = route.request
+    parsed_path = unquote(urlparse(req.url).path)
+    head_only = req.method.upper() == "HEAD"
+
+    if parsed_path in ("/api/healthz", "/healthz"):
+        body = json.dumps({"status": "ok", "service": "vericall-local-preview"}).encode("utf-8")
+        route.fulfill(
+            status=200,
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+            body=b"" if head_only else body,
+        )
         return
 
+    if parsed_path == "/api/audits":
+        body = json.dumps({"audits": [], "count": 0}).encode("utf-8")
+        route.fulfill(
+            status=200,
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+            body=b"" if head_only else body,
+        )
+        return
 
-@contextmanager
-def _serve_static_dist(dist_dir: Path) -> Generator[str, None, None]:
-    handler = partial(_QuietStaticHandler, directory=str(dist_dir))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    raw_host = server.server_address[0]
-    host = raw_host.decode("utf-8") if isinstance(raw_host, bytes) else str(raw_host)
-    port = int(server.server_address[1])
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://{host}:{port}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=3.0)
+    if parsed_path.startswith("/api/audits/") and parsed_path.endswith(("/media/audio", "/media/pdf")):
+        is_audio = parsed_path.endswith("/media/audio")
+        payload = wav_payload if is_audio else pdf_payload
+        ctype = "audio/wav" if is_audio else "application/pdf"
+        total = len(payload)
+        range_hdr = req.headers.get("range") or req.headers.get("Range")
+        if not range_hdr:
+            route.fulfill(
+                status=200,
+                headers={
+                    "Content-Type": ctype,
+                    "Accept-Ranges": "bytes",
+                    "Content-Length": str(total),
+                },
+                body=b"" if head_only else payload,
+            )
+            return
+        m = _RANGE_RE.match(range_hdr.strip())
+        if not m or (m.group(1) == "" and m.group(2) == ""):
+            route.fulfill(status=416, headers={"Content-Range": f"bytes */{total}"}, body=b"")
+            return
+        start_s, end_s = m.groups()
+        if start_s == "":
+            start = max(0, total - int(end_s))
+            end = total - 1
+        else:
+            start = int(start_s)
+            end = int(end_s) if end_s else total - 1
+        if start >= total or start > end:
+            route.fulfill(status=416, headers={"Content-Range": f"bytes */{total}"}, body=b"")
+            return
+        end = min(end, total - 1)
+        chunk = payload[start : end + 1]
+        route.fulfill(
+            status=206,
+            headers={
+                "Content-Type": ctype,
+                "Accept-Ranges": "bytes",
+                "Content-Range": f"bytes {start}-{end}/{total}",
+                "Content-Length": str(len(chunk)),
+            },
+            body=b"" if head_only else chunk,
+        )
+        return
+
+    rel = parsed_path.lstrip("/") or "index.html"
+    target_file = (dist_dir / rel).resolve()
+    if not str(target_file).startswith(str(dist_dir.resolve())):
+        route.fulfill(status=403, body=b"Forbidden")
+        return
+    if not target_file.is_file():
+        target_file = dist_dir / "index.html"
+
+    suffix = target_file.suffix.lower()
+    mime_map = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "application/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".json": "application/json",
+        ".png": "image/png",
+        ".ico": "image/x-icon",
+    }
+    raw = target_file.read_bytes()
+    route.fulfill(
+        status=200,
+        headers={
+            "Content-Type": mime_map.get(suffix, "application/octet-stream"),
+            "Content-Length": str(len(raw)),
+            "Access-Control-Allow-Origin": origin,
+        },
+        body=b"" if head_only else raw,
+    )
 
 
 def test_typescript_vericall_ts_matches_pydantic_schemas() -> None:
@@ -275,24 +424,47 @@ def test_editorial_sheet_playwright_chromium_e2e() -> None:
         reason="Install playwright (`uv pip install playwright && playwright install chromium`).",
     )
 
-    explicit_ui_url = os.getenv("VERICALL_UI_URL", "").strip()
+    explicit_ui_url = os.getenv("VERICALL_UI_URL", "").strip().rstrip("/")
     app_root = _require_frontend_root() if not explicit_ui_url else HARNESS_ROOT
     dist_dir = app_root / "frontend" / "dist"
 
     if not explicit_ui_url and not (dist_dir / "index.html").is_file():
         pytest.skip(f"Set VERICALL_UI_URL or build {dist_dir}/index.html (`npm run build`) to run E2E.")
 
-    @contextmanager
-    def _target_url_ctx() -> Generator[str, None, None]:
-        if explicit_ui_url:
-            yield explicit_ui_url
-        else:
-            with _serve_static_dist(dist_dir) as local_url:
-                yield local_url
+    is_local_static = not bool(explicit_ui_url)
+    local_origin = "http://localhost"
+    ui_url = explicit_ui_url if explicit_ui_url else local_origin
+    wav_bytes = _build_synthetic_wav_bytes(duration_sec=110, sample_rate=8000)
+    pdf_bytes = _load_local_pdf_fixture()
 
-    with _target_url_ctx() as ui_url, playwright_sync.sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+    with playwright_sync.sync_playwright() as p:
+        browser = _launch_chromium_headless(p)
         context = browser.new_context(viewport={"width": 1440, "height": 960})
+        if is_local_static:
+            context.route(
+                f"{local_origin}/**",
+                lambda route: _fulfill_local_static_route(
+                    route,
+                    origin=local_origin,
+                    dist_dir=dist_dir,
+                    wav_payload=wav_bytes,
+                    pdf_payload=pdf_bytes,
+                ),
+            )
+            context.route(
+                re.compile(r"^https://(fonts\.googleapis\.com|fonts\.gstatic\.com)/.*"),
+                lambda route: route.fulfill(status=200, content_type="text/css", body=""),
+            )
+            context.route(
+                re.compile(r"^https://www\.google\.com/images/cleardot\.gif.*"),
+                lambda route: route.fulfill(status=204, body=b""),
+            )
+            context.route(
+                re.compile(
+                    r"^https://(firestore\.googleapis\.com|identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com)/.*"
+                ),
+                lambda route: route.abort("internetdisconnected"),
+            )
         page = context.new_page()
 
         try:
@@ -347,8 +519,10 @@ def test_editorial_sheet_playwright_chromium_e2e() -> None:
             assert page_match is not None
             expected_page = page_match.group(1)
 
+            target_pdf_pill.evaluate("el => el.scrollIntoView({ block: 'center' })")
             target_pdf_pill.click()
             pdf_input = page.locator('[data-testid="pdf-page-input"]')
+            playwright_sync.expect(pdf_input).to_have_value(expected_page, timeout=5_000)
             assert pdf_input.input_value() == expected_page
 
             citation_banner = page.locator('[data-testid="pdf-active-citation-banner"]').inner_text()
@@ -357,17 +531,14 @@ def test_editorial_sheet_playwright_chromium_e2e() -> None:
             open_link_href = page.locator('[data-testid="pdf-open-new-tab"]').get_attribute("href") or ""
             assert f"#page={expected_page}" in open_link_href
 
-            collapsed_toggles = page.locator(
-                '[data-testid^="proof-drawer-toggle-"][aria-expanded="false"]'
-            )
-            if collapsed_toggles.count() > 0:
-                toggle_btn = collapsed_toggles.first
-                toggle_btn.click()
-            else:
-                toggle_btn = page.locator('[data-testid^="proof-drawer-toggle-"]').first
+            all_toggles = page.locator('[data-testid^="proof-drawer-toggle-"]')
+            target_idx = 1 if all_toggles.count() > 1 else 0
+            toggle_btn = all_toggles.nth(target_idx)
+            toggle_btn.evaluate("el => el.scrollIntoView({ block: 'center' })")
+            if toggle_btn.get_attribute("aria-expanded") == "true":
                 toggle_btn.click()
                 assert toggle_btn.get_attribute("aria-expanded") == "false"
-                toggle_btn.click()
+            toggle_btn.click()
 
             assert toggle_btn.get_attribute("aria-expanded") == "true"
             drawer_box = toggle_btn.locator("xpath=..")

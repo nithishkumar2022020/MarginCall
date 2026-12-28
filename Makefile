@@ -11,7 +11,7 @@ MYPY_CMD := $(shell if command -v mypy >/dev/null 2>&1; then echo "mypy"; else e
 .PHONY: \
 	test-shared test-b test-a eval build-frontend verify-datasets seed-showcase test-all \
 	check-fixtures lint format-check typecheck audit-rules \
-	test-l0 test-l1 test-l2 test-l3 test-l4 test-l5 test-l6 \
+	test-l0 test-l1 test-l2 test-l3 test-l4 test-l5 test-l6 test-l7 run-loop-round \
 	coverage harness-self-check install-hooks apply-rulesets
 
 # ---------------------------------------------------------------------------
@@ -81,6 +81,15 @@ test-l5: audit-rules
 
 test-l6:
 	$(PYTEST_ENV) $(UV) run --project "$(VERICALL_APP_ROOT)/service_a_orchestrator" --python $(PYTHON_VERSION) pytest tests/level6_gcp_perimeter -v
+
+test-l7:
+	$(PYTEST_ENV) $(UV) run --project "$(VERICALL_APP_ROOT)/service_a_orchestrator" --python $(PYTHON_VERSION) pytest tests/level7_resilience -m "not live_gcp and not e2e_ui" -v
+
+ROUND ?= 1
+TARGET_URL ?= https://gemini-sprints26hyd-1328.web.app
+
+run-loop-round:
+	$(UV) run --project "$(VERICALL_APP_ROOT)/service_a_orchestrator" --python $(PYTHON_VERSION) --with playwright python tests/level7_resilience/run_verification_round.py --url "$(TARGET_URL)" --round $(ROUND)
 
 coverage:
 	$(PYTEST_ENV) $(UV) run --project "$(VERICALL_APP_ROOT)/service_a_orchestrator" --python $(PYTHON_VERSION) --with pytest-cov pytest shared/tests tests/ -m "not live_gcp and not e2e_ui" --cov=vericall_shared --cov-report=term-missing --cov-fail-under=85 -v
