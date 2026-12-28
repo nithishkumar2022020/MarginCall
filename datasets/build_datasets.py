@@ -82,7 +82,95 @@ def _utterances_for_claims(claims: list[dict[str, Any]]) -> list[tuple[float, fl
     return spans
 
 
+def _build_manifest_eval_sections(
+    spec: DatasetBundleSpec,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build planted_discrepancies and control_claims lists for Service A conformance tests."""
+    claims_by_id = {str(c["claim_id"]): c for c in spec.audio_claims}
+    metrics_by_id = {str(m["metric_id"]): m for m in spec.filing_metrics}
+    vmath_by_pair = {str(v["pair_id"]): v for v in spec.expected_verified_math}
+
+    planted_discrepancies: list[dict[str, Any]] = []
+    for trap in spec.planted_traps:
+        cid = trap.get("claim_id")
+        mid = trap.get("metric_id")
+        pid = trap.get("pair_id")
+        if not cid or not mid or not pid:
+            continue
+        clm = claims_by_id[str(cid)]
+        met = metrics_by_id[str(mid)]
+        vm = vmath_by_pair[str(pid)]
+        planted_discrepancies.append(
+            {
+                "discrepancy_id": str(cid),
+                "severity": trap["severity"],
+                "category": trap["category"],
+                "headline": trap["summary"],
+                "speaker_role": clm["speaker_role"],
+                "verbatim_quote": clm["verbatim_quote"],
+                "timestamp_mm_ss": clm["timestamp_mm_ss"],
+                "audio_timestamp_sec": clm["audio_timestamp_sec"],
+                "audio_end_sec": clm["audio_end_sec"],
+                "acoustic_markers": clm["acoustic_markers"],
+                "metric_name": met["metric_name"],
+                "claimed_value_raw": clm["claimed_value_raw"],
+                "comparison_basis": met["comparison_basis"],
+                "statement_or_table": met["statement_or_table"],
+                "page_number": met["page_number"],
+                "current_period_value": met["current_period_value"],
+                "prior_period_value": met["prior_period_value"],
+                "unit": met["unit"],
+                "accounting_standard": met["accounting_standard"],
+                "footnote_ref": met.get("footnote_ref"),
+                "footnote_disclosure_risk": met.get("footnote_disclosure_risk"),
+                "computed_pct_delta": vm["computed_pct_delta"],
+                "computed_bps_delta": vm["computed_bps_delta"],
+                "pair_id": vm["pair_id"],
+                "python_code_executed": vm["python_code_executed"],
+                "sandbox_stdout": vm["sandbox_stdout"],
+                "sha256_proof_hash": vm["sha256_proof_hash"],
+            }
+        )
+
+    control_claims: list[dict[str, Any]] = []
+    for ctrl in spec.honest_control_claims:
+        cid = str(ctrl["claim_id"])
+        mid = str(ctrl["metric_id"])
+        pid = str(ctrl["pair_id"])
+        clm = claims_by_id[cid]
+        met = metrics_by_id[mid]
+        vm = vmath_by_pair[pid]
+        control_claims.append(
+            {
+                "claim_id": cid,
+                "speaker_role": clm["speaker_role"],
+                "verbatim_quote": clm["verbatim_quote"],
+                "timestamp_mm_ss": clm["timestamp_mm_ss"],
+                "audio_timestamp_sec": clm["audio_timestamp_sec"],
+                "audio_end_sec": clm["audio_end_sec"],
+                "metric_name": met["metric_name"],
+                "claimed_value_raw": clm["claimed_value_raw"],
+                "comparison_basis": met["comparison_basis"],
+                "statement_or_table": met["statement_or_table"],
+                "page_number": met["page_number"],
+                "current_period_value": met["current_period_value"],
+                "prior_period_value": met["prior_period_value"],
+                "unit": met["unit"],
+                "accounting_standard": met["accounting_standard"],
+                "computed_pct_delta": vm["computed_pct_delta"],
+                "computed_bps_delta": vm["computed_bps_delta"],
+                "pair_id": vm["pair_id"],
+                "python_code_executed": vm["python_code_executed"],
+                "sandbox_stdout": vm["sandbox_stdout"],
+                "sha256_proof_hash": vm["sha256_proof_hash"],
+            }
+        )
+
+    return planted_discrepancies, control_claims
+
+
 def _build_ground_truth_payload(spec: DatasetBundleSpec) -> dict[str, Any]:
+    planted_discs, ctrl_claims = _build_manifest_eval_sections(spec)
     return {
         "schema_version": "1.0",
         "dataset_key": spec.dataset_key,
@@ -95,6 +183,7 @@ def _build_ground_truth_payload(spec: DatasetBundleSpec) -> dict[str, Any]:
         "provenance": spec.provenance,
         "pdf_page_count": len(spec.pages),
         "call_duration_sec": spec.call_duration_sec,
+        "audio_duration_sec": spec.call_duration_sec,
         "live_question_prompt": spec.live_question_prompt,
         "audio_claims": spec.audio_claims,
         "filing_metrics": spec.filing_metrics,
@@ -102,6 +191,8 @@ def _build_ground_truth_payload(spec: DatasetBundleSpec) -> dict[str, Any]:
         "expected_verified_math": spec.expected_verified_math,
         "planted_traps": spec.planted_traps,
         "honest_control_claims": spec.honest_control_claims,
+        "planted_discrepancies": planted_discs,
+        "control_claims": ctrl_claims,
     }
 
 
@@ -115,7 +206,8 @@ def build_all_datasets(
     ds_root.mkdir(parents=True, exist_ok=True)
 
     specs = get_all_dataset_specs()
-    manifest_datasets: dict[str, dict[str, Any]] = {}
+    manifest_entries: list[dict[str, Any]] = []
+    manifest_by_key: dict[str, dict[str, Any]] = {}
 
     for spec in specs:
         bundle_dir = ds_root / spec.folder_name
@@ -175,20 +267,25 @@ def build_all_datasets(
         gt_bytes = (json.dumps(gt_payload, indent=2) + "\n").encode("utf-8")
         write_bytes_if_changed(gt_path, gt_bytes)
 
-        manifest_datasets[spec.dataset_key] = {
+        planted_discs, ctrl_claims = _build_manifest_eval_sections(spec)
+        entry_payload: dict[str, Any] = {
             "dataset_key": spec.dataset_key,
             "folder": spec.folder_name,
             "company_name": spec.company_name,
             "ticker": spec.ticker,
+            "jurisdiction": spec.dataset_key,
             "fiscal_period": spec.fiscal_period,
             "public_source_citation": spec.public_source_citation,
             "pdf_path": f"{spec.folder_name}/filing.pdf",
             "audio_path": f"{spec.folder_name}/audio.wav",
+            "audio_duration_sec": spec.call_duration_sec,
             "live_question_raw_path": f"{spec.folder_name}/live_question_16k.raw",
             "history_jsonl_path": f"{spec.folder_name}/history_q1_q2.jsonl",
             "ground_truth_path": f"{spec.folder_name}/ground_truth.json",
             "pdf_page_count": len(spec.pages),
             "audio_synthesis_source": tts_source,
+            "planted_discrepancies": planted_discs,
+            "control_claims": ctrl_claims,
             "artifacts": {
                 "filing_pdf_bytes": pdf_path.stat().st_size,
                 "filing_pdf_sha256": _sha256_file(pdf_path),
@@ -200,11 +297,14 @@ def build_all_datasets(
                 "ground_truth_json_bytes": gt_path.stat().st_size,
             },
         }
+        manifest_entries.append(entry_payload)
+        manifest_by_key[spec.dataset_key] = entry_payload
 
     manifest_payload: dict[str, Any] = {
         "schema_version": "1.0",
         "generator": "datasets/build_datasets.py",
-        "datasets": manifest_datasets,
+        "datasets": manifest_entries,
+        "by_key": manifest_by_key,
     }
     manifest_path = ds_root / "manifest.json"
     write_bytes_if_changed(
@@ -257,9 +357,16 @@ def verify_all_datasets(datasets_dir: Path | None = None) -> dict[str, Any]:
         raise FileNotFoundError(f"Missing datasets manifest: {manifest_path}")
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    datasets_map = manifest.get("datasets")
-    if not isinstance(datasets_map, dict):
-        raise ValueError("manifest.json must contain a 'datasets' mapping")
+    raw_datasets = manifest.get("datasets")
+    datasets_map: dict[str, Any] = {}
+    if isinstance(raw_datasets, dict):
+        datasets_map = raw_datasets
+    elif isinstance(raw_datasets, list):
+        for item in raw_datasets:
+            if isinstance(item, dict) and "dataset_key" in item:
+                datasets_map[str(item["dataset_key"])] = item
+    else:
+        raise ValueError("manifest.json must contain a 'datasets' list or mapping")
 
     total_generated_bytes = manifest_path.stat().st_size
     verified_summary: dict[str, Any] = {}

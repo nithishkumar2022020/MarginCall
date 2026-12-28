@@ -34,6 +34,8 @@ from vericall_shared import (
     get_current_trace_id,
     get_tracer,
     inject_trace_headers,
+    normalize_inr_to_crores,
+    parse_timestamp_to_seconds,
     setup_otel,
     verify_proof_hash,
 )
@@ -359,3 +361,40 @@ class TestSchemasAndDecimals:
         ):
             json_schema = schema_cls.model_json_schema()
             assert "properties" in json_schema
+
+    def test_timestamps_inr_normalization_and_pair_page_bounds(self) -> None:
+        assert parse_timestamp_to_seconds("02:14") == pytest.approx(134.0)
+        assert parse_timestamp_to_seconds("[01:02:05]") == pytest.approx(3725.0)
+        for bad_ts in ("02:60", "01:60:00", "-01:00", "", "bad", 123):
+            with pytest.raises(ValueError):
+                parse_timestamp_to_seconds(bad_ts)  # type: ignore[arg-type]
+
+        assert normalize_inr_to_crores("38,240", "Lakhs") == Decimal("382.40")
+        assert normalize_inr_to_crores("382.40", "INR_CRORES") == Decimal("382.40")
+        for bad_unit in ("", "USD_MILLIONS", 99):
+            with pytest.raises(ValueError):
+                normalize_inr_to_crores("100", bad_unit)  # type: ignore[arg-type]
+
+        neg_zero = FilingMetric(
+            metric_id="m_nz",
+            metric_name="Zero Check",
+            statement_or_table="Table 1",
+            page_number=1,
+            current_period_value=Decimal("-0.00"),
+            prior_period_value=0,
+            unit="%",
+        )
+        assert json.loads(neg_zero.model_dump_json())["current_period_value"] == "0"
+
+        with pytest.raises(ValidationError):
+            MathVerificationPairInput(
+                pair_id="p_bad_page",
+                claim_id="c_1",
+                metric_id="m_1",
+                metric_name="Margin",
+                executive_claim_text="Expanded 40 bps",
+                page_number=0,
+                current_period_value=Decimal("10.0"),
+                prior_period_value=Decimal("9.0"),
+                unit="%",
+            )
