@@ -36,6 +36,7 @@ from orchestrator.security import DlpRedactingLogFilter
 from orchestrator.storage_and_cache import (
     build_http_range_response,
     detect_audio_mime_type,
+    extract_pdf_pages_and_forensics,
     load_audit_media_bytes,
     persist_and_upload_audit_media,
     resolve_showcase_dataset_bundle,
@@ -228,22 +229,46 @@ def create_app() -> FastAPI:
             async_dispatch = str(form.get("async") or "").strip().lower() in ("1", "true", "yes")
 
             pdf_upload = form.get("pdf_file")
-            if isinstance(pdf_upload, UploadFile) or hasattr(pdf_upload, "read"):
+            if pdf_upload is not None and (
+                isinstance(pdf_upload, UploadFile) or hasattr(pdf_upload, "read")
+            ):
                 raw_pdf = await pdf_upload.read()  # type: ignore[union-attr]
-                if raw_pdf:
-                    uploaded_pdf_bytes = raw_pdf
+                if not raw_pdf:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Uploaded pdf_file cannot be empty (0 bytes).",
+                    )
+                uploaded_pdf_bytes = raw_pdf
 
             audio_upload = form.get("audio_file")
-            if isinstance(audio_upload, UploadFile) or hasattr(audio_upload, "read"):
+            if audio_upload is not None and (
+                isinstance(audio_upload, UploadFile) or hasattr(audio_upload, "read")
+            ):
                 raw_audio = await audio_upload.read()  # type: ignore[union-attr]
-                if raw_audio:
-                    uploaded_audio_bytes = raw_audio
-                    audio_filename = getattr(audio_upload, "filename", None) or "audio.wav"
+                if not raw_audio:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Uploaded audio_file cannot be empty (0 bytes).",
+                    )
+                uploaded_audio_bytes = raw_audio
+                audio_filename = getattr(audio_upload, "filename", None) or "audio.wav"
         else:
-            try:
-                body = await request.json()
-            except Exception:
-                body = {}
+            raw_body = await request.body()
+            if not raw_body.strip():
+                body: Any = {}
+            else:
+                try:
+                    body = json.loads(raw_body)
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Malformed JSON request body.",
+                    ) from exc
+                if not isinstance(body, dict):
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail="JSON request body must be a JSON object.",
+                    )
             if isinstance(body, dict):
                 dataset_key_raw = str(body.get("dataset_key") or "US_10Q").strip().upper()
                 mode = str(body.get("mode") or "thorough").strip().lower()
@@ -286,6 +311,14 @@ def create_app() -> FastAPI:
                 )
             uploaded_audio_bytes = audio_path.read_bytes()
             audio_filename = audio_path.name
+
+        try:
+            extract_pdf_pages_and_forensics(uploaded_pdf_bytes)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
 
         audit_id = deterministic_id(f"audit_{dataset_key.lower()}")
 
@@ -340,7 +373,7 @@ def create_app() -> FastAPI:
                 **workflow_overrides,
             )
             return report.model_dump(mode="json")
-        except PermissionError as exc:
+        except (PermissionError, ValueError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
@@ -478,6 +511,17 @@ def create_app() -> FastAPI:
         user: AuthenticatedUser = Depends(require_firebase_user),
         repo: AuditRepository = Depends(get_audit_repository),
     ) -> dict[str, Any]:
+        existing_report = await repo.get_audit_report(audit_id)
+        if existing_report is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Audit '{audit_id}' not found.",
+            )
+        if not existing_report.is_showcase and existing_report.owner_uid != user.uid:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: cannot submit feedback on another user's private audit.",
+            )
         counts = await repo.record_feedback(
             audit_id,
             tag=payload.tag,

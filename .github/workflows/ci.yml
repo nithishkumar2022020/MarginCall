@@ -285,7 +285,8 @@ jobs:
             tests/level3_adk_evals \
             tests/level4_streaming_and_live \
             tests/e2e_ui \
-            tests/level6_gcp_perimeter; do
+            tests/level6_gcp_perimeter \
+            tests/level7_resilience; do
             if [[ -d "${s}" ]]; then
               SUITES+=("${s}")
             fi

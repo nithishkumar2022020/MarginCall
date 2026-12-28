@@ -47,13 +47,25 @@ _PDF_MICRO_FONT_RE = re.compile(rb"(?<!\d)(?:0(?:\.\d+)?|1(?:\.0+)?)\s+Tf\b")
 
 def extract_pdf_pages_and_forensics(pdf_bytes: bytes) -> PdfForensicExtraction:
     """Extract 1-indexed page texts via pypdf and inspect content streams for white-on-white injection."""
-    reader = PdfReader(io.BytesIO(pdf_bytes))
+    if not pdf_bytes or not pdf_bytes.lstrip().startswith(b"%PDF"):
+        raise ValueError("Invalid or empty PDF payload: missing %PDF header.")
+    try:
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        raw_pages = list(reader.pages)
+    except Exception as exc:
+        raise ValueError(f"Invalid or corrupted PDF file: {exc}") from exc
+    if not raw_pages:
+        raise ValueError("Uploaded PDF contains zero readable pages.")
+
     pages: list[ExtractedPdfPage] = []
     hidden_alerts: list[str] = []
     chunks: list[str] = []
 
-    for idx, page in enumerate(reader.pages, start=1):
-        page_text = (page.extract_text() or "").strip()
+    for idx, page in enumerate(raw_pages, start=1):
+        try:
+            page_text = (page.extract_text() or "").strip()
+        except Exception as exc:
+            raise ValueError(f"Corrupted PDF page stream on page {idx}: {exc}") from exc
         pages.append(ExtractedPdfPage(page_number=idx, text=page_text))
         chunks.append(f"=== [STATUTORY FILING PAGE {idx}] ===\n{page_text}")
 
