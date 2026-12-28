@@ -24,9 +24,7 @@ def deterministic_id(prefix: str, seed: str | None = None) -> str:
     clean_prefix = prefix.strip().rstrip("_-")
     if seed is not None or _is_eval_mode():
         effective_seed = seed if seed is not None else "adk_eval_default"
-        digest = hashlib.sha256(
-            f"{clean_prefix}:{effective_seed}".encode("utf-8")
-        ).hexdigest()[:12]
+        digest = hashlib.sha256(f"{clean_prefix}:{effective_seed}".encode("utf-8")).hexdigest()[:12]
     else:
         digest = uuid.uuid4().hex[:12]
 

@@ -1,0 +1,7 @@
+# Public client-side Firebase Web App identifier (non-secret; domain-restricted in Identity Platform)
+f82856e2c8024a3f7c9d019c9acecf3cd8b06dd2:infra/infra_manifest.json:gcp-api-key:77
+f82856e2c8024a3f7c9d019c9acecf3cd8b06dd2:infra/infra_manifest.json:gcp-api-key:98
+f82856e2c8024a3f7c9d019c9acecf3cd8b06dd2:frontend/.env.production:gcp-api-key:1
+infra/infra_manifest.json:gcp-api-key:77
+infra/infra_manifest.json:gcp-api-key:98
+frontend/.env.production:gcp-api-key:1

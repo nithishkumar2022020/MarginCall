@@ -1,0 +1,11 @@
+title = "VeriCall Gatekeeper Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public client-side Firebase Web SDK apiKey (bound to HTTP referrer and Firebase Auth authorized domains)"
+regexTarget = "secret"
+regexes = [
+  '''^AIzaSy[A]5CyMgUb6wanMn7Y5Ylr3jvQrgLIkWbIs$''',
+]

@@ -1,6 +1,6 @@
 PYTHON_VERSION := 3.12
 DEFAULT_LOCAL_APP_ROOT := /Users/nithishkumarreddy/Documents/VeriCall
-VERICALL_APP_ROOT ?= $(shell if [ -d "$(DEFAULT_LOCAL_APP_ROOT)/service_a_orchestrator" ]; then echo "$(DEFAULT_LOCAL_APP_ROOT)"; else pwd; fi)
+VERICALL_APP_ROOT ?= $(shell if [ -d "./service_a_orchestrator" ]; then pwd; elif [ -d "$(DEFAULT_LOCAL_APP_ROOT)/service_a_orchestrator" ]; then echo "$(DEFAULT_LOCAL_APP_ROOT)"; else pwd; fi)
 
 UV := uv
 UV_TOOL_DIR ?= /tmp/uv-tools

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 import re
-from decimal import Decimal, InvalidOperation
-from typing import Annotated, Any, Literal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -14,6 +14,7 @@ from pydantic import (
     PlainSerializer,
     WithJsonSchema,
     field_validator,
+    model_validator,
 )
 
 # ---------------------------------------------------------------------------
@@ -70,6 +71,10 @@ ModelArmorStatus = Literal["CLEAN", "SANITIZED", "BLOCKED"]
 # ---------------------------------------------------------------------------
 
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+_TIMESTAMP_RE = re.compile(r"^(?:(\d{1,2}):)?([0-5]?\d):([0-5]\d)$")
+_INR_UNIT_PREFIX_RE = re.compile(r"^(?:₹|rs|inr)(?:\s+in)?\s+")
+_LAKH_UNIT_TOKENS = frozenset({"lakh", "lakhs", "lac", "lacs"})
+_CRORE_UNIT_TOKENS = frozenset({"crore", "crores", "cr"})
 
 
 def _coerce_decimal(value: Any) -> Decimal:
@@ -97,15 +102,69 @@ def _coerce_decimal(value: Any) -> Decimal:
         if not parsed.is_finite():
             raise ValueError("Decimal value must be finite")
         return parsed
-    raise TypeError(f"Unsupported type for Decimal coercion: {type(value).__name__}")
+    raise ValueError(f"Unsupported type for Decimal coercion: {type(value).__name__}")
 
 
 def _serialize_decimal_json(value: Decimal) -> str:
-    """Serialize Decimal cleanly without scientific notation noise."""
+    """Serialize Decimal cleanly without scientific notation noise or signed zero."""
+    if value == 0:
+        return "0"
     normalized = format(value, "f")
     if "." in normalized:
         normalized = normalized.rstrip("0").rstrip(".")
-    return normalized or "0"
+    return normalized if normalized and normalized != "-0" else "0"
+
+
+def parse_timestamp_to_seconds(ts: str) -> float:
+    """Parse `[MM:SS]` or `[HH:MM:SS]` timestamp into non-negative seconds.
+
+    Enforces strict `< 60` bounds on seconds and minutes and rejects negative,
+    empty, non-string, or malformed inputs with ``ValueError``.
+    """
+    if not isinstance(ts, str):
+        raise ValueError(f"Timestamp must be a string, got {type(ts).__name__}")
+    cleaned = ts.strip()
+    if cleaned.startswith("[") and cleaned.endswith("]"):
+        cleaned = cleaned[1:-1].strip()
+    match = _TIMESTAMP_RE.match(cleaned)
+    if not match:
+        raise ValueError(
+            f"Invalid timestamp {ts!r}; expected MM:SS or HH:MM:SS with <60 minutes/seconds"
+        )
+    hh_str, mm_str, ss_str = match.groups()
+    hours = int(hh_str) if hh_str is not None else 0
+    minutes = int(mm_str)
+    sec_part = int(ss_str)
+    seconds = hours * 3600 + minutes * 60 + sec_part
+    return float(seconds)
+
+
+def normalize_inr_to_crores(value: Decimal | str | int, unit: str) -> Decimal:
+    """Normalize Indian statutory Lakhs or Crores figures into exact Decimal Crores.
+
+    Uses exact ``Decimal`` arithmetic (`1 Crore = Decimal("100") Lakhs`) and raises
+    ``ValueError`` on unsupported, empty, or non-INR units.
+    """
+    if not isinstance(unit, str):
+        raise ValueError(f"INR unit must be a string, got {type(unit).__name__}")
+    normalized_unit = re.sub(r"[\s_.-]+", " ", unit.strip().lower()).strip()
+    if not normalized_unit:
+        raise ValueError("INR unit cannot be empty")
+
+    stripped_unit = _INR_UNIT_PREFIX_RE.sub("", normalized_unit).strip()
+    dec_value = _coerce_decimal(value)
+
+    if stripped_unit in _LAKH_UNIT_TOKENS:
+        crores = dec_value / Decimal(100)
+    elif stripped_unit in _CRORE_UNIT_TOKENS:
+        crores = dec_value
+    else:
+        raise ValueError(f"Unsupported or non-INR unit for Crores normalization: {unit!r}")
+
+    exponent = crores.as_tuple().exponent
+    if isinstance(exponent, int) and exponent > -2:
+        return crores.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return crores
 
 
 CoercedDecimal = Annotated[
@@ -135,6 +194,24 @@ class AudioClaim(BaseModel):
     claimed_value_raw: str
     comparison_basis: ComparisonBasis = "YoY"
 
+    @field_validator("timestamp_mm_ss")
+    @classmethod
+    def _validate_timestamp_mm_ss(cls, value: str) -> str:
+        parse_timestamp_to_seconds(value)
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _validate_audio_window(self) -> Self:
+        if math.isnan(self.audio_timestamp_sec) or math.isinf(self.audio_timestamp_sec):
+            raise ValueError("audio_timestamp_sec must be finite")
+        if math.isnan(self.audio_end_sec) or math.isinf(self.audio_end_sec):
+            raise ValueError("audio_end_sec must be finite")
+        if self.audio_timestamp_sec < 0.0:
+            raise ValueError("audio_timestamp_sec must be >= 0.0")
+        if self.audio_end_sec < self.audio_timestamp_sec:
+            raise ValueError("audio_end_sec must be >= audio_timestamp_sec")
+        return self
+
 
 class AudioExtractionResult(BaseModel):
     claims: list[AudioClaim]
@@ -159,6 +236,13 @@ class FilingMetric(BaseModel):
     accounting_standard: AccountingStandard = "US-GAAP"
     footnote_ref: str | None = None
     footnote_disclosure_risk: str | None = None
+
+    @field_validator("page_number", mode="before")
+    @classmethod
+    def _reject_bool_filing_page_number(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Boolean value is not a valid page_number")
+        return value
 
     @field_validator("page_number")
     @classmethod
@@ -207,12 +291,20 @@ class MathVerificationPairInput(BaseModel):
     metric_id: str
     metric_name: str
     executive_claim_text: str
+    page_number: int | None = Field(default=None, ge=1)
     claimed_numeric: CoercedDecimal | None = None
     current_period_value: CoercedDecimal
     prior_period_value: CoercedDecimal
     unit: str
     accounting_standard: str = "US-GAAP"
     ancillary_inputs: dict[str, CoercedDecimal] = Field(default_factory=dict)
+
+    @field_validator("page_number", mode="before")
+    @classmethod
+    def _reject_bool_pair_page_number(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("Boolean value is not a valid page_number")
+        return value
 
 
 class MathVerificationBatchInput(BaseModel):
@@ -232,18 +324,14 @@ class VerifiedMath(BaseModel):
     materiality_summary: str
     python_code_executed: str
     sandbox_stdout: str
-    sha256_proof_hash: str = Field(
-        description="64-character lowercase hexadecimal SHA-256 proof digest"
-    )
+    sha256_proof_hash: str = Field(description="64-character lowercase hexadecimal SHA-256 proof digest")
 
     @field_validator("sha256_proof_hash")
     @classmethod
     def _validate_sha256_hex(cls, value: str) -> str:
         normalized = value.strip().lower()
         if not _SHA256_HEX_RE.match(normalized):
-            raise ValueError(
-                "sha256_proof_hash must be a valid 64-character hexadecimal SHA-256 string"
-            )
+            raise ValueError("sha256_proof_hash must be a valid 64-character hexadecimal SHA-256 string")
         return normalized
 
 
