@@ -1,4 +1,4 @@
-# PLAN.md — VeriCall Production Engineering Roadmap (Checkpointed L0 → L7)
+# PLAN.md — MarginCall Production Engineering Roadmap (Checkpointed L0 → L7)
 
 ## Engineering Philosophy & Checkpoint Protocol
 1. **Production-First, Zero Stubs:** Every stage builds real, typed, tested infrastructure on Google Cloud (`gemini-sprints26hyd-1328`, primary region `us-central1`, Gemini Enterprise `global` endpoint)—zero mock regex parsers or hardcoded demo payloads.

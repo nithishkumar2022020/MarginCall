@@ -82,12 +82,15 @@
     "appId": "1:970686464344:web:b24b66c854accd6b87e52d"
   },
   "firebase": {
-    "displayName": "VeriCall Terminal",
+    "displayName": "MarginCall Terminal",
     "webAppName": "projects/gemini-sprints26hyd-1328/webApps/1:970686464344:web:b24b66c854accd6b87e52d",
-    "hostingSite": "projects/gemini-sprints26hyd-1328/sites/gemini-sprints26hyd-1328",
-    "hostingUrl": "https://gemini-sprints26hyd-1328.web.app",
+    "hostingSite": "projects/gemini-sprints26hyd-1328/sites/margincall",
+    "hostingUrl": "https://margincall.web.app",
+    "legacyHostingUrl": "https://gemini-sprints26hyd-1328.web.app",
     "anonymousAuthEnabled": true,
     "authorizedDomains": [
+      "margincall.web.app",
+      "margincall.firebaseapp.com",
       "gemini-sprints26hyd-1328.firebaseapp.com",
       "gemini-sprints26hyd-1328.web.app",
       "localhost",

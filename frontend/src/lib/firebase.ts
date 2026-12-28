@@ -82,7 +82,7 @@ if (firebaseConfig.isConfigured) {
     authInstance = getAuth(appInstance);
     dbInstance = getFirestore(appInstance);
   } catch (err) {
-    console.warn('[VeriCall Firebase] Initialization degraded to REST-only mode:', err);
+    console.warn('[MarginCall Firebase] Initialization degraded to REST-only mode:', err);
   }
 }
 

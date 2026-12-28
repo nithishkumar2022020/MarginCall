@@ -134,7 +134,7 @@ export function useLiveInterrogator(auditId: string, isOpen: boolean) {
 
       source.start(startAt);
     } catch (err) {
-      console.warn('[VeriCall Live Copilot] 24kHz PCM playback error:', err);
+      console.warn('[MarginCall Live Copilot] 24kHz PCM playback error:', err);
     }
   }, []);
 
