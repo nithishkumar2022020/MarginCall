@@ -317,7 +317,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
             ),
             "timestamp_mm_ss": "00:01",
             "audio_timestamp_sec": 1.0,
-            "audio_end_sec": 2.6,
+            "audio_end_sec": 2.3,
             "vocal_hedging_score": 0.84,
             "acoustic_markers": ["hesitation_cluster", "qualifier_stacking"],
             "metric_target": "GAAP Operating Margin",
@@ -328,32 +328,32 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
             "claim_id": "clm_us10q_inv_2",
             "speaker_role": "CEO",
             "verbatim_quote": (
-                "Distributor and finished-goods channel inventory remains lean and "
-                "tightly aligned with end-customer sell-through demand."
+                "Distributor and finished-goods channel inventory velocity improved and "
+                "stayed tightly disciplined at -5.0% quarter-over-quarter."
             ),
             "timestamp_mm_ss": "00:03",
             "audio_timestamp_sec": 3.0,
-            "audio_end_sec": 4.6,
+            "audio_end_sec": 4.2,
             "vocal_hedging_score": 0.79,
             "acoustic_markers": ["pitch_shift", "evasive_pivot"],
             "metric_target": "Finished Goods Inventory",
-            "claimed_value_raw": "lean channel inventory",
+            "claimed_value_raw": "-5.0%",
             "comparison_basis": "QoQ",
         },
         {
             "claim_id": "clm_us10q_log_3",
             "speaker_role": "CEO",
             "verbatim_quote": (
-                "A temporary one-time port/logistics headwind surprised us for the "
-                "first time this quarter at Asia-Pacific transshipment hubs."
+                "Port transit buffer inventory improved down to $10.0M aside from a temporary "
+                "one-time port/logistics headwind that surprised us for the first time this quarter."
             ),
             "timestamp_mm_ss": "00:05",
             "audio_timestamp_sec": 5.0,
-            "audio_end_sec": 6.4,
+            "audio_end_sec": 5.8,
             "vocal_hedging_score": 0.76,
             "acoustic_markers": ["qualifier_stacking", "hesitation_cluster"],
             "metric_target": "Asia-Pacific Hub Transit Buffer Inventory",
-            "claimed_value_raw": "first-time one-off headwind",
+            "claimed_value_raw": "10.00",
             "comparison_basis": "QoQ",
         },
         {
@@ -363,9 +363,9 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
                 "Research and development spend was 14.2% of revenue this quarter "
                 "as we funded low-power FPGA tape-outs."
             ),
-            "timestamp_mm_ss": "00:07",
-            "audio_timestamp_sec": 7.0,
-            "audio_end_sec": 7.9,
+            "timestamp_mm_ss": "00:06",
+            "audio_timestamp_sec": 6.0,
+            "audio_end_sec": 6.6,
             "vocal_hedging_score": 0.09,
             "acoustic_markers": [],
             "metric_target": "R&D % of Revenue",
@@ -468,7 +468,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
         metric_id="met_us10q_fg_inv",
         metric_name="Finished Goods Inventory",
         executive_claim_text=claims[1]["verbatim_quote"],
-        claimed_numeric=None,
+        claimed_numeric="-5.0",
         current_val="46.97",
         prior_val="35.00",
         unit="USD_MILLIONS",
@@ -502,7 +502,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
         metric_id="met_us10q_hub_buf",
         metric_name="Asia-Pacific Hub Transit Buffer Inventory",
         executive_claim_text=claims[2]["verbatim_quote"],
-        claimed_numeric=None,
+        claimed_numeric="10.00",
         current_val="18.40",
         prior_val="14.50",
         unit="USD_MILLIONS",
@@ -553,6 +553,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
             "unit": "USD_MILLIONS",
             "source_page": 9,
             "drift_classification": "REPEATED_ONE_OFF",
+            "created_at": "2024-05-06T21:00:00Z",
         },
         {
             "doc_id": "LSCC-2024Q2-LOG-2",
@@ -569,9 +570,61 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
             "unit": "USD_MILLIONS",
             "source_page": 9,
             "drift_classification": "REPEATED_ONE_OFF",
+            "created_at": "2024-08-05T21:00:00Z",
         },
         {
-            "doc_id": "LSCC-2024Q2-RD-3",
+            "doc_id": "LSCC-2024Q1-OPM-3",
+            "ticker": "LSCC",
+            "jurisdiction": "US_10Q",
+            "fiscal_period": "Q1 2024",
+            "metric_category": "Operating Margin",
+            "speaker_or_section": "CFO",
+            "narrative_text": (
+                "US-GAAP operating margin stood at 32.10% in Q1 2024, and we guide statutory "
+                "operating margin expansion above 32.50% in the second half of 2024."
+            ),
+            "reported_value": 32.10,
+            "unit": "PCT",
+            "source_page": 3,
+            "drift_classification": "GUIDANCE_WALKBACK",
+            "created_at": "2024-05-06T21:05:00Z",
+        },
+        {
+            "doc_id": "LSCC-2024Q2-OPM-4",
+            "ticker": "LSCC",
+            "jurisdiction": "US_10Q",
+            "fiscal_period": "Q2 2024",
+            "metric_category": "Operating Margin",
+            "speaker_or_section": "Form 10-Q MD&A",
+            "narrative_text": (
+                "Q2 2024 US-GAAP operating margin moderated to 31.79% ($59.96M on $188.60M "
+                "revenue) ahead of Q3 engineering workforce restructuring."
+            ),
+            "reported_value": 31.79,
+            "unit": "PCT",
+            "source_page": 3,
+            "drift_classification": "GUIDANCE_WALKBACK",
+            "created_at": "2024-08-05T21:05:00Z",
+        },
+        {
+            "doc_id": "LSCC-2024Q2-INV-5",
+            "ticker": "LSCC",
+            "jurisdiction": "US_10Q",
+            "fiscal_period": "Q2 2024",
+            "metric_category": "Finished Goods Inventory",
+            "speaker_or_section": "Form 10-Q Note 7",
+            "narrative_text": (
+                "Finished-goods inventory totaled $35.00M out of $89.28M net inventories in "
+                "Q2 2024, corresponding to 124.00 Days Inventory Outstanding."
+            ),
+            "reported_value": 35.00,
+            "unit": "USD_MILLIONS",
+            "source_page": 7,
+            "drift_classification": "CONSISTENT",
+            "created_at": "2024-08-05T21:10:00Z",
+        },
+        {
+            "doc_id": "LSCC-2024Q2-RD-6",
             "ticker": "LSCC",
             "jurisdiction": "US_10Q",
             "fiscal_period": "Q2 2024",
@@ -585,6 +638,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 3,
             "drift_classification": "CONSISTENT",
+            "created_at": "2024-08-05T21:15:00Z",
         },
     ]
 
@@ -613,7 +667,7 @@ def _build_us_10q_spec() -> DatasetBundleSpec:
                 "lscc_actual_q3_2024_revenue_usd_millions": "127.091",
             },
         },
-        call_duration_sec=8.0,
+        call_duration_sec=6.8,
         live_question_prompt="What page covers finished goods inventory and the Note 9 port buffer?",
         live_question_duration_sec=1.0,
         pages=pages,
@@ -827,32 +881,32 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
             "claim_id": "clm_sebi_ebitda_1",
             "speaker_role": "MD",
             "verbatim_quote": (
-                "Consolidated EBITDA crossed Rs. 420 Crores this quarter with zero "
-                "exceptional drag across our manufacturing subsidiaries."
+                "Consolidated EBITDA expanded and crossed Rs. 420 Crores this quarter "
+                "with zero exceptional drag across our manufacturing subsidiaries."
             ),
             "timestamp_mm_ss": "00:01",
             "audio_timestamp_sec": 1.0,
-            "audio_end_sec": 2.8,
+            "audio_end_sec": 2.5,
             "vocal_hedging_score": 0.86,
             "acoustic_markers": ["pitch_shift", "evasive_pivot", "qualifier_stacking"],
             "metric_target": "Consolidated EBITDA",
-            "claimed_value_raw": "420.00",
+            "claimed_value_raw": "420.00 Crores",
             "comparison_basis": "QoQ",
         },
         {
             "claim_id": "clm_sebi_rp_2",
             "speaker_role": "CFO",
             "verbatim_quote": (
-                "Related-party trade receivables tightened significantly this quarter "
-                "with clean 30-day cash collections."
+                "Related-party trade receivables tightened significantly to Rs. 12,000 Lakhs "
+                "this quarter with clean 30-day cash collections."
             ),
-            "timestamp_mm_ss": "00:04",
-            "audio_timestamp_sec": 4.0,
-            "audio_end_sec": 5.8,
+            "timestamp_mm_ss": "00:03",
+            "audio_timestamp_sec": 3.0,
+            "audio_end_sec": 4.5,
             "vocal_hedging_score": 0.77,
             "acoustic_markers": ["hesitation_cluster", "evasive_pivot"],
             "metric_target": "Related-Party Trade Receivables",
-            "claimed_value_raw": "tightened collections",
+            "claimed_value_raw": "12000.00",
             "comparison_basis": "QoQ",
         },
         {
@@ -862,9 +916,9 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
                 "Consolidated finance costs remained steady at 0.33% of operating "
                 "revenue on disciplined working-capital borrowing."
             ),
-            "timestamp_mm_ss": "00:06",
-            "audio_timestamp_sec": 6.0,
-            "audio_end_sec": 7.7,
+            "timestamp_mm_ss": "00:05",
+            "audio_timestamp_sec": 5.0,
+            "audio_end_sec": 6.4,
             "vocal_hedging_score": 0.07,
             "acoustic_markers": [],
             "metric_target": "Finance Costs % of Revenue",
@@ -957,7 +1011,7 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
         metric_id="met_sebi_rp_recv",
         metric_name="Related-Party Trade Receivables",
         executive_claim_text=claims[1]["verbatim_quote"],
-        claimed_numeric=None,
+        claimed_numeric="12000.00",
         current_val="23400.00",
         prior_val="14400.00",
         unit="INR_LAKHS",
@@ -1008,6 +1062,7 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 4,
             "drift_classification": "GUIDANCE_WALKBACK",
+            "created_at": "2024-05-15T14:00:00Z",
         },
         {
             "doc_id": "DIXON-FY25Q1-GUID-2",
@@ -1024,9 +1079,61 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 4,
             "drift_classification": "GUIDANCE_WALKBACK",
+            "created_at": "2024-07-30T14:00:00Z",
         },
         {
-            "doc_id": "DIXON-FY25Q1-FIN-3",
+            "doc_id": "DIXON-FY25Q1-EBITDA-3",
+            "ticker": "DIXON",
+            "jurisdiction": "SEBI_LODR",
+            "fiscal_period": "Q1 FY25",
+            "metric_category": "Consolidated EBITDA",
+            "speaker_or_section": "SEBI Reg 33 Statement",
+            "narrative_text": (
+                "Q1 FY25 consolidated statutory EBITDA stood at Rs. 42,000.00 Lakhs (Rs. 420.00 "
+                "Crores) on Rs. 987,400.00 Lakhs consolidated revenue from operations."
+            ),
+            "reported_value": 42000.00,
+            "unit": "INR_LAKHS",
+            "source_page": 4,
+            "drift_classification": "CONSISTENT",
+            "created_at": "2024-07-30T14:05:00Z",
+        },
+        {
+            "doc_id": "DIXON-FY24Q4-RPT-4",
+            "ticker": "DIXON",
+            "jurisdiction": "SEBI_LODR",
+            "fiscal_period": "Q4 FY24",
+            "metric_category": "Related-Party Receivables",
+            "speaker_or_section": "SEBI Reg 33 Note 10",
+            "narrative_text": (
+                "Related-party distributor receivables increased to Rs. 11,200.00 Lakhs due to a "
+                "temporary one-off seasonal channel credit extension."
+            ),
+            "reported_value": 11200.00,
+            "unit": "INR_LAKHS",
+            "source_page": 10,
+            "drift_classification": "REPEATED_ONE_OFF",
+            "created_at": "2024-05-15T14:10:00Z",
+        },
+        {
+            "doc_id": "DIXON-FY25Q1-RPT-5",
+            "ticker": "DIXON",
+            "jurisdiction": "SEBI_LODR",
+            "fiscal_period": "Q1 FY25",
+            "metric_category": "Related-Party Receivables",
+            "speaker_or_section": "SEBI Reg 33 Note 10",
+            "narrative_text": (
+                "Affiliate trade receivables rose to Rs. 14,400.00 Lakhs (Rs. 144.00 Crores) "
+                "following a second temporary 60-day settlement deferral."
+            ),
+            "reported_value": 14400.00,
+            "unit": "INR_LAKHS",
+            "source_page": 10,
+            "drift_classification": "REPEATED_ONE_OFF",
+            "created_at": "2024-07-30T14:10:00Z",
+        },
+        {
+            "doc_id": "DIXON-FY25Q1-FIN-6",
             "ticker": "DIXON",
             "jurisdiction": "SEBI_LODR",
             "fiscal_period": "Q1 FY25",
@@ -1040,6 +1147,7 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 4,
             "drift_classification": "CONSISTENT",
+            "created_at": "2024-07-30T14:15:00Z",
         },
     ]
 
@@ -1071,7 +1179,7 @@ def _build_sebi_lodr_spec() -> DatasetBundleSpec:
                 "q2_fy25_headline_ebitda_crores": "420.00",
             },
         },
-        call_duration_sec=8.0,
+        call_duration_sec=6.8,
         live_question_prompt="How does Note 11 impact consolidated EBITDA in Crores versus Lakhs?",
         live_question_duration_sec=1.0,
         pages=pages,
@@ -1271,7 +1379,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             ),
             "timestamp_mm_ss": "00:01",
             "audio_timestamp_sec": 1.0,
-            "audio_end_sec": 2.8,
+            "audio_end_sec": 2.3,
             "vocal_hedging_score": 0.88,
             "acoustic_markers": ["pitch_shift", "qualifier_stacking", "evasive_pivot"],
             "metric_target": "Restated Net Cash Flow from Operating Activities",
@@ -1287,7 +1395,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             ),
             "timestamp_mm_ss": "00:03",
             "audio_timestamp_sec": 3.0,
-            "audio_end_sec": 4.7,
+            "audio_end_sec": 4.2,
             "vocal_hedging_score": 0.81,
             "acoustic_markers": ["hesitation_cluster", "evasive_pivot"],
             "metric_target": "Quantified Contingent Liabilities",
@@ -1303,7 +1411,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             ),
             "timestamp_mm_ss": "00:05",
             "audio_timestamp_sec": 5.0,
-            "audio_end_sec": 6.4,
+            "audio_end_sec": 5.8,
             "vocal_hedging_score": 0.74,
             "acoustic_markers": ["qualifier_stacking"],
             "metric_target": "Comparable All-Cohort Plant & R&D Attrition",
@@ -1317,9 +1425,9 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
                 "Restated consolidated revenue from operations for Fiscal 2024 was "
                 "Rs. 17,838.5 Million, up 0.17% year-over-year."
             ),
-            "timestamp_mm_ss": "00:07",
-            "audio_timestamp_sec": 7.0,
-            "audio_end_sec": 7.9,
+            "timestamp_mm_ss": "00:06",
+            "audio_timestamp_sec": 6.0,
+            "audio_end_sec": 6.6,
             "vocal_hedging_score": 0.06,
             "acoustic_markers": [],
             "metric_target": "Restated Revenue from Operations",
@@ -1496,6 +1604,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 10,
             "drift_classification": "KPI_DEFINITION_SHIFT",
+            "created_at": "2024-09-09T10:00:00Z",
         },
         {
             "doc_id": "ATHER-FY23-KPI-2",
@@ -1512,9 +1621,61 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             "unit": "PCT",
             "source_page": 10,
             "drift_classification": "KPI_DEFINITION_SHIFT",
+            "created_at": "2024-09-09T10:05:00Z",
         },
         {
-            "doc_id": "ATHER-FY23-REV-3",
+            "doc_id": "ATHER-FY22-OCF-3",
+            "ticker": "ATHER",
+            "jurisdiction": "IPO_DRHP",
+            "fiscal_period": "FY2022 Restated",
+            "metric_category": "Operating Cash Flow",
+            "speaker_or_section": "DRHP Restated Cash Flows",
+            "narrative_text": (
+                "Restated net cash used in operating activities was Rs. (2,910.40) Million in "
+                "Fiscal 2022 during initial electric scooter manufacturing ramp."
+            ),
+            "reported_value": -2910.40,
+            "unit": "INR_MILLIONS",
+            "source_page": 6,
+            "drift_classification": "CONSISTENT",
+            "created_at": "2024-09-09T10:10:00Z",
+        },
+        {
+            "doc_id": "ATHER-FY23-OCF-4",
+            "ticker": "ATHER",
+            "jurisdiction": "IPO_DRHP",
+            "fiscal_period": "FY2023 Restated",
+            "metric_category": "Operating Cash Flow",
+            "speaker_or_section": "DRHP Restated Cash Flows",
+            "narrative_text": (
+                "Restated net cash outflow from operating activities widened to Rs. (3,850.00) "
+                "Million in Fiscal 2023 despite prior outlook targeting cash-flow breakeven."
+            ),
+            "reported_value": -3850.00,
+            "unit": "INR_MILLIONS",
+            "source_page": 6,
+            "drift_classification": "GUIDANCE_WALKBACK",
+            "created_at": "2024-09-09T10:15:00Z",
+        },
+        {
+            "doc_id": "ATHER-FY23-CONT-5",
+            "ticker": "ATHER",
+            "jurisdiction": "IPO_DRHP",
+            "fiscal_period": "FY2023 Restated",
+            "metric_category": "Contingent Liabilities",
+            "speaker_or_section": "DRHP Note 34",
+            "narrative_text": (
+                "Quantified customs, GST, and income-tax contingent liabilities totaled "
+                "Rs. 380.00 Million as at March 31, 2023."
+            ),
+            "reported_value": 380.00,
+            "unit": "INR_MILLIONS",
+            "source_page": 9,
+            "drift_classification": "CONSISTENT",
+            "created_at": "2024-09-09T10:20:00Z",
+        },
+        {
+            "doc_id": "ATHER-FY23-REV-6",
             "ticker": "ATHER",
             "jurisdiction": "IPO_DRHP",
             "fiscal_period": "FY2023 Restated",
@@ -1528,6 +1689,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
             "unit": "INR_MILLIONS",
             "source_page": 5,
             "drift_classification": "CONSISTENT",
+            "created_at": "2024-09-09T10:25:00Z",
         },
     ]
 
@@ -1558,7 +1720,7 @@ def _build_ipo_drhp_spec() -> DatasetBundleSpec:
                 "fy24_contingent_liabilities_inr_millions": "608.00",
             },
         },
-        call_duration_sec=8.0,
+        call_duration_sec=6.8,
         live_question_prompt="What is restated operating cash flow on page 6 and Note 34 tax exposure?",
         live_question_duration_sec=1.0,
         pages=pages,

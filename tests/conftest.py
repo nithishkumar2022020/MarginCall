@@ -14,12 +14,14 @@ DEFAULT_IDE_APP_ROOT = Path("/Users/nithishkumarreddy/Documents/VeriCall")
 
 
 def resolve_app_root() -> Path:
-    """Resolve target VeriCall application root (`VERICALL_APP_ROOT` or local IDE tree or repo root)."""
+    """Resolve target VeriCall application root (`VERICALL_APP_ROOT`, self-contained repo root, or local IDE tree)."""
     explicit = os.environ.get("VERICALL_APP_ROOT", "").strip()
     if explicit:
         candidate = Path(explicit).expanduser().resolve()
         if candidate.exists():
             return candidate
+    if (HARNESS_ROOT / "service_a_orchestrator").exists():
+        return HARNESS_ROOT
     if os.environ.get("VERICALL_IGNORE_LOCAL_APP_ROOT", "").strip() not in {"1", "true", "yes"}:
         if (DEFAULT_IDE_APP_ROOT / "service_a_orchestrator").exists():
             return DEFAULT_IDE_APP_ROOT

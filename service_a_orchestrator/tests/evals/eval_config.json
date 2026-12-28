@@ -1,0 +1,16 @@
+{
+  "eval_suite": "vericall_forensic_conformance_v1",
+  "adk_eval_mode": true,
+  "criteria": {
+    "min_discrepancy_recall": 0.90,
+    "min_discrepancy_precision": 0.95,
+    "require_sha256_proof_verification": true,
+    "require_1_indexed_page_bounds": true,
+    "require_deterministic_ids": true
+  },
+  "jurisdictions": [
+    "US_10Q",
+    "SEBI_LODR",
+    "IPO_DRHP"
+  ]
+}
