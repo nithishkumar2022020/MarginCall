@@ -1,0 +1,449 @@
+name: VeriCall Gatekeeper CI
+
+on:
+  push:
+    branches:
+      - develop
+      - 'gatekeeper/**'
+      - 'feat/**'
+  pull_request:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+    inputs:
+      run_live_gcp:
+        description: 'Execute live GCP & Playwright conformance suites'
+        required: false
+        default: 'true'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-and-boundary-policy:
+    name: branch-and-boundary-policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce develop-only PRs into main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          echo "Checking PR promotion flow: ${HEAD_REPO}:${HEAD_REF} -> ${BASE_REPO}:main"
+          if [[ "${HEAD_REPO}" != "${BASE_REPO}" ]]; then
+            echo "::error::PRs targeting 'main' must originate from this repository (${BASE_REPO}), got '${HEAD_REPO}'."
+            exit 1
+          fi
+          if [[ "${HEAD_REF}" != "develop" ]]; then
+            echo "::error::PRs targeting 'main' MUST come exclusively from 'develop' (got '${HEAD_REF}'). Merge into 'develop' first."
+            exit 1
+          fi
+          echo "Verified: PR to main originates from ${BASE_REPO}:develop."
+
+      - name: Install and run Gitleaks secret scanner
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks git --verbose --redact .
+
+      - name: Enforce tracked file size <= 5 MB and block secret filenames
+        run: |
+          MAX_BYTES=5242880
+          EXIT_CODE=0
+          while IFS= read -r -d '' file; do
+            case "${file}" in
+              .env|.env.local|*.env.local|*credentials*.json|*service-account*.json|*.pem|*.key|*.p12)
+                echo "::error file=${file}::Forbidden credential or key file tracked in git: ${file}"
+                EXIT_CODE=1
+                ;;
+            esac
+            if [[ -f "${file}" ]]; then
+              size=$(wc -c < "${file}")
+              if (( size > MAX_BYTES )); then
+                echo "::error file=${file}::Tracked file '${file}' is ${size} bytes (exceeds 5 MB limit of ${MAX_BYTES})."
+                EXIT_CODE=1
+              fi
+            fi
+          done < <(git ls-files -z)
+          exit "${EXIT_CODE}"
+
+      - name: Enforce CLI Gatekeeper role boundaries on gatekeeper/* branches
+        env:
+          CHECK_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [[ "${CHECK_REF}" == gatekeeper/* ]]; then
+            echo "Verifying Gatekeeper role boundary on branch '${CHECK_REF}'..."
+            BASE_SHA=$(git merge-base HEAD origin/develop 2>/dev/null || git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)
+            CHANGED=$(git diff --name-only "${BASE_SHA}...HEAD")
+            VIOLATION=0
+            while IFS= read -r path; do
+              [[ -z "${path}" ]] && continue
+              case "${path}" in
+                shared/vericall_shared/*|service_a_orchestrator/orchestrator/*|service_b_verifier/math_verifier/*|frontend/src/*)
+                  echo "::error file=${path}::Gatekeeper branch '${CHECK_REF}' modified IDE Builder path: ${path}"
+                  VIOLATION=1
+                  ;;
+              esac
+            done <<< "${CHANGED}"
+            if [[ "${VIOLATION}" -ne 0 ]]; then
+              exit 1
+            fi
+            if [[ -f "tests/tools/ast_precision_linter.py" ]]; then
+              python3 tests/tools/ast_precision_linter.py --check-gatekeeper-diff --base "${BASE_SHA}"
+            fi
+          fi
+
+  harness-self-check:
+    name: harness-self-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate ruleset JSON definitions and shell scripts
+        run: |
+          for jf in .github/rulesets/*.json DESIGN.json; do
+            if [[ -f "${jf}" ]]; then
+              python3 -m json.tool "${jf}" > /dev/null
+              echo "Validated JSON: ${jf}"
+            fi
+          done
+          SHELL_TARGETS=()
+          for sf in .github/rulesets/*.sh .githooks/*; do
+            if [[ -f "${sf}" ]]; then
+              SHELL_TARGETS+=("${sf}")
+            fi
+          done
+          if (( ${#SHELL_TARGETS[@]} > 0 )); then
+            shellcheck "${SHELL_TARGETS[@]}"
+          fi
+
+      - name: Verify datasets, linters, and harness self-quality
+        run: |
+          uv venv --python 3.12 .venv
+          source .venv/bin/activate
+          uv pip install ruff mypy pytest pytest-asyncio pypdf pydantic
+          if [[ -d "shared" ]]; then
+            uv pip install -e ./shared
+          fi
+          if [[ -f "datasets/build_datasets.py" ]]; then
+            python datasets/build_datasets.py --verify
+          fi
+          if [[ -f "datasets/generate_fixtures.py" ]]; then
+            python datasets/generate_fixtures.py --check
+          fi
+          LINT_DIRS=()
+          [[ -d "tests" ]] && LINT_DIRS+=("tests")
+          [[ -d "datasets" ]] && LINT_DIRS+=("datasets")
+          if (( ${#LINT_DIRS[@]} > 0 )); then
+            ruff check "${LINT_DIRS[@]}"
+            ruff format --check "${LINT_DIRS[@]}"
+            mypy --ignore-missing-imports --check-untyped-defs "${LINT_DIRS[@]}"
+          fi
+          if [[ -f "tests/tools/audit_design_and_rules.py" ]]; then
+            python tests/tools/audit_design_and_rules.py
+          fi
+
+  python-quality-and-decimal-guard:
+    name: python-quality-and-decimal-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Ruff, Mypy, and AST Decimal/UUID precision guard
+        run: |
+          uv venv --python 3.12 .venv
+          source .venv/bin/activate
+          uv pip install ruff mypy pydantic
+          if [[ -d "shared" ]]; then
+            uv pip install -e ./shared
+          fi
+          PY_DIRS=()
+          for d in shared service_b_verifier service_a_orchestrator datasets tests; do
+            if [[ -d "${d}" ]]; then
+              PY_DIRS+=("${d}")
+            fi
+          done
+          echo "Checking Python directories: ${PY_DIRS[*]}"
+          if [[ -f "ruff.toml" ]]; then
+            ruff check --config ruff.toml "${PY_DIRS[@]}"
+            ruff format --config ruff.toml --check "${PY_DIRS[@]}"
+          else
+            ruff check --select E4,E7,E9,F "${PY_DIRS[@]}"
+            ruff format --line-length 88 --check "${PY_DIRS[@]}"
+          fi
+          mypy --ignore-missing-imports --check-untyped-defs "${PY_DIRS[@]}"
+          if [[ -f "tests/tools/ast_precision_linter.py" ]]; then
+            python tests/tools/ast_precision_linter.py
+          fi
+
+  unit-and-contract-coverage:
+    name: unit-and-contract-coverage
+    runs-on: ubuntu-latest
+    env:
+      ADK_EVAL_MODE: 'true'
+      VERICALL_USE_MEMORY_STORE: 'true'
+      VERICALL_SKIP_GCS_UPLOAD: 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies and verify fixtures
+        run: |
+          uv venv --python 3.12 .venv
+          source .venv/bin/activate
+          uv pip install pytest pytest-asyncio pytest-cov httpx fastapi pypdf pydantic-settings
+          if [[ -d "shared" ]]; then
+            uv pip install -e ./shared
+          fi
+          if [[ -d "service_b_verifier" ]]; then
+            uv pip install -e ./service_b_verifier
+          fi
+          if [[ -d "service_a_orchestrator" ]]; then
+            uv pip install -e ./service_a_orchestrator
+          fi
+          if [[ -f "datasets/build_datasets.py" ]]; then
+            python datasets/build_datasets.py --verify
+          fi
+
+      - name: Execute deterministic contract suites and enforce >=85% coverage
+        run: |
+          source .venv/bin/activate
+          SUITES=()
+          for s in \
+            shared/tests \
+            tests/level0_foundation \
+            tests/level1_verifier \
+            tests/level2_datasets_and_security \
+            tests/level3_adk_evals \
+            tests/level4_streaming_and_live \
+            tests/e2e_ui \
+            tests/level6_gcp_perimeter; do
+            if [[ -d "${s}" ]]; then
+              SUITES+=("${s}")
+            fi
+          done
+          echo "Running pytest suites: ${SUITES[*]}"
+          set +e
+          pytest "${SUITES[@]}" \
+            -m "not live_gcp and not e2e_ui" \
+            -v \
+            --cov=vericall_shared \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-fail-under=85 \
+            --junitxml=test-results.xml
+          PYTEST_STATUS=$?
+          set -e
+          {
+            echo "## VeriCall Unit & Contract Suite Summary"
+            echo ""
+            echo "- **Suites Executed:** \`${SUITES[*]}\`"
+            echo "- **Pytest Exit Code:** \`${PYTEST_STATUS}\`"
+            echo ""
+            if [[ -f "coverage.xml" ]]; then
+              python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("coverage.xml").getroot()
+          rate = float(root.attrib.get("line-rate", "0")) * 100.0
+          print(f"- **vericall_shared Line Coverage:** `{rate:.2f}%` (threshold: `85.00%`)")
+          '
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${PYTEST_STATUS}"
+
+  frontend-and-rules-audit:
+    name: frontend-and-rules-audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit DESIGN.json Editorial Sheet tokens and Firestore security rules
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          STRICT_MONOREPO: ${{ env.STRICT_MONOREPO || 'false' }}
+        run: |
+          python3 -c '
+          import json
+          with open("DESIGN.json", encoding="utf-8") as fh:
+              d = json.load(fh)
+          assert d["selected_variant"]["id"] == "v2"
+          assert d["design_tokens"]["colors"]["canvas"] == "#f6f4ef"
+          assert d["design_tokens"]["colors"]["surface_primary"] == "#fffdf9"
+          assert d["design_tokens"]["typography"]["numeric_alignment"] == "tabular-nums"
+          for sev in ("CRITICAL", "HIGH", "MEDIUM"):
+              assert sev in d["design_tokens"]["colors"]["severity"]
+          print("DESIGN.json Editorial Sheet tokens verified.")
+          '
+          EXTRA_ARGS=()
+          if [[ "${EVENT_NAME}" == "pull_request" && "${BASE_REF}" == "main" ]] || [[ "${STRICT_MONOREPO}" == "true" ]]; then
+            EXTRA_ARGS+=("--require-frontend")
+          fi
+          if [[ -f "tests/tools/audit_design_and_rules.py" ]]; then
+            python3 tests/tools/audit_design_and_rules.py "${EXTRA_ARGS[@]}"
+          elif (( ${#EXTRA_ARGS[@]} > 0 )) && [[ ! -f "frontend/package.json" ]]; then
+            echo "::error::frontend/package.json is missing on a PR targeting main."
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        if: hashFiles('frontend/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Typecheck and build Editorial Sheet frontend
+        if: hashFiles('frontend/package.json') != ''
+        working-directory: frontend
+        run: |
+          if [[ -f "package-lock.json" ]]; then
+            npm ci
+          else
+            npm install
+          fi
+          npm run typecheck
+          npm run build
+
+  infra-and-container-lint:
+    name: infra-and-container-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint shell scripts with ShellCheck
+        run: |
+          SCRIPTS=()
+          for f in .github/rulesets/*.sh .githooks/* infra/*.sh; do
+            if [[ -f "${f}" ]]; then
+              SCRIPTS+=("${f}")
+            fi
+          done
+          if (( ${#SCRIPTS[@]} > 0 )); then
+            echo "Running shellcheck on: ${SCRIPTS[*]}"
+            shellcheck "${SCRIPTS[@]}"
+          else
+            echo "No shell scripts present to lint."
+          fi
+
+      - name: Lint Dockerfiles with Hadolint
+        run: |
+          mapfile -t DOCKERFILES < <(find . -maxdepth 3 -name 'Dockerfile' -not -path './.git/*')
+          if (( ${#DOCKERFILES[@]} > 0 )); then
+            for df in "${DOCKERFILES[@]}"; do
+              echo "Linting ${df} with hadolint..."
+              docker run --rm -i hadolint/hadolint < "${df}"
+            done
+          else
+            echo "No Dockerfiles committed in this branch yet."
+          fi
+
+  monorepo-completeness-gate:
+    name: monorepo-completeness-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required monorepo components on main promotion
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          STRICT_MONOREPO: ${{ env.STRICT_MONOREPO || 'false' }}
+        run: |
+          REQUIRED_PATHS=(
+            "shared"
+            "service_a_orchestrator"
+            "service_b_verifier"
+            "frontend"
+            "infra"
+            "datasets"
+            "tests"
+            "AGENTS.md"
+          )
+          MISSING=()
+          {
+            echo "## Monorepo Completeness Matrix"
+            echo ""
+            echo "| Component | Committed in Git |"
+            echo "|---|---|"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          for p in "${REQUIRED_PATHS[@]}"; do
+            if [[ -n "$(git ls-files "${p}")" ]]; then
+              echo "| \`${p}\` | Present |" >> "${GITHUB_STEP_SUMMARY}"
+            else
+              echo "| \`${p}\` | Missing |" >> "${GITHUB_STEP_SUMMARY}"
+              MISSING+=("${p}")
+            fi
+          done
+
+          if [[ "${EVENT_NAME}" == "pull_request" && "${BASE_REF}" == "main" ]] || [[ "${STRICT_MONOREPO}" == "true" ]]; then
+            if (( ${#MISSING[@]} > 0 )); then
+              echo "::error::Cannot merge into 'main': missing required monorepo components: ${MISSING[*]}"
+              exit 1
+            fi
+          else
+            echo "Non-main branch check complete. Pending components for main promotion: ${MISSING[*]:-none}"
+          fi
+
+  live-gcp-conformance:
+    name: live-gcp-conformance
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Execute live GCP & Playwright E2E conformance suites
+        env:
+          RUN_LIVE_GCP_TESTS: '1'
+          GOOGLE_CLOUD_PROJECT: 'gemini-sprints26hyd-1328'
+          GOOGLE_CLOUD_LOCATION: 'global'
+          GOOGLE_GENAI_USE_ENTERPRISE: 'true'
+        run: |
+          uv venv --python 3.12 .venv
+          source .venv/bin/activate
+          uv pip install pytest pytest-asyncio httpx playwright pypdf pydantic-settings
+          [[ -d "shared" ]] && uv pip install -e ./shared
+          [[ -d "service_b_verifier" ]] && uv pip install -e ./service_b_verifier
+          [[ -d "service_a_orchestrator" ]] && uv pip install -e ./service_a_orchestrator
+          playwright install --with-deps chromium
+          pytest tests/ -m "live_gcp or e2e_ui" -v
