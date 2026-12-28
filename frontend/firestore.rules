@@ -1,0 +1,152 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file enforces strict access control and schema
+// validation for the VeriCall Firestore database.
+//
+// Collection: audits
+// Path: /audits/{auditId}
+// Document ID: {auditId} (string, 1..128 chars — UUID or deterministic showcase slug)
+// Write Authority: Server-only via Firebase Admin SDK (`vericall-orchestrator` Service A).
+//                  All client create, update, and delete operations are strictly denied.
+// PII Posture: Contains ZERO user PII (no emails, display names, phone numbers, or keys;
+//              stores only public corporate filing telemetry and an opaque `owner_uid`).
+// Fields:
+//   - audit_id: string (required, immutable, 1..128 chars) - Canonical audit report ID
+//   - owner_uid: string (required, immutable, 1..128 chars) - Opaque requester Firebase UID or showcase seed ID
+//   - is_showcase: bool (required, immutable) - Public showcase fixture flag (`true` for seeded showcase reports)
+//   - dataset_key: string (required, immutable, enum: 'US_10Q' | 'SEBI_LODR' | 'IPO_DRHP') - Regulatory regime key
+//   - company_name: string (required, immutable, 1..256 chars) - Issuer name
+//   - ticker: string (required, immutable, 1..32 chars) - Exchange ticker symbol
+//   - fiscal_period: string (required, immutable, 1..64 chars) - Fiscal reporting period
+//   - executive_credibility_index: number (required, immutable, 0..100) - Composite credibility score
+//   - executive_summary: string (required, immutable, 1..10000 chars) - Forensic executive summary
+//   - audio_url: string (required, immutable, 1..2048 chars) - Earnings call audio URI or proxy path
+//   - pdf_url: string (required, immutable, 1..2048 chars) - Regulatory filing PDF URI or proxy path
+//   - discrepancy_cards: list<map> (required, immutable, <= 50 items) - Sealed forensic discrepancy cards
+//   - all_audio_claims: list<map> (required, immutable, <= 200 items) - Extracted executive audio claims
+//   - pipeline_events: list<map> (required, server-append-only, <= 100 items) - Pipeline stage telemetry events
+//   - critic_passes_completed: number (required, immutable after seal, >= 0) - Bounded compliance critic iterations
+//   - model_armor_status: string (required, immutable, enum: 'CLEAN' | 'SANITIZED' | 'BLOCKED') - Model Armor status
+//   - cloud_trace_id: string (required, immutable, 0..128 chars) - Cloud Trace correlation ID
+//   - cloud_trace_url: string (required, immutable, 0..2048 chars) - Cloud Trace console URL
+//   - feedback_counts: map<string, number> (required, server-updated via Admin SDK) - Aggregated reviewer tag counts
+//   - created_at_iso: string (required, immutable, 1..64 chars) - ISO-8601 creation timestamp string
+//
+// Subcollection: feedback
+// Path: /audits/{auditId}/feedback/{feedbackId}
+// Document ID: {feedbackId} (string, required, 1..128 chars)
+// Write Authority: Authenticated client `create` only (`allow update, delete: if false` — immutable audit trail).
+// Read Authority: Strictly restricted to the feedback author (`resource.data.author_uid == request.auth.uid`).
+// Fields:
+//   - audit_id: string (required, immutable, 1..128 chars, must equal parent {auditId}) - Parent audit ID
+//   - card_id: string (required, immutable, 1..128 chars) - Target discrepancy card ID
+//   - tag: string (required, immutable, enum: 'Sharpest Density' | 'Clearer Audio Cue' | 'Better Math Proof') - Reviewer tag
+//   - note: string (optional, immutable, 0..500 chars) - Optional bounded reviewer note
+//   - author_uid: string (required, immutable, 1..128 chars, must equal request.auth.uid) - Reviewer Firebase UID
+//   - created_at: timestamp (required, immutable, <= request.time and > request.time - 5m) - Server/recent creation timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check whether the caller holds a valid Firebase Auth token
+    // (Google Sign-In or Anonymous Institutional Guest Terminal).
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check whether the authenticated user owns a resource identified by userId.
+    function isOwner(userId) {
+      return isAuthenticated() && userId is string && userId == request.auth.uid;
+    }
+
+    // Validate that all required fields exist on the incoming document.
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the incoming document contains ONLY explicitly allowed fields.
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that a field value is a string with character length within [minLen, maxLen].
+    function isValidBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate that a timestamp is either `serverTimestamp()` (`== request.time`)
+    // or a recent client timestamp within the last 5 minutes and never in the future.
+    function isRecentOrServerTimestamp(ts) {
+      return ts is timestamp &&
+        ts <= request.time &&
+        ts > request.time - duration.value(5, 'm');
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Strict schema, identity, relationship, enum, size, and temporal validator
+    // for creating an immutable feedback entry under `/audits/{auditId}/feedback/{feedbackId}`.
+    function isValidFeedbackCreate(data, auditId) {
+      return hasRequiredFields(['audit_id', 'card_id', 'tag', 'author_uid', 'created_at']) &&
+        hasOnlyAllowedFields(['audit_id', 'card_id', 'tag', 'note', 'author_uid', 'created_at']) &&
+        isValidBoundedString(data.audit_id, 1, 128) &&
+        data.audit_id == auditId &&
+        isValidBoundedString(data.card_id, 1, 128) &&
+        data.tag is string &&
+        data.tag in ['Sharpest Density', 'Clearer Audio Cue', 'Better Math Proof'] &&
+        isValidBoundedString(data.author_uid, 1, 128) &&
+        isOwner(data.author_uid) &&
+        isRecentOrServerTimestamp(data.created_at) &&
+        (!('note' in data) || isValidBoundedString(data.note, 0, 500));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /audits/{auditId} {
+      // Supports both single-document `onSnapshot` and `where('is_showcase', '==', true)`
+      // showcase queries; private audits are readable strictly by their authenticated `owner_uid`.
+      allow read: if resource.data.is_showcase == true ||
+        (isAuthenticated() && resource.data.owner_uid is string && resource.data.owner_uid == request.auth.uid);
+
+      // Service A (`vericall-orchestrator`) writes/seals audit reports and updates
+      // `feedback_counts` exclusively via the Firebase Admin SDK.
+      allow create, update, delete: if false;
+
+      match /feedback/{feedbackId} {
+        // Reviewers may read only their own submitted feedback records.
+        allow read: if isAuthenticated() && resource.data.author_uid == request.auth.uid;
+
+        // Authenticated reviewers may append validated feedback records only when
+        // the parent `/audits/{auditId}` document exists.
+        allow create: if isAuthenticated() &&
+          feedbackId.size() > 0 &&
+          feedbackId.size() <= 128 &&
+          exists(/databases/$(database)/documents/audits/$(auditId)) &&
+          isValidFeedbackCreate(request.resource.data, auditId);
+
+        // Immutable audit trail: eliminates update-bypass, ownership-hijacking on update,
+        // and immutable-field tampering vectors.
+        allow update, delete: if false;
+      }
+    }
+
+    // Explicit default-deny catch-all across all unmatched paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

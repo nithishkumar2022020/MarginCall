@@ -21,7 +21,8 @@ This file governs how coding agents (**CLI Gatekeeper** and **IDE Builder**) col
 
 ## 2. Branch Topology, Git Hooks & GitHub Rulesets
 
-1. **`feat/*` & `gatekeeper/*` -> `develop` -> `main` Promotion Flow:**
+1. **`feat/*` & `gatekeeper/*` -> `develop` -> `main` Promotion Flow & Mandatory `@nithishkumar2022020` Review:**
+   - **Always open Pull Requests (`feat/*` or `gatekeeper/*` -> `develop`, and `develop` -> `main`) and tag `@nithishkumar2022020` for review every time** (enforced via `.github/CODEOWNERS` and `.github/pull_request_template.md`).
    - All Gatekeeper (`gatekeeper/*`) and Builder (`feat/*`) changes land on `develop` first, where `.github/workflows/ci.yml` executes full lint, type, security, Decimal-precision, dataset, unit/contract, frontend, and completeness gates.
    - **`main` is strictly PR-only from `develop`:**
      - Local `.githooks/pre-push` blocks any direct `git push origin main`.

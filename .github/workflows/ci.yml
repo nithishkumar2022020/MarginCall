@@ -83,7 +83,10 @@ jobs:
           GITLEAKS_VERSION="8.24.2"
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | tar -xz -C /tmp gitleaks
-          /tmp/gitleaks git --verbose --redact .
+          GITLEAKS_ARGS=("git" "--verbose" "--redact")
+          [[ -f ".gitleaks.toml" ]] && GITLEAKS_ARGS+=("--config" ".gitleaks.toml")
+          [[ -f ".gitleaksignore" ]] && GITLEAKS_ARGS+=("--gitleaks-ignore-path" ".gitleaksignore")
+          /tmp/gitleaks "${GITLEAKS_ARGS[@]}" .
 
       - name: Enforce tracked file size <= 5 MB and block secret filenames
         run: |
@@ -208,7 +211,7 @@ jobs:
         run: |
           uv venv --allow-existing --python 3.12 .venv
           source .venv/bin/activate
-          uv pip install ruff mypy pydantic
+          uv pip install ruff mypy pydantic pydantic-settings
           if [[ -d "shared" ]]; then
             uv pip install -e ./shared
           fi
@@ -274,6 +277,8 @@ jobs:
           SUITES=()
           for s in \
             shared/tests \
+            service_b_verifier/tests \
+            service_a_orchestrator/tests \
             tests/level0_foundation \
             tests/level1_verifier \
             tests/level2_datasets_and_security \
@@ -288,6 +293,8 @@ jobs:
           echo "Running pytest suites: ${SUITES[*]}"
           set +e
           pytest "${SUITES[@]}" \
+            --rootdir=. \
+            --import-mode=importlib \
             -m "not live_gcp and not e2e_ui" \
             -v \
             --cov=vericall_shared \

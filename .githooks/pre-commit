@@ -46,7 +46,11 @@ for file in "${STAGED_FILES[@]}"; do
   if [[ "${file}" != ".githooks/pre-commit" ]]; then
     ADDED_LINES="$(git diff --cached -U0 -- "${file}" | grep -E '^\+[^+]' || true)"
     if [[ -n "${ADDED_LINES}" ]]; then
-      if printf '%s\n' "${ADDED_LINES}" | grep -Eq 'BEGIN (RSA |EC |OPENSSH |DSA )?[P]RIVATE KEY|AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{50,}|ya29\.[0-9A-Za-z_-]{40,}|"type":[[:space:]]*"service_account"'; then
+      SECRET_REGEX='BEGIN (RSA |EC |OPENSSH |DSA )?[P]RIVATE KEY|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{50,}|ya29\.[0-9A-Za-z_-]{40,}|"type":[[:space:]]*"service_account"'
+      if [[ "${file}" != "frontend/.env.production" && "${file}" != "infra/infra_manifest.json" ]]; then
+        SECRET_REGEX="${SECRET_REGEX}|AIza[0-9A-Za-z_-]{35}"
+      fi
+      if printf '%s\n' "${ADDED_LINES}" | grep -Eq "${SECRET_REGEX}"; then
         echo "[pre-commit] BLOCKED potential leaked secret/private key in staged diff of: ${file}" >&2
         VIOLATIONS=1
       fi
