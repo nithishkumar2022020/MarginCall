@@ -1,4 +1,4 @@
-# RESEARCH.md — VeriCall Production Architecture & Technical Verification
+# RESEARCH.md — MarginCall Production Architecture & Technical Verification
 
 ## 1. Domain Problem & Institutional Requirements
 Institutional buy-side analysts, forensic short-sellers, and regulatory compliance teams (SEC / SEBI) must reconcile 60–90 minute executive audio commentary (earnings calls, analyst days, IPO roadshows) against 100–400 page statutory filings (Form 10-Q, Form 10-K, SEBI LODR Regulation 33 / Clause 41 results, and Draft Red Herring Prospectuses).

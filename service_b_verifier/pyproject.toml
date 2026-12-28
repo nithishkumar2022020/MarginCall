@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vericall-math-verifier"
+version = "0.1.0"
+description = "VeriCall Service B: Zero-Trust Risk & Compliance Math Microservice (ADK 2.x + BuiltInCodeExecutor + A2A)"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk[a2a,gcp,otel-gcp]>=2.15.0",
+    "a2a-sdk[http-server]>=1.3.1",
+    "google-genai>=3.8.0,<4",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.27.0",
+    "vericall-shared",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.uv.sources]
+vericall-shared = { path = "../shared", editable = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["math_verifier"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = [".", "../shared"]
+testpaths = ["tests"]
+markers = [
+    "live_gcp: live Google Cloud / Gemini Enterprise A2A probes",
+]

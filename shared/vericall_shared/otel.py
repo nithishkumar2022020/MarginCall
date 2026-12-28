@@ -122,6 +122,5 @@ def build_cloud_trace_url(project_id: str, trace_id: str) -> str:
     if not clean_trace_id or not clean_project_id:
         return ""
     return (
-        f"https://console.cloud.google.com/traces/list"
-        f"?project={clean_project_id}&tid={clean_trace_id}"
+        f"https://console.cloud.google.com/traces/list?project={clean_project_id}&tid={clean_trace_id}"
     )

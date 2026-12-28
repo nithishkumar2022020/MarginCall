@@ -1,0 +1,109 @@
+{
+  "projectId": "gemini-sprints26hyd-1328",
+  "projectNumber": "970686464344",
+  "projectName": "Gemini 4 Sprint Hyderabad-1328",
+  "region": "us-central1",
+  "geminiLocation": "global",
+  "model_armor_template": "projects/gemini-sprints26hyd-1328/locations/us-central1/templates/vericall-shield",
+  "MODEL_ARMOR_TEMPLATE": "projects/gemini-sprints26hyd-1328/locations/us-central1/templates/vericall-shield",
+  "serviceAccounts": {
+    "orchestrator": "vericall-orchestrator-sa@gemini-sprints26hyd-1328.iam.gserviceaccount.com",
+    "verifier": "vericall-verifier-sa@gemini-sprints26hyd-1328.iam.gserviceaccount.com",
+    "defaultComputeFallback": "970686464344-compute@developer.gserviceaccount.com",
+    "labProjectIamNote": "Dedicated SAs exist and hold resource-level IAM on GCS vault and BigQuery warehouse; in gcplab.me sandbox where caller lacks resourcemanager.projects.setIamPolicy, project-level Vertex AI/Firestore/DLP roles are pre-bound on defaultComputeFallback if custom SAs lack project-level roles."
+  },
+  "storage": {
+    "vaultBucket": "gemini-sprints26hyd-1328-vericall-vault",
+    "vaultBucketUri": "gs://gemini-sprints26hyd-1328-vericall-vault",
+    "location": "us-central1",
+    "corsMethods": ["GET", "HEAD", "OPTIONS"],
+    "corsHeaders": [
+      "Range",
+      "Content-Range",
+      "Content-Type",
+      "Authorization",
+      "Accept-Ranges",
+      "Content-Length"
+    ]
+  },
+  "firestore": {
+    "databaseId": "(default)",
+    "databaseName": "projects/gemini-sprints26hyd-1328/databases/(default)",
+    "location": "us-central1",
+    "mode": "FIRESTORE_NATIVE",
+    "collection": "audits",
+    "status": "ACTIVE"
+  },
+  "artifactRegistry": {
+    "repository": "vericall-images",
+    "location": "us-central1",
+    "registryHost": "us-central1-docker.pkg.dev",
+    "repositoryPath": "us-central1-docker.pkg.dev/gemini-sprints26hyd-1328/vericall-images",
+    "images": {
+      "verifier": "us-central1-docker.pkg.dev/gemini-sprints26hyd-1328/vericall-images/vericall-math-verifier:latest",
+      "orchestrator": "us-central1-docker.pkg.dev/gemini-sprints26hyd-1328/vericall-images/vericall-orchestrator:latest"
+    }
+  },
+  "cloudTasks": {
+    "queueName": "vericall-heavy-audits",
+    "queuePath": "projects/gemini-sprints26hyd-1328/locations/us-central1/queues/vericall-heavy-audits",
+    "location": "us-central1",
+    "state": "RUNNING"
+  },
+  "bigQuery": {
+    "datasetId": "vericall_warehouse",
+    "tableId": "quarterly_corpus",
+    "fullTableId": "gemini-sprints26hyd-1328.vericall_warehouse.quarterly_corpus",
+    "location": "us-central1",
+    "schemaFile": "infra/bigquery_schema.sql"
+  },
+  "modelArmor": {
+    "templateId": "vericall-shield",
+    "location": "us-central1",
+    "templateName": "projects/gemini-sprints26hyd-1328/locations/us-central1/templates/vericall-shield",
+    "endpoint": "https://modelarmor.us-central1.rep.googleapis.com/v1/projects/gemini-sprints26hyd-1328/locations/us-central1/templates/vericall-shield:sanitizeUserPrompt",
+    "filters": {
+      "piAndJailbreak": "ENABLED (MEDIUM_AND_ABOVE)",
+      "sensitiveDataProtectionBasic": "ENABLED",
+      "maliciousUri": "ENABLED"
+    }
+  },
+  "cloudRun": {
+    "region": "us-central1",
+    "orchestratorService": "vericall-orchestrator",
+    "verifierService": "vericall-math-verifier"
+  },
+  "firebaseConfig": {
+    "apiKey": "AIzaSyA5CyMgUb6wanMn7Y5Ylr3jvQrgLIkWbIs",
+    "authDomain": "gemini-sprints26hyd-1328.firebaseapp.com",
+    "projectId": "gemini-sprints26hyd-1328",
+    "storageBucket": "gemini-sprints26hyd-1328.firebasestorage.app",
+    "messagingSenderId": "970686464344",
+    "appId": "1:970686464344:web:b24b66c854accd6b87e52d"
+  },
+  "firebase": {
+    "displayName": "MarginCall Terminal",
+    "webAppName": "projects/gemini-sprints26hyd-1328/webApps/1:970686464344:web:b24b66c854accd6b87e52d",
+    "hostingSite": "projects/gemini-sprints26hyd-1328/sites/margincall",
+    "hostingUrl": "https://margincall.web.app",
+    "legacyHostingUrl": "https://gemini-sprints26hyd-1328.web.app",
+    "anonymousAuthEnabled": true,
+    "authorizedDomains": [
+      "margincall.web.app",
+      "margincall.firebaseapp.com",
+      "gemini-sprints26hyd-1328.firebaseapp.com",
+      "gemini-sprints26hyd-1328.web.app",
+      "localhost",
+      "127.0.0.1"
+    ],
+    "status": "ACTIVE",
+    "webConfig": {
+      "apiKey": "AIzaSyA5CyMgUb6wanMn7Y5Ylr3jvQrgLIkWbIs",
+      "authDomain": "gemini-sprints26hyd-1328.firebaseapp.com",
+      "projectId": "gemini-sprints26hyd-1328",
+      "storageBucket": "gemini-sprints26hyd-1328.firebasestorage.app",
+      "messagingSenderId": "970686464344",
+      "appId": "1:970686464344:web:b24b66c854accd6b87e52d"
+    }
+  }
+}

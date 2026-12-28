@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MAX_BLOB_BYTES=5242880
+CURRENT_BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")"
+
+STAGED_FILES=()
+while IFS= read -r -d '' file; do
+  STAGED_FILES+=("${file}")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if (( ${#STAGED_FILES[@]} == 0 )); then
+  exit 0
+fi
+
+VIOLATIONS=0
+
+for file in "${STAGED_FILES[@]}"; do
+  # 1. Block secret & key filenames
+  case "${file}" in
+    .env|.env.local|*.env.local|*credentials*.json|*service-account*.json|*.pem|*.key|*.p12|*.pfx)
+      echo "[pre-commit] BLOCKED secret/credential file staged: ${file}" >&2
+      VIOLATIONS=1
+      ;;
+  esac
+
+  # 2. Block staged blobs > 5 MB
+  if blob_size="$(git cat-file -s ":${file}" 2>/dev/null)"; then
+    if (( blob_size > MAX_BLOB_BYTES )); then
+      echo "[pre-commit] BLOCKED oversized file (>5 MB): ${file} (${blob_size} bytes)" >&2
+      VIOLATIONS=1
+    fi
+  fi
+
+  # 3. Enforce CLI Gatekeeper role boundaries on gatekeeper/* branches
+  if [[ "${CURRENT_BRANCH}" == gatekeeper/* ]]; then
+    case "${file}" in
+      shared/vericall_shared/*|service_a_orchestrator/orchestrator/*|service_b_verifier/math_verifier/*|frontend/src/*)
+        echo "[pre-commit] BLOCKED role-boundary violation on '${CURRENT_BRANCH}': Gatekeeper cannot stage IDE Builder file '${file}'" >&2
+        VIOLATIONS=1
+        ;;
+    esac
+  fi
+
+  # 4. Scan staged added lines for leaked private keys, GCP keys, OAuth tokens, and GitHub PATs
+  if [[ "${file}" != ".githooks/pre-commit" ]]; then
+    ADDED_LINES="$(git diff --cached -U0 -- "${file}" | grep -E '^\+[^+]' || true)"
+    if [[ -n "${ADDED_LINES}" ]]; then
+      SECRET_REGEX='BEGIN (RSA |EC |OPENSSH |DSA )?[P]RIVATE KEY|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{50,}|ya29\.[0-9A-Za-z_-]{40,}|"type":[[:space:]]*"service_account"'
+      if [[ "${file}" != "frontend/.env.production" && "${file}" != "infra/infra_manifest.json" ]]; then
+        SECRET_REGEX="${SECRET_REGEX}|AIza[0-9A-Za-z_-]{35}"
+      fi
+      if printf '%s\n' "${ADDED_LINES}" | grep -Eq "${SECRET_REGEX}"; then
+        echo "[pre-commit] BLOCKED potential leaked secret/private key in staged diff of: ${file}" >&2
+        VIOLATIONS=1
+      fi
+    fi
+  fi
+done
+
+if (( VIOLATIONS != 0 )); then
+  echo "[pre-commit] Commit rejected by VeriCall Gatekeeper guardrails." >&2
+  exit 1
+fi

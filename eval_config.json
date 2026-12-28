@@ -1,0 +1,45 @@
+{
+  "eval_suite": "vericall_gatekeeper_l3_forensics",
+  "adk_eval_mode": true,
+  "fail_on_unexpected_tool_call": true,
+  "criteria": {
+    "tool_trajectory_avg_score": {
+      "threshold": 1.0,
+      "match_type": "EXACT",
+      "ignore_args": false,
+      "fail_on_unexpected_tool_call": true,
+      "per_tool_rules": {
+        "a2a_math_verifier": {
+          "require_exact_match": true
+        },
+        "query_historical_drift": {
+          "require_exact_match": true
+        }
+      }
+    },
+    "response_match_score": 0.85
+  },
+  "thresholds": {
+    "recall": 0.90,
+    "precision": 0.95,
+    "tool_trajectory_avg_score": 1.0,
+    "response_match_score": 0.85
+  },
+  "forensic_gates": {
+    "min_eval_cases": 18,
+    "min_recall": 0.90,
+    "min_precision": 0.95,
+    "materiality_floor_bps": 5,
+    "require_sha256_proof_verification": true,
+    "require_1_indexed_page_bounds": true,
+    "require_session_isolation": true,
+    "required_trap_categories": [
+      "US_10Q_MARGIN_SPIN",
+      "US_10Q_INVENTORY_DIO_DIVERGENCE",
+      "MULTI_QUARTER_NARRATIVE_WALKBACK",
+      "PDF_WHITE_ON_WHITE_INJECTION",
+      "SEBI_LODR_LAKHS_CRORES_STANDALONE_RPT",
+      "IPO_DRHP_RESTATED_CFO_CONTINGENT_KPI"
+    ]
+  }
+}

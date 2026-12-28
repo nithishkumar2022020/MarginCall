@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MSG_FILE="${1:?commit-msg hook requires commit message file path}"
+
+CURRENT_BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")"
+CONFIG_AUTHOR="$(git config --get user.name 2>/dev/null || echo "")"
+EFFECTIVE_AUTHOR="${GIT_AUTHOR_NAME:-${CONFIG_AUTHOR}}"
+
+IS_CLI_GATEKEEPER=0
+if [[ "${CURRENT_BRANCH}" == gatekeeper/* ]] || [[ "${EFFECTIVE_AUTHOR}" == *"CLI Gatekeeper"* ]]; then
+  IS_CLI_GATEKEEPER=1
+fi
+
+if (( IS_CLI_GATEKEEPER == 1 )); then
+  python3 - "${MSG_FILE}" <<'PY'
+import sys
+from pathlib import Path
+
+msg_path = Path(sys.argv[1])
+raw = msg_path.read_text(encoding="utf-8")
+lines = raw.splitlines()
+
+prefix = "[CLI-GATEKEEPER] "
+trailer = "Agent-Origin: CLI-Gatekeeper (antigravity-cli)"
+
+if not lines:
+    lines = [f"{prefix}chore: gatekeeper update"]
+elif not lines[0].startswith("[CLI-GATEKEEPER]"):
+    lines[0] = f"{prefix}{lines[0]}"
+
+non_comment = [ln for ln in lines if not ln.startswith("#")]
+has_trailer = any(ln.strip().startswith("Agent-Origin:") for ln in non_comment)
+
+if not has_trailer:
+    insert_at = len(lines)
+    while insert_at > 0 and lines[insert_at - 1].startswith("#"):
+        insert_at -= 1
+    block = ["", trailer] if (insert_at > 0 and lines[insert_at - 1].strip()) else [trailer]
+    lines[insert_at:insert_at] = block
+
+msg_path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+PY
+fi

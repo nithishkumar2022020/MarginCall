@@ -40,6 +40,8 @@ from vericall_shared.schemas import (
     SeverityLevel,
     VerifiedMath,
     VerifiedMathBatch,
+    normalize_inr_to_crores,
+    parse_timestamp_to_seconds,
 )
 
 __all__ = [
@@ -76,6 +78,8 @@ __all__ = [
     "get_current_trace_id",
     "get_tracer",
     "inject_trace_headers",
+    "normalize_inr_to_crores",
+    "parse_timestamp_to_seconds",
     "setup_otel",
     "verify_proof_hash",
 ]
