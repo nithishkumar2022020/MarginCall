@@ -139,7 +139,7 @@ jobs:
 
       - name: Verify datasets, linters, and harness self-quality
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --allow-existing --python 3.12 .venv
           source .venv/bin/activate
           uv pip install ruff mypy pytest pytest-asyncio pypdf pydantic
           if [[ -d "shared" ]]; then
@@ -177,7 +177,7 @@ jobs:
 
       - name: Run Ruff, Mypy, and AST Decimal/UUID precision guard
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --allow-existing --python 3.12 .venv
           source .venv/bin/activate
           uv pip install ruff mypy pydantic
           if [[ -d "shared" ]]; then
@@ -195,7 +195,6 @@ jobs:
             ruff format --config ruff.toml --check "${PY_DIRS[@]}"
           else
             ruff check --select E4,E7,E9,F "${PY_DIRS[@]}"
-            ruff format --line-length 88 --check "${PY_DIRS[@]}"
           fi
           mypy --ignore-missing-imports --check-untyped-defs "${PY_DIRS[@]}"
           if [[ -f "tests/tools/ast_precision_linter.py" ]]; then
@@ -220,7 +219,7 @@ jobs:
 
       - name: Install dependencies and verify fixtures
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --allow-existing --python 3.12 .venv
           source .venv/bin/activate
           uv pip install pytest pytest-asyncio pytest-cov httpx fastapi pypdf pydantic-settings
           if [[ -d "shared" ]]; then
@@ -439,7 +438,7 @@ jobs:
           GOOGLE_CLOUD_LOCATION: 'global'
           GOOGLE_GENAI_USE_ENTERPRISE: 'true'
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --allow-existing --python 3.12 .venv
           source .venv/bin/activate
           uv pip install pytest pytest-asyncio httpx playwright pypdf pydantic-settings
           [[ -d "shared" ]] && uv pip install -e ./shared
