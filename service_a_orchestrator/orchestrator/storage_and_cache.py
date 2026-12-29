@@ -277,16 +277,28 @@ def build_media_part(
     raw_bytes: bytes | None = None,
     local_path: str | Path | None = None,
     mime_type: str,
+    settings: Settings | None = None,
 ) -> types.Part:
-    """Build deterministic ``types.Part.from_uri`` when GCS URI is present, else ``from_bytes``."""
-    if gcs_uri and gcs_uri.startswith("gs://"):
-        return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
-    if raw_bytes is not None:
-        return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
-    if local_path is not None:
-        path_obj = Path(local_path)
-        if path_obj.is_file():
-            return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+    """Build deterministic ``types.Part.from_uri`` in Enterprise mode, or ``from_bytes`` in BYOK mode."""
+    cfg = settings or get_settings()
+    if cfg.effective_use_enterprise:
+        if gcs_uri and gcs_uri.startswith("gs://"):
+            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
+        if raw_bytes is not None:
+            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+        if local_path is not None:
+            path_obj = Path(local_path)
+            if path_obj.is_file():
+                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+    else:
+        if raw_bytes is not None:
+            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+        if local_path is not None:
+            path_obj = Path(local_path)
+            if path_obj.is_file():
+                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+        if gcs_uri and gcs_uri.startswith("gs://"):
+            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
     raise ValueError(f"No media source available for mime_type={mime_type}")
 
 

@@ -18,7 +18,7 @@ VIOLATIONS=0
 for file in "${STAGED_FILES[@]}"; do
   # 1. Block secret & key filenames
   case "${file}" in
-    .env|.env.local|*.env.local|*credentials*.json|*service-account*.json|*.pem|*.key|*.p12|*.pfx)
+    .env|.env.local|*.env.local|.env.byok|*.env.byok|*credentials*.json|*service-account*.json|*.pem|*.key|*.p12|*.pfx)
       echo "[pre-commit] BLOCKED secret/credential file staged: ${file}" >&2
       VIOLATIONS=1
       ;;
