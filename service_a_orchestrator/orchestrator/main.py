@@ -30,6 +30,11 @@ from orchestrator.auth import (
     optional_firebase_user,
     require_firebase_user,
 )
+from orchestrator.auto_audit_packager import (
+    AutoPrepareInvalidQueryError,
+    build_auto_audit_prepare_plan,
+    build_auto_earnings_call_wav,
+)
 from orchestrator.config import Settings, configure_genai_environment, get_settings
 from orchestrator.firestore_repo import AuditRepository, get_audit_repository
 from orchestrator.live_interrogator import handle_live_copilot_websocket
@@ -382,6 +387,51 @@ def create_app() -> FastAPI:
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),
             ) from exc
+
+    @fastapi_app.get("/api/feeds/auto-prepare")
+    async def auto_prepare_company_audit(
+        q: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            return await build_auto_audit_prepare_plan(
+                q,
+                client=sec_client,
+                datasets_dir=settings.datasets_dir,
+            )
+        except AutoPrepareInvalidQueryError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+    @fastapi_app.get("/api/feeds/files/auto-audio")
+    async def download_auto_earnings_call_audio(
+        ticker: str = "",
+        quote: str = "",
+    ) -> Response:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            wav_bytes, media_type, filename = await build_auto_earnings_call_wav(
+                ticker,
+                custom_quote=quote,
+                client=sec_client,
+            )
+        except (AutoPrepareInvalidQueryError, InvalidSecTickerError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        return Response(
+            content=wav_bytes,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     # ------------------------------------------------------------------
     # 2. List & Fetch Audits (Public Showcase + Authenticated Owner Audits)
