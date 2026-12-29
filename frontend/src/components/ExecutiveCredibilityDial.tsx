@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { DATASET_DESCRIPTORS, type AuditReport } from '../types/vericall';
 
 interface ExecutiveCredibilityDialProps {
@@ -9,12 +10,25 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
   report,
 }) => {
   const [expanded, setExpanded] = React.useState(false);
+  const [measuredHeight, setMeasuredHeight] = React.useState<number>(220);
+  const proseRef = React.useRef<HTMLParagraphElement | null>(null);
+
   const score = Math.max(0, Math.min(100, Math.round(report.executive_credibility_index)));
   const [displayScore, setDisplayScore] = React.useState(score);
   const [ringAnimatedScore, setRingAnimatedScore] = React.useState(0);
   const cards = report.discrepancy_cards || [];
   const criticalCount = cards.filter((c) => c.severity === 'CRITICAL').length;
   const descriptor = DATASET_DESCRIPTORS[report.dataset_key] ?? DATASET_DESCRIPTORS.US_10Q;
+
+  React.useEffect(() => {
+    setExpanded(false);
+  }, [report.audit_id]);
+
+  React.useLayoutEffect(() => {
+    const el = proseRef.current;
+    if (!el) return;
+    setMeasuredHeight(Math.max(72, el.scrollHeight + 4));
+  }, [report.executive_summary, expanded]);
 
   React.useEffect(() => {
     let rafId = 0;
@@ -71,6 +85,7 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ringAnimatedScore / 100);
   const severityState = score < 55 ? 'is-danger' : score < 75 ? 'is-caution' : 'is-clean';
+  const isLongSummary = Boolean(report.executive_summary && report.executive_summary.length > 240);
 
   return (
     <section
@@ -93,36 +108,31 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
           {report.company_name}
         </h2>
 
-        <p
-          className="ev2-hero-verdict"
-          style={
-            expanded
-              ? undefined
-              : {
-                  display: '-webkit-box',
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }
-          }
+        <div
+          className={`ev2-summary-collapse ${
+            isLongSummary && !expanded ? 'is-clamped' : ''
+          }`}
+          style={{
+            maxHeight: isLongSummary ? (expanded ? `${measuredHeight}px` : '64px') : undefined,
+          }}
         >
-          {report.executive_summary}
-        </p>
-        {report.executive_summary && report.executive_summary.length > 260 && (
+          <p ref={proseRef} className="ev2-hero-verdict">
+            {report.executive_summary}
+          </p>
+        </div>
+
+        {isLongSummary && (
           <button
             type="button"
+            className="ev2-summary-toggle-btn"
+            aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            style={{
-              border: 0,
-              background: 'none',
-              padding: '4px 0 0',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--accent-claim)',
-              cursor: 'pointer',
-            }}
           >
-            {expanded ? 'Show concise summary' : 'Read full summary'}
+            <span>{expanded ? 'Show concise summary' : 'Read full summary'}</span>
+            <ChevronDown
+              size={13}
+              className={`ev2-summary-chevron ${expanded ? 'is-open' : ''}`}
+            />
           </button>
         )}
       </div>

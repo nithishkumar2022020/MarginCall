@@ -530,19 +530,23 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   }, [duration, isReady, populateRegions]);
 
   useEffect(() => {
-    if (!seekRequest) return;
+    if (!seekRequest) return undefined;
     const ws = wsRef.current;
     if (!ws || !isReady) {
       pendingSeekRef.current = seekRequest;
-      return;
+      return undefined;
     }
     const maxDur = ws.getDuration() || duration || estimatedDuration;
     const targetSec = Math.max(0, Math.min(seekRequest.seconds, maxDur));
     ws.setTime(targetSec);
     setCurrentTime(targetSec);
     if (seekRequest.autoplay) {
-      void ws.play().catch(() => undefined);
+      const playTimer = window.setTimeout(() => {
+        void ws.play().catch(() => undefined);
+      }, 170);
+      return () => window.clearTimeout(playTimer);
     }
+    return undefined;
   }, [duration, estimatedDuration, isReady, seekRequest]);
 
   const handleTogglePlay = () => {

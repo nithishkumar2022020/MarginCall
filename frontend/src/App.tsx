@@ -38,6 +38,7 @@ import {
   formatDecimalDisplay,
   formatSignedBps,
   formatSignedPct,
+  formatUnitDisplay,
   type DensityMode,
   type DiscrepancyCard,
 } from './types/vericall';
@@ -208,6 +209,23 @@ export const App: React.FC = () => {
     window.setTimeout(() => setIsProofLockedPulse(false), 620);
   }, []);
 
+  const scrollToProofSheet = useCallback(() => {
+    const el = proofSheetRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const targetTop = Math.max(0, window.scrollY + rect.top - 72);
+    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, []);
+
+  const ensureProofSheetVisible = useCallback(() => {
+    const el = proofSheetRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top > window.innerHeight * 0.48 || rect.top < 56) {
+      scrollToProofSheet();
+    }
+  }, [scrollToProofSheet]);
+
   const sortedCards = useMemo(() => {
     const rank: Record<string, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
     const raw = [...(effectiveReport.discrepancy_cards || [])];
@@ -224,7 +242,7 @@ export const App: React.FC = () => {
   }, [focusedCardId, sortedCards]);
 
   const handleSelectCardEvidence = useCallback(
-    (card: DiscrepancyCard, targetTab?: EvidenceDeskTab) => {
+    (card: DiscrepancyCard, targetTab?: EvidenceDeskTab, scrollToProof = false) => {
       setFocusedCardId(card.card_id);
       if (targetTab) {
         setDeskTab(targetTab);
@@ -241,12 +259,19 @@ export const App: React.FC = () => {
         citationLabel: `${card.filing_reality.statement_or_table} · Page ${card.filing_reality.page_number}`,
         nonce: Date.now(),
       });
+      if (scrollToProof) {
+        scrollToProofSheet();
+      }
     },
-    [pulseTransientLoader],
+    [pulseTransientLoader, scrollToProofSheet],
   );
 
   const handlePlayAudioAtSec = useCallback(
-    (seconds: number, cardId?: string) => {
+    (
+      seconds: number,
+      cardId?: string,
+      options?: { autoplay?: boolean; scrollToProof?: boolean },
+    ) => {
       if (cardId) {
         setFocusedCardId(cardId);
       }
@@ -254,11 +279,14 @@ export const App: React.FC = () => {
       setSeekRequest({
         seconds,
         cardId,
-        autoplay: false,
+        autoplay: options?.autoplay ?? true,
         nonce: Date.now(),
       });
+      if (options?.scrollToProof) {
+        scrollToProofSheet();
+      }
     },
-    [pulseTransientLoader],
+    [pulseTransientLoader, scrollToProofSheet],
   );
 
   const handleJumpPdfPage = useCallback(
@@ -279,6 +307,7 @@ export const App: React.FC = () => {
     (tab: EvidenceDeskTab, card: DiscrepancyCard) => {
       setFocusedCardId(card.card_id);
       setDeskTab(tab);
+      pulseTransientLoader();
       if (tab === 'pdf' || tab === 'filing') {
         setPdfJumpTarget({
           page: card.filing_reality.page_number,
@@ -286,8 +315,9 @@ export const App: React.FC = () => {
           nonce: Date.now(),
         });
       }
+      scrollToProofSheet();
     },
-    [],
+    [pulseTransientLoader, scrollToProofSheet],
   );
 
   const handleSignInGuest = useCallback(async () => {
@@ -337,6 +367,15 @@ export const App: React.FC = () => {
   }, [clearPipelineError]);
 
   const driftCount = activeCard?.historical_drift?.length ?? 0;
+  const totalReportDriftCount = useMemo(
+    () =>
+      (effectiveReport.discrepancy_cards || []).reduce(
+        (acc, c) => acc + (c.historical_drift?.length || 0),
+        0,
+      ),
+    [effectiveReport.discrepancy_cards],
+  );
+  const displayedDriftBadge = driftCount > 0 ? driftCount : totalReportDriftCount;
   const isKineticActive = isRunningAudit || isLoadingInitial || isTransientSeeking;
 
   const fullScreenFriendlyError = useMemo(() => {
@@ -557,9 +596,11 @@ export const App: React.FC = () => {
             onPlayAudioAtSec={handlePlayAudioAtSec}
             onJumpPdfPage={(page, label, cardId) => {
               handleJumpPdfPage(page, label, cardId);
-              proofSheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              setDeskTab('pdf');
+              scrollToProofSheet();
             }}
             onOpenEvidenceTab={handleOpenEvidenceTab}
+            onScrollToProofSheet={scrollToProofSheet}
             onResetCleanPreview={
               previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
             }
@@ -592,7 +633,10 @@ export const App: React.FC = () => {
                     aria-selected={deskTab === 'filing'}
                     data-testid="desk-tab-filing"
                     className={`ev2-seg-btn ${deskTab === 'filing' ? 'is-active' : ''}`}
-                    onClick={() => setDeskTab('filing')}
+                    onClick={() => {
+                      setDeskTab('filing');
+                      ensureProofSheetVisible();
+                    }}
                   >
                     Numbers in Report
                   </button>
@@ -603,7 +647,10 @@ export const App: React.FC = () => {
                     aria-selected={deskTab === 'pdf'}
                     data-testid="desk-tab-pdf"
                     className={`ev2-seg-btn ${deskTab === 'pdf' ? 'is-active' : ''}`}
-                    onClick={() => setDeskTab('pdf')}
+                    onClick={() => {
+                      setDeskTab('pdf');
+                      ensureProofSheetVisible();
+                    }}
                   >
                     Official Filing PDF (Page {pdfJumpTarget.page})
                   </button>
@@ -614,9 +661,13 @@ export const App: React.FC = () => {
                     aria-selected={deskTab === 'history'}
                     data-testid="desk-tab-history"
                     className={`ev2-seg-btn ${deskTab === 'history' ? 'is-active' : ''}`}
-                    onClick={() => setDeskTab('history')}
+                    onClick={() => {
+                      setDeskTab('history');
+                      ensureProofSheetVisible();
+                    }}
                   >
-                    What They Said Past Quarters{driftCount > 0 ? ` (${driftCount})` : ''}
+                    What They Said Past Quarters
+                    {displayedDriftBadge > 0 ? ` (${displayedDriftBadge})` : ''}
                   </button>
 
                   <button
@@ -625,7 +676,10 @@ export const App: React.FC = () => {
                     aria-selected={deskTab === 'proof'}
                     data-testid="desk-tab-proof"
                     className={`ev2-seg-btn ${deskTab === 'proof' ? 'is-active' : ''}`}
-                    onClick={() => setDeskTab('proof')}
+                    onClick={() => {
+                      setDeskTab('proof');
+                      ensureProofSheetVisible();
+                    }}
                   >
                     Math Double-Check
                   </button>
@@ -669,6 +723,7 @@ export const App: React.FC = () => {
                             handlePlayAudioAtSec(
                               activeCard.audio_claim.audio_timestamp_sec,
                               activeCard.card_id,
+                              { autoplay: true },
                             )
                           }
                         >
@@ -715,7 +770,10 @@ export const App: React.FC = () => {
                   </div>
 
                   {/* Right: Segmented Tab Content (Numbers in Report / PDF / Drift / Math Proof) */}
-                  <div className="desk-tab-panel">
+                  <div
+                    key={`${activeCard.card_id}-${deskTab}`}
+                    className="desk-tab-panel ev2-tab-glide"
+                  >
                     {deskTab === 'filing' && (
                       <div>
                         <table className="ev2-table statutory-table">
@@ -744,7 +802,8 @@ export const App: React.FC = () => {
                             </tr>
                             <tr className="is-highlight-row">
                               <td style={{ fontWeight: 600 }}>
-                                {activeCard.filing_reality.metric_name} ({activeCard.filing_reality.unit})
+                                {activeCard.filing_reality.metric_name} (
+                                {formatUnitDisplay(activeCard.filing_reality.unit)})
                               </td>
                               <td className="tabular-mono num">
                                 {formatDecimalDisplay(activeCard.filing_reality.current_period_value)}
@@ -809,7 +868,9 @@ export const App: React.FC = () => {
                         currentPeriodLabel={effectiveReport.fiscal_period}
                         currentClaimSummary={`${activeCard.audio_claim.speaker_role} claimed "${activeCard.audio_claim.claimed_value_raw}", whereas the filing reports ${formatDecimalDisplay(
                           activeCard.filing_reality.current_period_value,
-                        )} (${activeCard.filing_reality.unit}).`}
+                        )} (${formatUnitDisplay(activeCard.filing_reality.unit)}).`}
+                        allCards={sortedCards}
+                        onSelectCard={(card) => handleSelectCardEvidence(card, 'history', false)}
                       />
                     )}
 

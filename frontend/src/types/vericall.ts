@@ -361,3 +361,28 @@ export function formatCategoryLabel(category: DiscrepancyCategory | string): str
 export function formatAcousticMarker(marker: AcousticMarker | string): string {
   return marker.replace(/_/g, ' ');
 }
+
+export function formatUnitDisplay(unit?: string | null): string {
+  if (!unit) return '';
+  const raw = unit.trim();
+  const upper = raw.toUpperCase();
+  switch (upper) {
+    case 'USD_MILLIONS':
+      return '$ in Millions';
+    case 'USD_BILLIONS':
+      return '$ in Billions';
+    case 'INR_CRORES':
+      return '₹ Crores';
+    case 'INR_LAKHS':
+      return '₹ Lakhs';
+    case 'PCT':
+    case 'PERCENT':
+      return '%';
+    case 'DAYS':
+      return 'Days';
+    case 'BPS':
+      return 'bps';
+    default:
+      return raw.replace(/_/g, ' ');
+  }
+}

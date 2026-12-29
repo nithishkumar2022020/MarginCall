@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { ArrowDown, CheckCircle2, Play } from 'lucide-react';
 import {
   DATASET_DESCRIPTORS,
   formatDecimalDisplay,
   formatSignedBps,
   formatSignedPct,
+  formatUnitDisplay,
   type AcousticMarker,
   type AuditReport,
   type DensityMode,
@@ -22,10 +23,19 @@ interface DiscrepancyCardListProps {
   density: DensityMode;
   onChangeDensity: (density: DensityMode) => void;
   focusedCardId: string | null;
-  onSelectCardEvidence: (card: DiscrepancyCard, targetTab?: EvidenceDeskTab) => void;
-  onPlayAudioAtSec: (seconds: number, cardId?: string) => void;
+  onSelectCardEvidence: (
+    card: DiscrepancyCard,
+    targetTab?: EvidenceDeskTab,
+    scrollToProof?: boolean,
+  ) => void;
+  onPlayAudioAtSec: (
+    seconds: number,
+    cardId?: string,
+    options?: { autoplay?: boolean; scrollToProof?: boolean },
+  ) => void;
   onJumpPdfPage: (page: number, citationLabel: string, cardId: string) => void;
   onOpenEvidenceTab: (tab: EvidenceDeskTab, card: DiscrepancyCard) => void;
+  onScrollToProofSheet?: () => void;
   onResetCleanPreview?: () => void;
 }
 
@@ -87,6 +97,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
   onPlayAudioAtSec,
   onJumpPdfPage,
   onOpenEvidenceTab,
+  onScrollToProofSheet,
   onResetCleanPreview,
 }) => {
   const [filter, setFilter] = useState<LedgerFilter>('ALL');
@@ -313,10 +324,16 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       className="ev2-time-pill tabular-mono"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id);
+                        onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id, {
+                          autoplay: true,
+                          scrollToProof: true,
+                        });
                       }}
                     >
-                      {claim.speaker_role} · {claim.timestamp_mm_ss}
+                      <Play size={10} />
+                      <span>
+                        {claim.speaker_role} · {claim.timestamp_mm_ss}
+                      </span>
                     </button>
                   </div>
 
@@ -350,7 +367,8 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                         />
                       </div>
                       <span className="ev2-bar-val is-actual tabular-mono">
-                        {formatDecimalDisplay(reality.current_period_value)} ({reality.unit})
+                        {formatDecimalDisplay(reality.current_period_value)} (
+                        {formatUnitDisplay(reality.unit)})
                       </span>
                     </div>
                   </div>
@@ -371,7 +389,10 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                         {firstMarker ? ` (${firstMarker})` : ''}
                       </span>
 
-                      <span onClick={(e) => e.stopPropagation()}>
+                      <span
+                        className="ev2-proof-inline-slot"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <SandboxProofInspector
                           verifiedMath={math}
                           compactInline
@@ -396,10 +417,20 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                   </div>
 
                   {isSelected && (
-                    <div className="finding-detail-sheet ev2-selected-cue">
-                      <span>Inspecting in Side-by-Side Proof below</span>
+                    <button
+                      type="button"
+                      className="finding-detail-sheet ev2-selected-cue"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onScrollToProofSheet?.();
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        Inspect in Side-by-Side Proof below
+                        <ArrowDown size={11} />
+                      </span>
                       <span className="tabular-mono">Page {reality.page_number}</span>
-                    </div>
+                    </button>
                   )}
                 </div>
               </article>
