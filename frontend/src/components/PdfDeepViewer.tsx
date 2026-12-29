@@ -15,12 +15,15 @@ interface PdfDeepViewerProps {
   onManualPageChange: (page: number) => void;
 }
 
+const MAX_PDF_PAGE = 250;
+
 export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
   report,
   jumpTarget,
   onManualPageChange,
 }) => {
-  const activePage = Math.max(1, jumpTarget.page || 1);
+  const lowerBoundPage = Math.max(1, jumpTarget.page || 1);
+  const activePage = Math.min(MAX_PDF_PAGE, lowerBoundPage);
   const [pageInput, setPageInput] = useState<string>(String(activePage));
 
   useEffect(() => {
@@ -39,7 +42,11 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
     e.preventDefault();
     const parsed = Number.parseInt(pageInput, 10);
     if (Number.isFinite(parsed) && parsed >= 1) {
-      onManualPageChange(parsed);
+      const clamped = Math.min(MAX_PDF_PAGE, parsed);
+      setPageInput(String(clamped));
+      onManualPageChange(clamped);
+    } else {
+      setPageInput(String(activePage));
     }
   };
 
@@ -77,7 +84,7 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
             <input
               type="number"
               min={1}
-              max={999}
+              max={MAX_PDF_PAGE}
               aria-label="Jump to PDF page number"
               data-testid="pdf-page-input"
               className="form-input tabular-mono"
@@ -96,7 +103,8 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
             type="button"
             className="btn-editorial tabular-mono"
             style={{ padding: '0.22rem 0.45rem' }}
-            onClick={() => onManualPageChange(activePage + 1)}
+            onClick={() => onManualPageChange(Math.min(MAX_PDF_PAGE, activePage + 1))}
+            disabled={activePage >= MAX_PDF_PAGE}
             aria-label="Next PDF page"
           >
             <ChevronRight size={13} />

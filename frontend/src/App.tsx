@@ -132,7 +132,7 @@ export const App: React.FC = () => {
       }
       setDeskTab('pdf');
       setPdfJumpTarget({
-        page: Math.max(1, page),
+        page: Math.min(250, Math.max(1, page)),
         citationLabel,
         nonce: Date.now(),
       });

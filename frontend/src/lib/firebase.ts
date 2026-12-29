@@ -377,5 +377,11 @@ export function resolveAuditMediaUrl(
   if (trimmed.startsWith('/api/')) {
     return `${apiBase}${trimmed}`;
   }
+  if (!apiBase && /^https?:\/\/[^/]+\.run\.app\/api\/audits\//i.test(trimmed)) {
+    const apiIdx = trimmed.indexOf('/api/audits/');
+    if (apiIdx >= 0) {
+      return trimmed.slice(apiIdx);
+    }
+  }
   return trimmed;
 }

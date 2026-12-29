@@ -13,7 +13,7 @@ from opentelemetry.context import Context
 from opentelemetry.propagate import set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
@@ -22,6 +22,36 @@ logger = logging.getLogger(__name__)
 _TRUTHY_ENV_VALUES = frozenset({"1", "true", "yes", "on"})
 _TRACECONTEXT_PROPAGATOR = TraceContextTextMapPropagator()
 _INITIALIZED_SERVICES: set[str] = set()
+_STAMPED_SERVICES: set[str] = set()
+
+
+class _ServiceNameSpanProcessor(SpanProcessor):
+    """Stamps ``service.name`` onto every span so Cloud Trace v1 labels distinguish Service A & B."""
+
+    def __init__(self, service_name: str, project_id: str) -> None:
+        self._service_name = service_name
+        self._project_id = project_id
+
+    def on_start(
+        self,
+        span: Span,
+        parent_context: Context | None = None,
+    ) -> None:
+        try:
+            if span.is_recording():
+                span.set_attribute("service.name", self._service_name)
+                span.set_attribute("gcp.project_id", self._project_id)
+        except Exception:
+            pass
+
+    def on_end(self, span: ReadableSpan) -> None:
+        return None
+
+    def shutdown(self) -> None:
+        return None
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
 
 
 def _cloud_trace_enabled() -> bool:
@@ -63,12 +93,23 @@ def setup_otel(
         provider = TracerProvider(resource=resource)
         trace.set_tracer_provider(provider)
 
+    stamp_key = f"{id(provider)}:{service_name}"
+    if stamp_key not in _STAMPED_SERVICES:
+        provider.add_span_processor(_ServiceNameSpanProcessor(service_name, project_id))
+        _STAMPED_SERVICES.add(stamp_key)
+
     if _cloud_trace_enabled():
         try:
             from opentelemetry.exporter.cloud_trace import CloudTraceSpanExporter
 
             exporter = CloudTraceSpanExporter(project_id=project_id)
-            provider.add_span_processor(BatchSpanProcessor(exporter))
+            provider.add_span_processor(
+                BatchSpanProcessor(
+                    exporter,
+                    schedule_delay_millis=500,
+                    export_timeout_millis=5000,
+                )
+            )
         except Exception as exc:  # pragma: no cover - defensive fallback if ADC missing
             logger.warning(
                 "Cloud Trace exporter initialization skipped for %s (%s): %s",
@@ -78,6 +119,18 @@ def setup_otel(
             )
 
     _INITIALIZED_SERVICES.add(cache_key)
+
+
+def flush_otel(timeout_millis: int = 3000) -> None:
+    """Flush pending OpenTelemetry spans to Cloud Trace when ``ENABLE_CLOUD_TRACE=true``."""
+    if not _cloud_trace_enabled():
+        return
+    try:
+        current_provider = trace.get_tracer_provider()
+        if isinstance(current_provider, TracerProvider):
+            current_provider.force_flush(timeout_millis=timeout_millis)
+    except Exception as exc:  # pragma: no cover - defensive flush guard
+        logger.debug("OpenTelemetry force_flush skipped: %s", exc)
 
 
 def get_tracer(name: str = "vericall") -> trace.Tracer:
