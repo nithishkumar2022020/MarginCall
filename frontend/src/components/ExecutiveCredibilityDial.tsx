@@ -8,6 +8,7 @@ interface ExecutiveCredibilityDialProps {
 export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> = ({
   report,
 }) => {
+  const [expanded, setExpanded] = React.useState(false);
   const score = Math.max(0, Math.min(100, Math.round(report.executive_credibility_index)));
   const cards = report.discrepancy_cards || [];
   const descriptor = DATASET_DESCRIPTORS[report.dataset_key] ?? DATASET_DESCRIPTORS.US_10Q;
@@ -67,7 +68,38 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
           {report.company_name}
         </h2>
 
-        <p className="ev2-hero-verdict">{report.executive_summary}</p>
+        <p
+          className="ev2-hero-verdict"
+          style={
+            expanded
+              ? undefined
+              : {
+                  display: '-webkit-box',
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }
+          }
+        >
+          {report.executive_summary}
+        </p>
+        {report.executive_summary && report.executive_summary.length > 260 && (
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            style={{
+              border: 0,
+              background: 'none',
+              padding: '4px 0 0',
+              fontSize: '12px',
+              fontWeight: 600,
+              color: 'var(--accent-claim)',
+              cursor: 'pointer',
+            }}
+          >
+            {expanded ? 'Show concise summary' : 'Read full summary'}
+          </button>
+        )}
       </div>
 
       <div className="ev2-meter-block">

@@ -311,7 +311,12 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                           style={{ width: `${claimPct}%` }}
                         />
                       </div>
-                      <span className="ev2-bar-val tabular-mono">{claim.claimed_value_raw}</span>
+                      <span
+                        className="ev2-bar-val tabular-mono"
+                        title={claim.claimed_value_raw}
+                      >
+                        {claim.claimed_value_raw}
+                      </span>
                     </div>
 
                     <div className="ev2-bar-row">
