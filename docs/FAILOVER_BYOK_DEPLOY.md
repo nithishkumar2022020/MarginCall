@@ -4,9 +4,9 @@ This runbook documents how to switch VeriCall (**MarginCall**) onto a fresh Goog
 
 ---
 
-## 1. Zero-Impact Guarantee on the Active `gemini-sprints26hyd-1328` Deployment
+## 1. Zero-Impact Guarantee on the Active `gemini-sprints26hyd-1328` Deployment (`https://gemini-sprints26hyd-1328.web.app`)
 
-Nothing in this failover setup modifies or triggers against the live **`gemini-sprints26hyd-1328`** deployment during normal development:
+Nothing in this failover setup modifies or triggers against the live **`gemini-sprints26hyd-1328`** deployment (`https://gemini-sprints26hyd-1328.web.app`) during normal development:
 
 1. **Manual `workflow_dispatch` Only:** `.github/workflows/deploy-failover-byok.yml` has **zero** `push`, `pull_request`, or `schedule` triggers. Normal commits and PRs run only `.github/workflows/ci.yml`.
 2. **Dual Safety Interlock:** Even when triggered manually, `dry_run` defaults to `true`, and live GCP deployment is hard-blocked unless `dry_run` is explicitly unchecked (`false`) **and** `confirm_failover` equals the exact string `SWITCHOVER`.
@@ -37,7 +37,7 @@ All failover configuration is isolated inside the **`failover-byok`** GitHub Env
 | `GCP_PROJECT_ID` | *(Required)* | Target failover Google Cloud & Firebase project ID |
 | `GCP_REGION` | `us-central1` | Cloud Run, Artifact Registry, GCS & Firestore region |
 | `GCS_VAULT_BUCKET` | *(Required)* | Target GCS bucket name (e.g. `<project-id>-vericall-vault`) |
-| `FIREBASE_HOSTING_SITES` | `${GCP_PROJECT_ID}` | Single site ID or comma-separated Hosting site IDs |
+| `FIREBASE_HOSTING_SITES` | `${GCP_PROJECT_ID}` | Single site ID (e.g. `<YOUR_HOSTING_SITE>`) or comma-separated Hosting site IDs |
 | `GOOGLE_GENAI_USE_ENTERPRISE` | `false` | Switches ADK 2.x & `google-genai` from Vertex Enterprise IAM to `GEMINI_API_KEY` |
 | `EXTRACTION_MODEL` | `gemini-4-neon` | Specialist audio/filing/drift extraction model |
 | `REASONING_MODEL` | `gemini-4-carbon` | Synthesizer, Compliance Critic & Service B `BuiltInCodeExecutor` model |
@@ -108,7 +108,7 @@ gh workflow run deploy-failover-byok.yml \
 ```
 
 ### Step B — Live Switchover (`dry_run=false` + `confirm_failover=SWITCHOVER`)
-Provisions APIs, Artifact Registry, GCS Vault, Firestore Native, Secret Manager secrets, private Service B (`--no-allow-unauthenticated` + OIDC `roles/run.invoker` for Service A), public Service A, Firestore security rules, Firebase Hosting rewrites, and seeds all 3 institutional showcase reports (`HP Inc.`, `Infosys Limited`, `Fractal Analytics Limited`) from `datasets/showcase_seed_snapshot.json`:
+Provisions APIs, Artifact Registry, GCS Vault, Firestore Native, Secret Manager secrets, private Service B (`--no-allow-unauthenticated` + OIDC `roles/run.invoker` for Service A), public Service A, Firestore security rules, and Firebase Hosting rewrites, then runs `scripts/bootstrap_byok_project.py` to seed all 3 institutional statutory reports (`HP Inc.` 10-Q, `Infosys Limited` SEBI Reg 33, `Fractal Analytics Limited` SEBI DRHP) from `datasets/showcase_seed_snapshot.json` and upload the exact full-length filings and 2-minute executive call audio bundles from `datasets/showcase_media/{showcase_us_10q,showcase_sebi_lodr,showcase_ipo_drhp}/{filing.pdf,audio.mp3}` (`< 1 MB` per MP3) to `gs://<bucket>/audits/{audit_id}/...` so failover playback, `[MM:SS]` seeks, and `#page=N` citations match 1:1:
 
 ```bash
 gh workflow run deploy-failover-byok.yml \
