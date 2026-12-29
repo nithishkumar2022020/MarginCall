@@ -13,6 +13,8 @@ interface PdfDeepViewerProps {
   report: AuditReport;
   jumpTarget: PdfJumpTarget;
   onManualPageChange: (page: number) => void;
+  showFrame?: boolean;
+  onRequestOpenPdfTab?: () => void;
 }
 
 const MAX_PDF_PAGE = 250;
@@ -21,6 +23,8 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
   report,
   jumpTarget,
   onManualPageChange,
+  showFrame = true,
+  onRequestOpenPdfTab,
 }) => {
   const lowerBoundPage = Math.max(1, jumpTarget.page || 1);
   const activePage = Math.min(MAX_PDF_PAGE, lowerBoundPage);
@@ -51,24 +55,27 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      {/* Plain-English Citation Guide Bar */}
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {/* Compact Filing Citation & Page Jump Strip */}
       <div className="pdf-guide-strip" data-testid="pdf-active-citation-banner">
         <div style={{ minWidth: 0 }}>
-          <span style={{ color: 'var(--ink-muted)', marginRight: '0.35rem' }}>
-            Showing:
+          <span style={{ color: 'var(--ink-muted)', marginRight: '6px' }}>
+            Report Citation:
           </span>
           <strong style={{ color: 'var(--ink-primary)' }}>{activeCitation}</strong>
-          <span className="tabular-mono" style={{ color: 'var(--ink-muted)', fontSize: '0.72rem', marginLeft: '0.4rem' }}>
+          <span
+            className="tabular-mono"
+            style={{ color: 'var(--ink-muted)', fontSize: '11.5px', marginLeft: '6px' }}
+          >
             (#page={activePage})
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <button
             type="button"
             className="btn-editorial tabular-mono"
-            style={{ padding: '0.22rem 0.45rem' }}
+            style={{ height: '26px', padding: '0 7px' }}
             onClick={() => onManualPageChange(Math.max(1, activePage - 1))}
             disabled={activePage <= 1}
             aria-label="Previous PDF page"
@@ -78,9 +85,9 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
 
           <form
             onSubmit={handlePageInputSubmit}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>Page</span>
+            <span style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}>Page</span>
             <input
               type="number"
               min={1}
@@ -90,9 +97,9 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
               className="form-input tabular-mono"
               style={{
                 width: '48px',
-                padding: '0.18rem 0.3rem',
+                padding: '3px 5px',
                 textAlign: 'center',
-                fontSize: '0.75rem',
+                fontSize: '12px',
               }}
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
@@ -102,7 +109,7 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
           <button
             type="button"
             className="btn-editorial tabular-mono"
-            style={{ padding: '0.22rem 0.45rem' }}
+            style={{ height: '26px', padding: '0 7px' }}
             onClick={() => onManualPageChange(Math.min(MAX_PDF_PAGE, activePage + 1))}
             disabled={activePage >= MAX_PDF_PAGE}
             aria-label="Next PDF page"
@@ -110,13 +117,24 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
             <ChevronRight size={13} />
           </button>
 
+          {!showFrame && onRequestOpenPdfTab && (
+            <button
+              type="button"
+              className="btn-editorial"
+              style={{ height: '26px', padding: '0 9px', fontSize: '11.5px' }}
+              onClick={onRequestOpenPdfTab}
+            >
+              Preview PDF Inline
+            </button>
+          )}
+
           <a
             href={pdfSrcWithHash}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="pdf-open-new-tab"
             className="btn-editorial"
-            style={{ padding: '0.22rem 0.55rem', fontSize: '0.74rem' }}
+            style={{ height: '26px', padding: '0 9px', fontSize: '11.5px' }}
             title={`Open full ${descriptor.filingTitle} at page ${activePage} in a new browser tab`}
           >
             Full PDF
@@ -125,22 +143,23 @@ export const PdfDeepViewer: React.FC<PdfDeepViewerProps> = ({
         </div>
       </div>
 
-      {/* Full-Height Statutory PDF Surface */}
-      <div className="pdf-frame-wrapper">
-        <object
-          key={`${report.audit_id}-p${activePage}-n${jumpTarget.nonce}`}
-          data={pdfSrcWithHash}
-          type="application/pdf"
-          className="pdf-iframe"
-          aria-label={`Official Filing PDF ${report.company_name} page ${activePage}`}
-        >
-          <iframe
-            title={`Official Filing PDF — ${report.company_name} (Page ${activePage})`}
-            src={pdfSrcWithHash}
+      {showFrame && (
+        <div className="pdf-frame-wrapper">
+          <object
+            key={`${report.audit_id}-p${activePage}-n${jumpTarget.nonce}`}
+            data={pdfSrcWithHash}
+            type="application/pdf"
             className="pdf-iframe"
-          />
-        </object>
-      </div>
+            aria-label={`Official Filing PDF ${report.company_name} page ${activePage}`}
+          >
+            <iframe
+              title={`Official Filing PDF — ${report.company_name} (Page ${activePage})`}
+              src={pdfSrcWithHash}
+              className="pdf-iframe"
+            />
+          </object>
+        </div>
+      )}
     </div>
   );
 };

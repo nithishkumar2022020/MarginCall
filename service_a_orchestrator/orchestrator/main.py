@@ -32,6 +32,19 @@ from orchestrator.auth import (
 from orchestrator.config import Settings, configure_genai_environment, get_settings
 from orchestrator.firestore_repo import AuditRepository, get_audit_repository
 from orchestrator.live_interrogator import handle_live_copilot_websocket
+from orchestrator.live_regulatory_feed import (
+    FeedItemNotFoundError,
+    InvalidFeedItemIdError,
+    InvalidSecTickerError,
+    SecTickerNotFoundError,
+    SecUpstreamUnavailableError,
+    build_statutory_pdf_from_sec_feed,
+    fetch_sec_edgar_company_feed,
+    get_live_regulatory_tape,
+    parse_feed_item_id,
+    resolve_registry_bundle_download,
+    search_regulatory_filings,
+)
 from orchestrator.security import DlpRedactingLogFilter, screen_audit_inputs
 from orchestrator.storage_and_cache import (
     build_http_range_response,
@@ -113,6 +126,7 @@ def create_app() -> FastAPI:
             "Content-Range",
             "Content-Length",
             "Content-Type",
+            "Content-Disposition",
             "traceparent",
         ],
     )
@@ -148,6 +162,156 @@ def create_app() -> FastAPI:
             "live_model": settings.LIVE_MODEL,
             "model_armor_configured": bool(settings.resolved_model_armor_template),
         }
+
+    # ------------------------------------------------------------------
+    # 1B. Real-Time Public Regulatory Data Feeds (SEC EDGAR XBRL & Registry Tape)
+    # ------------------------------------------------------------------
+
+    @fastapi_app.get("/api/feeds/live-tape")
+    async def live_regulatory_tape() -> dict[str, Any]:
+        return get_live_regulatory_tape()
+
+    @fastapi_app.get("/api/feeds/search")
+    async def search_filings_feed(
+        q: str = "",
+        limit: int = 15,
+        settings: Settings = Depends(get_settings),
+    ) -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        return await search_regulatory_filings(
+            q,
+            limit=limit,
+            datasets_dir=settings.datasets_dir,
+            client=sec_client,
+        )
+
+    @fastapi_app.get("/api/feeds/files/pdf")
+    async def download_feed_pdf(
+        item_id: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> Response:
+        try:
+            kind_prefix, target_key = parse_feed_item_id(item_id)
+        except (InvalidFeedItemIdError, InvalidSecTickerError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if kind_prefix == "registry":
+            try:
+                pdf_bytes, mime_type, filename = resolve_registry_bundle_download(
+                    target_key,
+                    kind="pdf",
+                    datasets_dir=settings.datasets_dir,
+                )
+            except FeedItemNotFoundError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=str(exc),
+                ) from exc
+            return Response(
+                content=pdf_bytes,
+                media_type=mime_type,
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store",
+                },
+            )
+
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            sec_feed = await fetch_sec_edgar_company_feed(target_key, client=sec_client)
+        except InvalidSecTickerError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except SecTickerNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except SecUpstreamUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+        pdf_bytes = build_statutory_pdf_from_sec_feed(sec_feed)
+        safe_ticker = str(sec_feed.get("ticker") or target_key).strip().upper()
+        safe_filename = f"{safe_ticker}_SEC_EDGAR_Statutory_Filing.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @fastapi_app.get("/api/feeds/files/audio")
+    async def download_feed_audio(
+        item_id: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> Response:
+        try:
+            kind_prefix, target_key = parse_feed_item_id(item_id)
+        except (InvalidFeedItemIdError, InvalidSecTickerError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if kind_prefix == "sec":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=(
+                    f"No bundled earnings-call audio exists for live SEC EDGAR item 'sec:{target_key}'."
+                ),
+            )
+
+        try:
+            audio_bytes, mime_type, filename = resolve_registry_bundle_download(
+                target_key,
+                kind="audio",
+                datasets_dir=settings.datasets_dir,
+            )
+        except FeedItemNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+        return Response(
+            content=audio_bytes,
+            media_type=mime_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @fastapi_app.get("/api/feeds/sec-edgar/lookup")
+    async def lookup_sec_edgar_feed(ticker: str = "") -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            return await fetch_sec_edgar_company_feed(ticker, client=sec_client)
+        except InvalidSecTickerError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except SecTickerNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except SecUpstreamUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
 
     # ------------------------------------------------------------------
     # 2. List & Fetch Audits (Public Showcase + Authenticated Owner Audits)
@@ -214,6 +378,7 @@ def create_app() -> FastAPI:
         fiscal_period = ""
         custom_prompt = ""
         async_dispatch = False
+        use_live_sec_feed = False
         uploaded_pdf_bytes: bytes | None = None
         uploaded_audio_bytes: bytes | None = None
         audio_filename = "audio.wav"
@@ -227,6 +392,12 @@ def create_app() -> FastAPI:
             fiscal_period = str(form.get("fiscal_period") or "").strip()
             custom_prompt = str(form.get("custom_prompt") or form.get("notes") or "").strip()
             async_dispatch = str(form.get("async") or "").strip().lower() in ("1", "true", "yes")
+            use_live_sec_feed = str(form.get("use_live_sec_feed") or "").strip().lower() in (
+                "1",
+                "true",
+                "yes",
+                "on",
+            )
 
             pdf_upload = form.get("pdf_file")
             if pdf_upload is not None and (
@@ -277,6 +448,12 @@ def create_app() -> FastAPI:
                 fiscal_period = str(body.get("fiscal_period") or "").strip()
                 custom_prompt = str(body.get("custom_prompt") or body.get("notes") or "").strip()
                 async_dispatch = bool(body.get("async", False))
+                raw_sec_flag = body.get("use_live_sec_feed", False)
+                use_live_sec_feed = (
+                    raw_sec_flag
+                    if isinstance(raw_sec_flag, bool)
+                    else str(raw_sec_flag).strip().lower() in ("1", "true", "yes", "on")
+                )
 
         if dataset_key_raw not in ("US_10Q", "SEBI_LODR", "IPO_DRHP"):
             raise HTTPException(
@@ -287,30 +464,73 @@ def create_app() -> FastAPI:
         if mode not in ("fast", "thorough"):
             mode = "thorough"
 
+        if use_live_sec_feed and uploaded_pdf_bytes is None and ticker:
+            sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+            try:
+                sec_feed = await fetch_sec_edgar_company_feed(ticker, client=sec_client)
+            except InvalidSecTickerError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=str(exc),
+                ) from exc
+            except SecTickerNotFoundError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=str(exc),
+                ) from exc
+            except SecUpstreamUnavailableError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=str(exc),
+                ) from exc
+
+            uploaded_pdf_bytes = build_statutory_pdf_from_sec_feed(sec_feed)
+            sec_form = str(sec_feed.get("form") or "10-Q")
+            sec_period_date = str(sec_feed.get("report_date") or sec_feed.get("filing_date") or "")
+            company_name = company_name or str(sec_feed.get("company_name") or "")
+            fiscal_period = fiscal_period or (
+                f"{sec_form} ({sec_period_date})" if sec_period_date else sec_form
+            )
+
         # Resolve showcase dataset bundle as defaults if custom PDF or audio wasn't uploaded
         bundle = resolve_showcase_dataset_bundle(dataset_key, settings=settings)
         company_name = company_name or str(bundle.get("company_name") or "")
         ticker = ticker or str(bundle.get("ticker") or "")
         fiscal_period = fiscal_period or str(bundle.get("fiscal_period") or "")
 
+        showcase_media_dir = settings.datasets_dir / "showcase_media" / f"showcase_{dataset_key.lower()}"
+
         if uploaded_pdf_bytes is None:
-            pdf_path: Path | None = bundle.get("pdf_resolved_path")
-            if not pdf_path or not pdf_path.is_file():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"No pdf_file uploaded and local dataset PDF for {dataset_key} not found.",
-                )
-            uploaded_pdf_bytes = pdf_path.read_bytes()
+            if not settings.ADK_EVAL_MODE:
+                sc_pdf = showcase_media_dir / "filing.pdf"
+                if sc_pdf.is_file():
+                    uploaded_pdf_bytes = sc_pdf.read_bytes()
+            if uploaded_pdf_bytes is None:
+                pdf_path: Path | None = bundle.get("pdf_resolved_path")
+                if not pdf_path or not pdf_path.is_file():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"No pdf_file uploaded and local dataset PDF for {dataset_key} not found.",
+                    )
+                uploaded_pdf_bytes = pdf_path.read_bytes()
 
         if uploaded_audio_bytes is None:
-            audio_path: Path | None = bundle.get("audio_resolved_path")
-            if not audio_path or not audio_path.is_file():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"No audio_file uploaded and local dataset audio for {dataset_key} not found.",
-                )
-            uploaded_audio_bytes = audio_path.read_bytes()
-            audio_filename = audio_path.name
+            if not settings.ADK_EVAL_MODE:
+                for sc_audio_name in ("audio.mp3", "audio.wav"):
+                    sc_audio = showcase_media_dir / sc_audio_name
+                    if sc_audio.is_file():
+                        uploaded_audio_bytes = sc_audio.read_bytes()
+                        audio_filename = sc_audio.name
+                        break
+            if uploaded_audio_bytes is None:
+                audio_path: Path | None = bundle.get("audio_resolved_path")
+                if not audio_path or not audio_path.is_file():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"No audio_file uploaded and local dataset audio for {dataset_key} not found.",
+                    )
+                uploaded_audio_bytes = audio_path.read_bytes()
+                audio_filename = audio_path.name
 
         try:
             pdf_forensics = extract_pdf_pages_and_forensics(uploaded_pdf_bytes)

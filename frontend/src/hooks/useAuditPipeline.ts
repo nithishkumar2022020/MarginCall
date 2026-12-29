@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EDITORIAL_FALLBACK_SHOWCASES } from '../data/editorialFallbackShowcases';
 import {
+  ensureAuthenticatedIdToken,
   getCurrentIdToken,
   resolveApiBaseUrl,
-  signInTerminalGuest,
   subscribeToAuditReport,
   subscribeToShowcaseAudits,
   writeAuthenticatedFeedbackDoc,
 } from '../lib/firebase';
-import type {
-  AuditReport,
-  DatasetKey,
-  PipelineStageEvent,
-  SeededFeedbackTag,
+import {
+  formatDecimalDisplay,
+  type AuditReport,
+  type DatasetKey,
+  type PipelineStageEvent,
+  type SeededFeedbackTag,
 } from '../types/vericall';
 
 export type LedgerSourceMode = 'LIVE_FIRESTORE' | 'LIVE_REST' | 'OFFLINE_PREVIEW';
@@ -25,6 +26,337 @@ export interface RunAuditParams {
   fiscalPeriod?: string;
   pdfFile?: File | null;
   audioFile?: File | null;
+  useLiveSecFeed?: boolean;
+}
+
+export interface SecEdgarLookupResult {
+  ticker: string;
+  cik: string;
+  companyName: string;
+  form: string;
+  filingDate: string;
+  reportDate: string;
+  fiscalPeriodLabel: string;
+  accessionNumber: string;
+  secFilingUrl: string;
+  revenueSummary: string;
+  grossMarginSummary: string;
+  operatingIncomeSummary: string;
+}
+
+export interface FilingSearchItem {
+  item_id: string;
+  source: 'VERIFIED_BUNDLE' | 'SEC_EDGAR_LIVE';
+  dataset_key: DatasetKey;
+  ticker: string;
+  company_name: string;
+  identifier: string;
+  jurisdiction_label: string;
+  fiscal_period: string;
+  has_pdf: boolean;
+  has_audio: boolean;
+  pdf_download_url: string;
+  pdf_filename: string;
+  audio_download_url: string | null;
+  audio_filename: string | null;
+  external_filing_url: string;
+}
+
+function resolveFeedUrl(relativeOrFullUrl: string): string {
+  const trimmed = relativeOrFullUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const apiBase = resolveApiBaseUrl();
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${apiBase}${normalizedPath}`;
+}
+
+export async function searchRegulatoryFilings(
+  query: string,
+  limit = 15,
+): Promise<FilingSearchItem[]> {
+  const apiBase = resolveApiBaseUrl();
+  const res = await fetch(
+    `${apiBase}/api/feeds/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    { headers: { Accept: 'application/json' } },
+  );
+
+  if (!res.ok) {
+    let detail = `Regulatory filing search returned HTTP ${res.status}`;
+    try {
+      const errBody = (await res.json()) as Record<string, unknown>;
+      if (typeof errBody.detail === 'string' && errBody.detail.trim()) {
+        detail = errBody.detail.trim();
+      }
+    } catch {
+      // Keep HTTP status fallback
+    }
+    throw new Error(detail);
+  }
+
+  const raw = (await res.json()) as unknown;
+  if (Array.isArray(raw)) {
+    return raw as FilingSearchItem[];
+  }
+  if (raw && typeof raw === 'object') {
+    const results = (raw as { results?: unknown }).results;
+    if (Array.isArray(results)) {
+      return results as FilingSearchItem[];
+    }
+  }
+  return [];
+}
+
+export async function fetchFilingBlobAsFile(
+  relativeOrFullUrl: string,
+  filename: string,
+  fallbackMime: string,
+): Promise<File> {
+  const targetUrl = resolveFeedUrl(relativeOrFullUrl);
+  const res = await fetch(targetUrl);
+  if (!res.ok) {
+    throw new Error(`Unable to download ${filename} (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const headerMime = res.headers.get('content-type')?.split(';')[0]?.trim() || '';
+  const resolvedMime =
+    blob.type && blob.type !== 'application/octet-stream'
+      ? blob.type
+      : headerMime && headerMime !== 'application/octet-stream'
+        ? headerMime
+        : fallbackMime;
+  return new File([blob], filename, { type: resolvedMime });
+}
+
+function formatEdgarFactValue(rawVal: unknown, rawUnit: unknown): string {
+  if (rawVal === null || rawVal === undefined || rawVal === '') {
+    return '—';
+  }
+  const unitStr = typeof rawUnit === 'string' ? rawUnit.trim().toUpperCase() : '';
+  const numeric =
+    typeof rawVal === 'number'
+      ? rawVal
+      : typeof rawVal === 'string'
+        ? Number.parseFloat(rawVal.replace(/,/g, ''))
+        : Number.NaN;
+
+  if (unitStr.includes('PCT') || unitStr.includes('%') || unitStr.includes('PERCENT')) {
+    return `${formatDecimalDisplay(String(rawVal))}%`;
+  }
+  if (Number.isFinite(numeric) && unitStr === 'USD' && Math.abs(numeric) >= 1_000_000) {
+    const inMillions = (numeric / 1_000_000).toFixed(2);
+    return `$${formatDecimalDisplay(inMillions)}M`;
+  }
+  if (unitStr.includes('USD_MILLIONS') || unitStr === '$M') {
+    return `$${formatDecimalDisplay(String(rawVal))}M`;
+  }
+  if (unitStr === 'USD') {
+    return `$${formatDecimalDisplay(String(rawVal))}`;
+  }
+  const formatted = formatDecimalDisplay(
+    typeof rawVal === 'number' || typeof rawVal === 'string' ? rawVal : String(rawVal),
+  );
+  return unitStr ? `${formatted} ${unitStr}` : formatted;
+}
+
+function extractFactSummary(
+  source: Record<string, unknown>,
+  candidateKeys: string[],
+  defaultUnitHint = 'USD',
+): string {
+  const containers: unknown[] = [
+    source.metrics,
+    source.xbrl_metrics,
+    source.gaap_metrics,
+    source.facts,
+    source.xbrl_facts,
+    source.derived_margins,
+    source,
+  ];
+
+  const lowerTargets = candidateKeys.map((k) => k.toLowerCase());
+
+  const formatEntry = (entry: unknown, fallbackUnit: string): string | null => {
+    if (entry === null || entry === undefined || entry === '') {
+      return null;
+    }
+    if (typeof entry === 'string' || typeof entry === 'number') {
+      return formatEdgarFactValue(entry, fallbackUnit);
+    }
+    if (typeof entry === 'object') {
+      const rec = entry as Record<string, unknown>;
+      const val =
+        rec.current_value ??
+        rec.current_period_value ??
+        rec.latest_value ??
+        rec.value ??
+        rec.current;
+      if (val === null || val === undefined || val === '') {
+        return null;
+      }
+      const unit = rec.unit ?? fallbackUnit;
+      const unitUpper = String(unit ?? '').trim().toUpperCase();
+      const isRateMetric =
+        unitUpper.includes('PCT') || unitUpper.includes('%') || unitUpper.includes('BPS');
+      const base = formatEdgarFactValue(val, unit);
+      const deltaPct = rec.delta_pct ?? rec.pct_delta;
+      const deltaBps = rec.delta_bps ?? rec.bps_delta;
+      if (isRateMetric && deltaBps !== undefined && deltaBps !== null && String(deltaBps) !== '') {
+        const bpsNum = Number(deltaBps);
+        const sign = Number.isFinite(bpsNum) && bpsNum > 0 ? '+' : '';
+        return `${base} (${sign}${deltaBps} bps)`;
+      }
+      if (deltaPct !== undefined && deltaPct !== null && String(deltaPct) !== '') {
+        const pctNum = Number.parseFloat(String(deltaPct));
+        const sign = Number.isFinite(pctNum) && pctNum > 0 ? '+' : '';
+        return `${base} (${sign}${deltaPct}%)`;
+      }
+      if (deltaBps !== undefined && deltaBps !== null && String(deltaBps) !== '') {
+        const bpsNum = Number(deltaBps);
+        const sign = Number.isFinite(bpsNum) && bpsNum > 0 ? '+' : '';
+        return `${base} (${sign}${deltaBps} bps)`;
+      }
+      return base;
+    }
+    return null;
+  };
+
+  for (const container of containers) {
+    if (!container) {
+      continue;
+    }
+    if (Array.isArray(container)) {
+      for (const item of container) {
+        if (!item || typeof item !== 'object') {
+          continue;
+        }
+        const rec = item as Record<string, unknown>;
+        const nameField = String(
+          rec.key ?? rec.concept ?? rec.tag ?? rec.metric_name ?? rec.label ?? rec.name ?? '',
+        ).toLowerCase();
+        if (lowerTargets.some((target) => nameField.includes(target))) {
+          const hit = formatEntry(rec, defaultUnitHint);
+          if (hit) {
+            return hit;
+          }
+        }
+      }
+    } else if (typeof container === 'object') {
+      const dict = container as Record<string, unknown>;
+      for (const key of candidateKeys) {
+        if (key in dict) {
+          const hit = formatEntry(dict[key], defaultUnitHint);
+          if (hit) {
+            return hit;
+          }
+        }
+      }
+      for (const [k, v] of Object.entries(dict)) {
+        const kLower = k.toLowerCase();
+        if (lowerTargets.some((target) => kLower === target || kLower.includes(target))) {
+          const hit = formatEntry(v, defaultUnitHint);
+          if (hit) {
+            return hit;
+          }
+        }
+      }
+    }
+  }
+  return 'Disclosed in XBRL';
+}
+
+export async function lookupSecEdgarFiling(ticker: string): Promise<SecEdgarLookupResult> {
+  const cleanTicker = (ticker || 'HPQ').trim().toUpperCase();
+  const apiBase = resolveApiBaseUrl();
+  const res = await fetch(
+    `${apiBase}/api/feeds/sec-edgar/lookup?ticker=${encodeURIComponent(cleanTicker)}`,
+    { headers: { Accept: 'application/json' } },
+  );
+
+  if (!res.ok) {
+    let detail = `SEC EDGAR lookup returned HTTP ${res.status}`;
+    try {
+      const errBody = (await res.json()) as Record<string, unknown>;
+      if (typeof errBody.detail === 'string' && errBody.detail.trim()) {
+        detail = errBody.detail.trim();
+      }
+    } catch {
+      // Keep status message fallback
+    }
+    throw new Error(detail);
+  }
+
+  const raw = (await res.json()) as Record<string, unknown>;
+  const filingObj =
+    (raw.latest_filing as Record<string, unknown> | undefined) ??
+    (raw.filing as Record<string, unknown> | undefined) ??
+    (raw.submission as Record<string, unknown> | undefined) ??
+    raw;
+
+  const resolvedTicker = String(raw.ticker ?? cleanTicker).trim().toUpperCase();
+  const cik = String(
+    raw.cik ?? raw.cik10 ?? raw.cik_padded ?? filingObj.cik ?? '',
+  ).trim();
+  const companyName = String(
+    raw.company_name ?? raw.entity_name ?? raw.companyName ?? filingObj.company_name ?? resolvedTicker,
+  ).trim();
+  const form = String(filingObj.form ?? raw.form ?? '10-Q').trim();
+  const filingDate = String(
+    filingObj.filing_date ?? raw.filing_date ?? filingObj.filingDate ?? '',
+  ).trim();
+  const reportDate = String(
+    filingObj.report_date ?? raw.report_date ?? filingObj.reportDate ?? '',
+  ).trim();
+  const accessionNumber = String(
+    filingObj.accession_number ?? raw.accession_number ?? filingObj.accessionNumber ?? '',
+  ).trim();
+  const secFilingUrl = String(
+    filingObj.sec_filing_url ??
+      raw.sec_filing_url ??
+      filingObj.filing_url ??
+      raw.filing_url ??
+      (cik
+        ? `https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(cik)}`
+        : 'https://www.sec.gov/edgar/searchedgar/companysearch'),
+  ).trim();
+
+  const fiscalPeriodLabel = String(
+    raw.fiscal_period ??
+      filingObj.fiscal_period ??
+      `${form} (${reportDate || filingDate || 'Latest Statutory Filing'})`,
+  ).trim();
+
+  const revenueSummary = extractFactSummary(
+    raw,
+    ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'revenue'],
+    'USD',
+  );
+  const grossMarginSummary = extractFactSummary(
+    raw,
+    ['gross_margin_pct', 'gross_margin', 'Gross Margin', 'GrossProfit', 'gross_profit'],
+    'PCT',
+  );
+  const operatingIncomeSummary = extractFactSummary(
+    raw,
+    ['OperatingIncomeLoss', 'operating_income', 'operating_margin_pct', 'Operating Income'],
+    'USD',
+  );
+
+  return {
+    ticker: resolvedTicker,
+    cik,
+    companyName,
+    form,
+    filingDate,
+    reportDate,
+    fiscalPeriodLabel,
+    accessionNumber,
+    secFilingUrl,
+    revenueSummary,
+    grossMarginSummary,
+    operatingIncomeSummary,
+  };
 }
 
 function isAuditReportShape(obj: unknown): obj is AuditReport {
@@ -60,6 +392,7 @@ export function useAuditPipeline() {
   const [selectedDataset, setSelectedDataset] = useState<DatasetKey>('US_10Q');
   const [showcaseByDataset, setShowcaseByDataset] = useState<Partial<Record<DatasetKey, AuditReport>>>({});
   const [customAuditReport, setCustomAuditReport] = useState<AuditReport | null>(null);
+  const [customReportsHistory, setCustomReportsHistory] = useState<AuditReport[]>([]);
   const [activeAuditId, setActiveAuditId] = useState<string>('');
   const [sourceMode, setSourceMode] = useState<LedgerSourceMode>('OFFLINE_PREVIEW');
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
@@ -214,6 +547,14 @@ export function useAuditPipeline() {
     showcaseByDataset,
   ]);
 
+  const recordCustomReport = useCallback((rep: AuditReport) => {
+    setCustomAuditReport(rep);
+    setCustomReportsHistory((prev) => {
+      const rest = prev.filter((item) => item.audit_id !== rep.audit_id);
+      return [rep, ...rest].slice(0, 12);
+    });
+  }, []);
+
   // Attach live Firestore `onSnapshot` listener on `audits/{auditId}` whenever viewing a real audit
   useEffect(() => {
     const targetId = activeAuditId || activeReport.audit_id;
@@ -226,7 +567,7 @@ export function useAuditPipeline() {
       if (updated.is_showcase && updated.dataset_key) {
         setShowcaseByDataset((prev) => ({ ...prev, [updated.dataset_key]: updated }));
       } else {
-        setCustomAuditReport(updated);
+        recordCustomReport(updated);
       }
       if (updated.pipeline_events?.length) {
         setLiveStageEvents(updated.pipeline_events);
@@ -236,7 +577,30 @@ export function useAuditPipeline() {
     return () => {
       unsub();
     };
-  }, [activeAuditId, activeReport.audit_id]);
+  }, [activeAuditId, activeReport.audit_id, recordCustomReport]);
+
+  const availableReports: AuditReport[] = useMemo(() => {
+    const baseOrder: DatasetKey[] = ['US_10Q', 'SEBI_LODR', 'IPO_DRHP'];
+    const showcaseList = baseOrder.map(
+      (key) => showcaseByDataset[key] ?? EDITORIAL_FALLBACK_SHOWCASES[key],
+    );
+    const seenIds = new Set(showcaseList.map((r) => r.audit_id));
+    const extras = customReportsHistory.filter((r) => !seenIds.has(r.audit_id));
+    return [...extras, ...showcaseList];
+  }, [customReportsHistory, showcaseByDataset]);
+
+  const selectExistingReport = useCallback((rep: AuditReport) => {
+    setPipelineError(null);
+    if (rep.is_showcase || rep.audit_id.startsWith('showcase')) {
+      setSelectedDataset(rep.dataset_key);
+      setCustomAuditReport(null);
+      setActiveAuditId('');
+    } else {
+      setSelectedDataset(rep.dataset_key);
+      setCustomAuditReport(rep);
+      setActiveAuditId(rep.audit_id);
+    }
+  }, []);
 
   const selectDataset = useCallback((dataset: DatasetKey) => {
     setSelectedDataset(dataset);
@@ -395,11 +759,7 @@ export function useAuditPipeline() {
       ]);
 
       try {
-        let token = await getCurrentIdToken();
-        if (!token) {
-          await signInTerminalGuest();
-          token = await getCurrentIdToken();
-        }
+        const token = await ensureAuthenticatedIdToken();
 
         const authHeaders: Record<string, string> = {};
         if (token) {
@@ -421,6 +781,9 @@ export function useAuditPipeline() {
           }
           if (params.fiscalPeriod?.trim()) {
             fd.append('fiscal_period', params.fiscalPeriod.trim());
+          }
+          if (params.useLiveSecFeed) {
+            fd.append('use_live_sec_feed', 'true');
           }
           if (params.pdfFile) {
             fd.append('pdf_file', params.pdfFile);
@@ -450,6 +813,7 @@ export function useAuditPipeline() {
               company_name: params.companyName?.trim() || undefined,
               ticker: params.ticker?.trim() || undefined,
               fiscal_period: params.fiscalPeriod?.trim() || undefined,
+              use_live_sec_feed: params.useLiveSecFeed ? true : undefined,
             }),
           });
 
@@ -470,7 +834,7 @@ export function useAuditPipeline() {
         const payload = (await res.json()) as Record<string, unknown>;
         if (isAuditReportShape(payload)) {
           setActiveAuditId(payload.audit_id);
-          setCustomAuditReport(payload);
+          recordCustomReport(payload);
           setLiveStageEvents(payload.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
@@ -480,7 +844,7 @@ export function useAuditPipeline() {
         if (isAuditReportShape(payload.report)) {
           const rep = payload.report;
           setActiveAuditId(rep.audit_id);
-          setCustomAuditReport(rep);
+          recordCustomReport(rep);
           setLiveStageEvents(rep.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
@@ -503,7 +867,7 @@ export function useAuditPipeline() {
         return false;
       }
     },
-    [apiBase, connectAuditSseStream],
+    [apiBase, connectAuditSseStream, recordCustomReport],
   );
 
   const submitFeedbackTag = useCallback(
@@ -526,11 +890,7 @@ export function useAuditPipeline() {
       }));
 
       try {
-        let token = await getCurrentIdToken();
-        if (!token) {
-          await signInTerminalGuest();
-          token = await getCurrentIdToken();
-        }
+        const token = await ensureAuthenticatedIdToken();
 
         if (!auditId.endsWith('-preview')) {
           void writeAuthenticatedFeedbackDoc({ auditId, cardId, tag }).catch(() => undefined);
@@ -578,6 +938,8 @@ export function useAuditPipeline() {
   return {
     selectedDataset,
     selectDataset,
+    availableReports,
+    selectExistingReport,
     report: activeReport,
     sourceMode,
     isLoadingInitial,

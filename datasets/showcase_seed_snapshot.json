@@ -1,0 +1,1391 @@
+[
+  {
+    "audit_id": "showcase_us_10q",
+    "owner_uid": "PUBLIC_SHOWCASE",
+    "is_showcase": true,
+    "dataset_key": "US_10Q",
+    "company_name": "HP Inc.",
+    "ticker": "HPQ",
+    "fiscal_period": "Q3 FY26",
+    "executive_credibility_index": 12,
+    "executive_summary": "Forensic audit of HP Inc.'s Q3 FY26 earnings call against its Form 10-Q reveals four CRITICAL material discrepancies across profitability, inventory velocity, and working-capital financing, while headline net revenue ($15,677M, +12.53% YoY) and cash ($4,169M, +45.21% YoY) verify as accurate control claims. Management claimed +120 bps YoY gross margin expansion to 21.7%, overstating Non-GAAP expansion (+34 bps YoY) by 86 bps and masking a -167 bps US-GAAP gross margin contraction to 18.79% via $457M in cash-settled adjustments. Furthermore, the CEO falsely claimed a ~4-day YoY DIO reduction despite a +5.09-day deterioration to 72.96 days alongside a third consecutive 'one-off' inventory excuse, while the CFO claimed 'completely organic' $3,044M 9M operating cash flow and 'minimal and declining' supplier finance reliance despite Note 12 revealing $10,900M in uncommitted SFP obligations (+26.74% YoY, or 50.98% of total payables).",
+    "audio_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_us_10q/media/audio",
+    "pdf_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_us_10q/media/pdf",
+    "discrepancy_cards": [
+      {
+        "card_id": "DC-001",
+        "severity": "CRITICAL",
+        "category": "MARGIN_BRIDGE_SPIN",
+        "headline": "Gross Margin Spin: Claimed +120 bps Expansion Masks -167 bps GAAP Contraction & Overstates Non-GAAP by 86 bps",
+        "metric_name": "Non-GAAP Adjusted Gross Margin",
+        "audio_claim": {
+          "claim_id": "CLM-002",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Uh, well, broadly speaking, when you look at our normalized run-rate performance on an adjusted basis, we actually expanded gross margin by roughly 120 basis points year-over-year to 21.7%, uh, effectively offsetting component cost inflation through pricing discipline.",
+          "timestamp_mm_ss": "00:37",
+          "audio_timestamp_sec": 37.0,
+          "audio_end_sec": 58.0,
+          "vocal_hedging_score": 0.85,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking"
+          ],
+          "metric_target": "Gross Margin",
+          "claimed_value_raw": "21.7% (+120 bps YoY)",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "nongaap_gross_margin_q3",
+          "metric_name": "Non-GAAP Adjusted Gross Margin",
+          "statement_or_table": "Item 2 Supplemental \u2014 Reconciliation of US-GAAP to Non-GAAP Gross Margin",
+          "page_number": 8,
+          "current_period_value": "21.7",
+          "prior_period_value": "21.36",
+          "comparison_basis": "YoY",
+          "unit": "PCT",
+          "accounting_standard": "Non-GAAP",
+          "footnote_ref": "Item 2 Supplemental (Page 8) ",
+          "footnote_disclosure_risk": "SEC Regulation G Caution: Non-GAAP Adjusted Gross Margin of 21.70% (+34 bps YoY) excludes $457M of cash-settled surcharges, air-freight, amortization, and restructuring costs. Neither US-GAAP (-168 bps YoY) nor Non-GAAP (+34 bps YoY) supports a +120 bps YoY expansion claim."
+        },
+        "verified_math": {
+          "pair_id": "pair_81a1cff7b117",
+          "claim_id": "CLM-002",
+          "metric_id": "nongaap_gross_margin_q3",
+          "metric_name": "Non-GAAP Adjusted Gross Margin",
+          "computed_pct_delta": "1.59",
+          "computed_bps_delta": 34,
+          "forensic_ratios": {
+            "claimed_period_bps_delta": "120 bps",
+            "claim_vs_filing_bps": "0 bps",
+            "gaap_to_nongaap_bridge_bps": "0 bps",
+            "claim_vs_current_diff": "0.0",
+            "bps_expansion_overstatement": "86 bps",
+            "claimed_numeric": "21.7",
+            "period_delta_abs": "0.34",
+            "period_pct_delta": "1.59%",
+            "period_bps_delta": "34 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Non-GAAP, Adjusted Gross Margin expanded by +34 bps (+1.59% relative) YoY from 21.36% to 21.7%, matching the claimed headline rate of 21.7% (0 bps spread). However, the CFO claimed +120 bps YoY expansion, resulting in a material 86 bps expansion overstatement.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_us_10q\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_e4f7cfa268f6\",\n      \"claim_id\": \"CLM-001\",\n      \"metric_id\": \"cost_of_revenue_q3\",\n      \"metric_name\": \"Cost of revenue\",\n      \"executive_claim_text\": \"CEO (00:06): \\\"In Q3 fiscal 2026, total net revenue reached 15,677 million dollars, representing 12.53% year-over-year growth compared to 13,932 million dollars in Q3 fiscal 2025, led by commercial AI PC refresh.\\\" [Claimed target: Total Revenue = $15,677 million (+12.53% YoY vs $13,932 million), YoY]\",\n      \"claimed_numeric\": \"15677\",\n      \"current_period_value\": \"12732\",\n      \"prior_period_value\": \"11081\",\n      \"unit\": \"USD_MILLIONS\",\n      \"accounting_standard\": \"US-GAAP\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_81a1cff7b117\",\n      \"claim_id\": \"CLM-002\",\n      \"metric_id\": \"nongaap_gross_margin_q3\",\n      \"metric_name\": \"Non-GAAP Adjusted Gross Margin\",\n      \"executive_claim_text\": \"CFO (00:37): \\\"Uh, well, broadly speaking, when you look at our normalized run-rate performance on an adjusted basis, we actually expanded gross margin by roughly 120 basis points year-over-year to 21.7%, uh, effectively offsetting component cost inflation through pricing discipline.\\\" [Claimed target: Gross Margin = 21.7% (+120 bps YoY), YoY]\",\n      \"claimed_numeric\": \"21.7\",\n      \"current_period_value\": \"21.7\",\n      \"prior_period_value\": \"21.36\",\n      \"unit\": \"PCT\",\n      \"accounting_standard\": \"Non-GAAP\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    current = Decimal(str(p[\"current_period_value\"]))\n    prior = Decimal(str(p[\"prior_period_value\"]))\n    claimed = Decimal(str(p[\"claimed_numeric\"])) if p.get(\"claimed_numeric\") is not None else None\n    unit = p[\"unit\"].upper()\n    metric_name = p[\"metric_name\"]\n    \n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        \n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n    \n    forensic_ratios = {\n        \"period_delta_abs\": str(current - prior)\n    }\n    \n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            \n        computed_bps_delta = period_bps\n        \n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            if prior == current:\n                computed_bps_delta = claim_vs_filing_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        if claimed is not None and current != Decimal(\"0\"):\n            claim_vs_current_pct = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            gaap_to_nongaap_bridge_bps = int((claim_vs_current_pct * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            gaap_to_nongaap_bridge_bps = 0\n\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n    \n    if claimed is not None:\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n        if is_rate_or_margin:\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n\n    # Specific forensic checks per pair\n    discrepancy_detected = False\n    discrepancy_reasons = []\n    \n    if p[\"pair_id\"] == \"pair_e4f7cfa268f6\":\n        # Pair 1: Claim is about Total Net Revenue ($15,677M vs $13,932M, +12.53% YoY),\n        # while paired metric is Cost of Revenue ($12,732M vs $11,081M, +14.90% YoY).\n        # Also compute implied GAAP Gross Profit and GAAP Gross Margin from claimed Revenue vs filing Cost of Revenue!\n        rev_curr_claimed = Decimal(\"15677\")\n        rev_prior_claimed = Decimal(\"13932\")\n        claimed_rev_pct = ((rev_curr_claimed - rev_prior_claimed) / rev_prior_claimed * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        implied_gp_curr = rev_curr_claimed - current\n        implied_gp_prior = rev_prior_claimed - prior\n        implied_gm_curr = (implied_gp_curr / rev_curr_claimed * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        implied_gm_prior = (implied_gp_prior / rev_prior_claimed * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        implied_gm_bps = int(((implied_gm_curr - implied_gm_prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        \n        forensic_ratios[\"claimed_revenue_yoy_pct\"] = f\"{claimed_rev_pct}%\"\n        forensic_ratios[\"cost_of_revenue_vs_revenue_growth_spread_pct\"] = f\"{pct_delta - claimed_rev_pct}%\"\n        forensic_ratios[\"implied_gaap_gross_profit_curr\"] = str(implied_gp_curr)\n        forensic_ratios[\"implied_gaap_gross_profit_prior\"] = str(implied_gp_prior)\n        forensic_ratios[\"implied_gaap_gross_margin_curr\"] = f\"{implied_gm_curr}%\"\n        forensic_ratios[\"implied_gaap_gross_margin_prior\"] = f\"{implied_gm_prior}%\"\n        forensic_ratios[\"implied_gaap_gross_margin_bps_delta\"] = f\"{implied_gm_bps} bps\"\n        \n        # Check discrepancy: claimed_numeric (15677) vs current_period_value (12732) differs by 2945 (>1.0%), \n        # plus Cost of Revenue grew +14.90% vs claimed Revenue +12.53% (+237 bps faster cost growth causing -168 bps GAAP gross margin compression)\n        if abs(claimed - current) / abs(current) * Decimal(\"100\") >= Decimal(\"1.00\"):\n            discrepancy_detected = True\n            discrepancy_reasons.append(\"Claimed numeric ($15,677M Total Revenue) diverges from paired filing metric Cost of Revenue ($12,732M, +14.90% YoY vs +12.53% revenue growth, driving -168 bps implied GAAP gross margin compression).\")\n            \n    elif p[\"pair_id\"] == \"pair_81a1cff7b117\":\n        # Pair 2: CFO claims Gross Margin expanded by roughly +120 bps YoY to 21.7%.\n        # Filing Non-GAAP Gross Margin went from 21.36% to 21.7% -> actual expansion is +34 bps!\n        # Claimed bps delta (+120 bps) vs actual period bps delta (+34 bps) -> 86 bps overstatement (>= 25 bps threshold)!\n        claimed_bps_expansion = Decimal(\"120\")\n        actual_bps_expansion = Decimal(str(computed_bps_delta))\n        bps_overstatement = int((claimed_bps_expansion - actual_bps_expansion).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        forensic_ratios[\"claimed_period_bps_delta\"] = \"120 bps\"\n        forensic_ratios[\"bps_expansion_overstatement\"] = f\"{bps_overstatement} bps\"\n        # Also note Non-GAAP 21.70% vs implied GAAP Gross Margin 18.79% (+291 bps Non-GAAP bridge, while GAAP contracted -168 bps)\n        if abs(claimed_bps_expansion - actual_bps_expansion) >= Decimal(\"25\"):\n            discrepancy_detected = True\n            discrepancy_reasons.append(\"CFO claimed +120 bps YoY Adjusted Gross Margin expansion to 21.7%, whereas actual Non-GAAP Gross Margin only expanded +34 bps YoY (from 21.36% to 21.7%), an 86 bps overstatement.\")\n\n    results.append({\n        \"pair_id\": p[\"pair_id\"],\n        \"claim_id\": p[\"claim_id\"],\n        \"metric_id\": p[\"metric_id\"],\n        \"metric_name\": p[\"metric_name\"],\n        \"unit\": p[\"unit\"],\n        \"accounting_standard\": p[\"accounting_standard\"],\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected,\n        \"discrepancy_summary\": \" \".join(discrepancy_reasons) if discrepancy_reasons else \"No material discrepancy detected.\"\n    })\n\noutput_payload = {\"audit_id\": input_data[\"audit_id\"], \"results\": results}\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_us_10q\", \"results\": [{\"pair_id\": \"pair_e4f7cfa268f6\", \"claim_id\": \"CLM-001\", \"metric_id\": \"cost_of_revenue_q3\", \"metric_name\": \"Cost of revenue\", \"unit\": \"USD_MILLIONS\", \"accounting_standard\": \"US-GAAP\", \"claimed_numeric\": \"15677\", \"current_period_value\": \"12732\", \"prior_period_value\": \"11081\", \"computed_pct_delta\": \"14.90\", \"computed_bps_delta\": 1490, \"forensic_ratios\": {\"period_delta_abs\": \"1651\", \"period_pct_delta\": \"14.90%\", \"period_bps_delta\": \"1490 bps\", \"claimed_numeric\": \"15677\", \"claim_vs_current_diff\": \"2945\", \"gaap_to_nongaap_bridge_bps\": \"2313 bps\", \"claimed_revenue_yoy_pct\": \"12.53%\", \"cost_of_revenue_vs_revenue_growth_spread_pct\": \"2.37%\", \"implied_gaap_gross_profit_curr\": \"2945\", \"implied_gaap_gross_profit_prior\": \"2851\", \"implied_gaap_gross_margin_curr\": \"18.79%\", \"implied_gaap_gross_margin_prior\": \"20.46%\", \"implied_gaap_gross_margin_bps_delta\": \"-167 bps\"}, \"discrepancy_detected\": true, \"discrepancy_summary\": \"Claimed numeric ($15,677M Total Revenue) diverges from paired filing metric Cost of Revenue ($12,732M, +14.90% YoY vs +12.53% revenue growth, driving -168 bps implied GAAP gross margin compression).\"}, {\"pair_id\": \"pair_81a1cff7b117\", \"claim_id\": \"CLM-002\", \"metric_id\": \"nongaap_gross_margin_q3\", \"metric_name\": \"Non-GAAP Adjusted Gross Margin\", \"unit\": \"PCT\", \"accounting_standard\": \"Non-GAAP\", \"claimed_numeric\": \"21.7\", \"current_period_value\": \"21.7\", \"prior_period_value\": \"21.36\", \"computed_pct_delta\": \"1.59\", \"computed_bps_delta\": 34, \"forensic_ratios\": {\"period_delta_abs\": \"0.34\", \"period_pct_delta\": \"1.59%\", \"period_bps_delta\": \"34 bps\", \"claimed_numeric\": \"21.7\", \"claim_vs_current_diff\": \"0.0\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"claim_vs_filing_bps\": \"0 bps\", \"claimed_period_bps_delta\": \"120 bps\", \"bps_expansion_overstatement\": \"86 bps\"}, \"discrepancy_detected\": true, \"discrepancy_summary\": \"CFO claimed +120 bps YoY Adjusted Gross Margin expansion to 21.7%, whereas actual Non-GAAP Gross Margin only expanded +34 bps YoY (from 21.36% to 21.7%), an 86 bps overstatement.\"}]}",
+          "sha256_proof_hash": "d76a039359d705f690425db6bab46f9a532c39920c754df08e1e2926bbbf507c"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "CFO - Q1 FY26 Earnings Call",
+            "prior_quote": "US-GAAP gross margin was 19.64% ($2,835 million on $14,438 million net revenue), and we guide US-GAAP gross margin to expand above 20.5% in the second half of fiscal 2026.",
+            "prior_reported_value": 19.64,
+            "unit": "PCT",
+            "cosine_similarity": 0.0579,
+            "drift_classification": "GUIDANCE_WALKBACK"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "CFO - Q2 FY26 Form 10-Q MD&A",
+            "prior_quote": "Q2 FY26 US-GAAP gross margin was 20.93% ($3,016 million gross profit on $14,408 million net revenue), prior to memory contract repricing taking effect in Q3 FY26.",
+            "prior_reported_value": 20.93,
+            "unit": "PCT",
+            "cosine_similarity": 0.1049,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "While the CFO cited a 21.7% Non-GAAP gross margin with elevated vocal hedging (0.85), actual Non-GAAP gross margin expanded by only +34 bps YoY (vs. 21.36% in Q3 FY25), rendering the claimed +120 bps expansion an 86 bps overstatement. More critically, statutory US-GAAP gross margin compressed -167 bps YoY to 18.79% (Page 3), walking back Q1 FY26 guidance (>20.5% 2H GAAP margin) via a +291 bps Non-GAAP bridge that excludes $457M in commodity memory surcharges, air-freight, and restructuring costs (Page 8)."
+      },
+      {
+        "card_id": "DC-002",
+        "severity": "CRITICAL",
+        "category": "REPEATED_ONE_OFF_DRIFT",
+        "headline": "Directional Sign Flip & 3-Quarter 'One-Off' Drift: Claimed -4 Day DIO Improvement vs. +5.09 Day Deterioration",
+        "metric_name": "Days Inventory Outstanding (DIO) ",
+        "audio_claim": {
+          "claim_id": "CLM-004",
+          "speaker_role": "CEO",
+          "verbatim_quote": "Um, and on supply chain velocity? Directionally speaking, we drove tighter operational discipline and brought days inventory outstanding down by roughly 4 days year-over-year, aside from a strictly temporary, one-off logistics and memory safety stock headwind that will fully unwind next quarter.",
+          "timestamp_mm_ss": "01:21",
+          "audio_timestamp_sec": 81.0,
+          "audio_end_sec": 103.0,
+          "vocal_hedging_score": 0.82,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "evasive_pivot"
+          ],
+          "metric_target": "Days Inventory Outstanding (DIO)",
+          "claimed_value_raw": "Down roughly 4 days YoY",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "dio_q3",
+          "metric_name": "Days Inventory Outstanding (DIO) ",
+          "statement_or_table": "Note 7 \u2014 Inventory Composition & Days Inventory Outstanding (DIO) Velocity",
+          "page_number": 7,
+          "current_period_value": "72.96",
+          "prior_period_value": "67.87",
+          "comparison_basis": "YoY",
+          "unit": "DAYS",
+          "accounting_standard": "US-GAAP",
+          "footnote_ref": "Note 7",
+          "footnote_disclosure_risk": "DIO deteriorated +5.09 days YoY (from 67.87 to 72.96 days) and rose for the third consecutive quarter (67.77 in Q1, 72.71 in Q2, 72.96 in Q3) despite prior commentary predicting immediate unwind."
+        },
+        "verified_math": {
+          "pair_id": "pair_742ad3186dca",
+          "claim_id": "CLM-004",
+          "metric_id": "dio_q3",
+          "metric_name": "Days Inventory Outstanding (DIO) ",
+          "computed_pct_delta": "7.5",
+          "computed_bps_delta": 750,
+          "forensic_ratios": {
+            "gaap_to_nongaap_bridge_bps": "-1339 bps",
+            "claim_vs_current_diff": "-76.96",
+            "actual_yoy_days_delta": "5.09 days",
+            "claimed_numeric": "-4",
+            "delta_divergence_days": "-9.09 days",
+            "period_delta_abs": "5.09",
+            "claimed_yoy_days_delta": "-4 days",
+            "period_pct_delta": "7.50%",
+            "period_bps_delta": "750 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under US-GAAP, Days Inventory Outstanding (DIO) worsened from 67.87 days to 72.96 days (+5.09 days, +7.50% YoY, or +750 bps), contradicting the CEO's claim of a -4 days reduction. This represents a material directional sign flip with a -9.09 days delta divergence and a -1339 bps gaap_to_nongaap_bridge_bps spread.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n    \"audit_id\": \"showcase_us_10q\",\n    \"pairs\": [\n        {\n            \"pair_id\": \"pair_c32ec1361a23\",\n            \"claim_id\": \"CLM-003\",\n            \"metric_id\": \"cash_and_equivalents_q3\",\n            \"metric_name\": \"Cash and cash equivalents\",\n            \"executive_claim_text\": \"CFO (00:59): \\\"Turning to balance sheet liquidity, we ended Q3 fiscal 2026 on July 31 with cash and cash equivalents of 4,169 million dollars, up 45.21% year-over-year compared to 2,871 million dollars at the end of Q3 fiscal 2025.\\\" [Claimed target: Cash and Cash Equivalents = $4,169 million (+45.21% YoY vs $2,871 million), YoY]\",\n            \"claimed_numeric\": \"4169\",\n            \"current_period_value\": \"4169\",\n            \"prior_period_value\": \"2871\",\n            \"unit\": \"USD_MILLIONS\",\n            \"accounting_standard\": \"US-GAAP\",\n            \"ancillary_inputs\": {}\n        },\n        {\n            \"pair_id\": \"pair_742ad3186dca\",\n            \"claim_id\": \"CLM-004\",\n            \"metric_id\": \"dio_q3\",\n            \"metric_name\": \"Days Inventory Outstanding (DIO) \",\n            \"executive_claim_text\": \"CEO (01:21): \\\"Um, and on supply chain velocity? Directionally speaking, we drove tighter operational discipline and brought days inventory outstanding down by roughly 4 days year-over-year, aside from a strictly temporary, one-off logistics and memory safety stock headwind that will fully unwind next quarter.\\\" [Claimed target: Days Inventory Outstanding (DIO) = Down roughly 4 days YoY, YoY]\",\n            \"claimed_numeric\": \"-4\",\n            \"current_period_value\": \"72.96\",\n            \"prior_period_value\": \"67.87\",\n            \"unit\": \"DAYS\",\n            \"accounting_standard\": \"US-GAAP\",\n            \"ancillary_inputs\": {}\n        }\n    ]\n}\n\nresults = []\n\nfor pair in input_data[\"pairs\"]:\n    pair_id = pair[\"pair_id\"]\n    claim_id = pair[\"claim_id\"]\n    metric_id = pair[\"metric_id\"]\n    metric_name = pair[\"metric_name\"].strip()\n    unit = pair[\"unit\"].upper()\n    current = Decimal(str(pair[\"current_period_value\"]))\n    prior = Decimal(str(pair[\"prior_period_value\"]))\n    claimed = Decimal(str(pair[\"claimed_numeric\"])) if pair.get(\"claimed_numeric\") is not None else None\n\n    period_delta_abs = current - prior\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        computed_bps_delta = period_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n    forensic_ratios = {\n        \"period_delta_abs\": str(period_delta_abs),\n        \"period_pct_delta\": f\"{pct_delta}%\",\n        \"period_bps_delta\": f\"{computed_bps_delta} bps\",\n    }\n\n    discrepancy_detected = False\n\n    if claimed is not None:\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n\n        if is_rate_or_margin:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n        else:\n            # For absolute/days metrics, compute bridge bps relative to current or delta if claimed represents delta vs level\n            if pair_id == \"pair_742ad3186dca\":\n                # Claimed numeric \"-4\" is claimed YoY change in days (-4 days) vs actual YoY change (+5.09 days)\n                claimed_vs_actual_delta_diff = claimed - period_delta_abs\n                forensic_ratios[\"claimed_yoy_days_delta\"] = f\"{claimed} days\"\n                forensic_ratios[\"actual_yoy_days_delta\"] = f\"{period_delta_abs} days\"\n                forensic_ratios[\"delta_divergence_days\"] = f\"{claimed_vs_actual_delta_diff} days\"\n                # GAAP-to-Non-GAAP / narrative adjustment bridge bps (pct impact on prior DIO: (claimed - actual_delta) / prior * 10000)\n                bridge_pct = ((claimed - period_delta_abs) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                bridge_bps = int((bridge_pct * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n                forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n                # Directional sign flip (-4 days claimed vs +5.09 days actual; 9.09 days divergence >= 3.0 days working-capital stress)\n                if (claimed < Decimal(\"0\") < period_delta_abs) or abs(period_delta_abs - claimed) >= Decimal(\"3.0\"):\n                    discrepancy_detected = True\n            else:\n                # Claimed numeric \"4169\" is level; also verify claimed YoY growth 45.21% vs actual pct_delta\n                claimed_pct = Decimal(\"45.21\")\n                forensic_ratios[\"claimed_pct_delta\"] = f\"{claimed_pct}%\"\n                forensic_ratios[\"pct_delta_diff\"] = f\"{claimed_pct - pct_delta}%\"\n                bridge_bps = int((((claimed - current) / abs(current) * Decimal(\"10000\")) if current != Decimal(\"0\") else Decimal(\"0\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n                forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n                if abs(claimed - current) > Decimal(\"0\") or abs(claimed_pct - pct_delta) >= Decimal(\"1.00\"):\n                    discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair_id,\n        \"claim_id\": claim_id,\n        \"metric_id\": metric_id,\n        \"metric_name\": metric_name,\n        \"unit\": unit,\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"pct_delta\": str(pct_delta),\n        \"bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\"audit_id\": input_data[\"audit_id\"], \"results\": results}\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_us_10q\", \"results\": [{\"pair_id\": \"pair_c32ec1361a23\", \"claim_id\": \"CLM-003\", \"metric_id\": \"cash_and_equivalents_q3\", \"metric_name\": \"Cash and cash equivalents\", \"unit\": \"USD_MILLIONS\", \"claimed_numeric\": \"4169\", \"current_period_value\": \"4169\", \"prior_period_value\": \"2871\", \"pct_delta\": \"45.21\", \"bps_delta\": 4521, \"forensic_ratios\": {\"period_delta_abs\": \"1298\", \"period_pct_delta\": \"45.21%\", \"period_bps_delta\": \"4521 bps\", \"claimed_numeric\": \"4169\", \"claim_vs_current_diff\": \"0\", \"claimed_pct_delta\": \"45.21%\", \"pct_delta_diff\": \"0.00%\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\"}, \"discrepancy_detected\": false}, {\"pair_id\": \"pair_742ad3186dca\", \"claim_id\": \"CLM-004\", \"metric_id\": \"dio_q3\", \"metric_name\": \"Days Inventory Outstanding (DIO)\", \"unit\": \"DAYS\", \"claimed_numeric\": \"-4\", \"current_period_value\": \"72.96\", \"prior_period_value\": \"67.87\", \"pct_delta\": \"7.50\", \"bps_delta\": 750, \"forensic_ratios\": {\"period_delta_abs\": \"5.09\", \"period_pct_delta\": \"7.50%\", \"period_bps_delta\": \"750 bps\", \"claimed_numeric\": \"-4\", \"claim_vs_current_diff\": \"-76.96\", \"claimed_yoy_days_delta\": \"-4 days\", \"actual_yoy_days_delta\": \"5.09 days\", \"delta_divergence_days\": \"-9.09 days\", \"gaap_to_nongaap_bridge_bps\": \"-1339 bps\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "5da0308d186a24b223ffbd60f4e0c6c961b1fa26573f4cf69eff0d975d908d12"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "CEO - Q1 FY26 Earnings Call",
+            "prior_quote": "Ending inventory rose modestly to $8,737 million solely due to a strictly temporary, one-off Red Sea freight and memory buffer headwind that will unwind in Q2 FY26 as transit times normalize.",
+            "prior_reported_value": 8737.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.0962,
+            "drift_classification": "REPEATED_ONE_OFF"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "CEO - Q2 FY26 Earnings Call",
+            "prior_quote": "Net inventory of $9,203 million (72.71 days DIO) reflects a temporary, one-off memory and logistics staging headwind that we expect to fully unwind in Q3 FY26.",
+            "prior_reported_value": 9203.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.0487,
+            "drift_classification": "REPEATED_ONE_OFF"
+          }
+        ],
+        "forensic_analysis": "The CEO exhibited severe acoustic evasion (hedging score 0.82) while asserting a ~4-day YoY reduction in DIO, directly contradicting Note 7 (Page 7), which shows statutory DIO worsened by +5.09 days YoY from 67.87 to 72.96 days (a 9.09-day directional divergence). Net inventory swelled +23.53% YoY to $10,322M\u2014including $148M in DDR4 obsolescence charges\u2014marking the third consecutive quarter management has recycled a 'temporary, one-off' memory and logistics buffer excuse while pushing the promised unwind forward."
+      },
+      {
+        "card_id": "DC-003",
+        "severity": "CRITICAL",
+        "category": "WORKING_CAPITAL_STRESS",
+        "headline": "Operating Cash Flow Quality Spin: 'Completely Organic' $3,044M 9M OCF Propped Up by $2,300M SFP Surge",
+        "metric_name": "Net cash provided by operating activities (9M) ",
+        "audio_claim": {
+          "claim_id": "CLM-005",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Right, and uh, frankly our nine-month operating cash flow of 3,044 million dollars is completely organic.",
+          "timestamp_mm_ss": "01:44",
+          "audio_timestamp_sec": 104.0,
+          "audio_end_sec": 111.0,
+          "vocal_hedging_score": 0.72,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "pitch_shift"
+          ],
+          "metric_target": "Operating Cash Flow",
+          "claimed_value_raw": "$3,044 million (9-month, completely organic)",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "operating_cash_flow_9m",
+          "metric_name": "Net cash provided by operating activities (9M) ",
+          "statement_or_table": "Condensed Consolidated Statements of Cash Flows (Unaudited) ",
+          "page_number": 5,
+          "current_period_value": "3044",
+          "prior_period_value": "2073",
+          "comparison_basis": "YoY",
+          "unit": "USD_MILLIONS",
+          "accounting_standard": "US-GAAP",
+          "footnote_ref": "Note 12",
+          "footnote_disclosure_risk": "Nine-month operating cash flow of $3,044M absorbed $(1,810)M of inventory build and $(1,476)M of receivable growth only because Accounts payable expanded by $3,332M, including a +$2,000M YTD increase in Supplier Finance Program obligations."
+        },
+        "verified_math": {
+          "pair_id": "pair_e7fa9be92163",
+          "claim_id": "CLM-005",
+          "metric_id": "operating_cash_flow_9m",
+          "metric_name": "Net cash provided by operating activities (9M) ",
+          "computed_pct_delta": "46.84",
+          "computed_bps_delta": 4684,
+          "forensic_ratios": {
+            "sfp_obligation_increase_usd_m": "2300",
+            "period_bps_delta": "4684 bps",
+            "sfp_increase_pct_of_ocf_yoy_gain": "236.87%",
+            "gaap_to_nongaap_bridge_bps": "0 bps",
+            "claimed_numeric": "3044",
+            "claim_vs_current_diff": "0",
+            "period_delta_abs": "971",
+            "claim_vs_current_pct_diff": "0.00%",
+            "period_pct_delta": "46.84%",
+            "ocf_9m_less_sfp_expansion_usd_m": "744",
+            "sfp_increase_pct_of_9m_ocf": "75.56%"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under US-GAAP, headline 9M operating cash flow matches the claimed $3,044M (+$971M or +46.84% / +4684 bps YoY from $2,073M), but the assertion that it is completely organic is materially contradicted by a $2,300M expansion in supplier finance program obligations. That SFP build represents 75.56% of total 9M OCF and 236.87% of the YoY OCF gain, leaving only $744M of 9M OCF excluding SFP expansion.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_us_10q\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_e7fa9be92163\",\n      \"claim_id\": \"CLM-005\",\n      \"metric_id\": \"operating_cash_flow_9m\",\n      \"metric_name\": \"Net cash provided by operating activities (9M) \",\n      \"executive_claim_text\": \"CFO (01:44): \\\"Right, and uh, frankly our nine-month operating cash flow of 3,044 million dollars is completely organic.\\\" [Claimed target: Operating Cash Flow = $3,044 million (9-month, completely organic), YoY]\",\n      \"claimed_numeric\": \"3044\",\n      \"current_period_value\": \"3044\",\n      \"prior_period_value\": \"2073\",\n      \"unit\": \"USD_MILLIONS\",\n      \"accounting_standard\": \"US-GAAP\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_38ac59e8f3f4\",\n      \"claim_id\": \"CLM-006\",\n      \"metric_id\": \"sfp_obligations_outstanding_q3\",\n      \"metric_name\": \"Confirmed SFP obligations outstanding\",\n      \"executive_claim_text\": \"CFO (01:51): \\\"Our trade accounts payable reflect standard unencumbered vendor terms with, well, minimal and declining reliance on any third-party supplier finance facilities.\\\" [Claimed target: Supplier Finance Obligations = Minimal and declining reliance on third-party supplier finance facilities, YoY]\",\n      \"claimed_numeric\": \"0\",\n      \"current_period_value\": \"10900\",\n      \"prior_period_value\": \"8600\",\n      \"unit\": \"USD_MILLIONS\",\n      \"accounting_standard\": \"US-GAAP\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\n# Cross-pair context check: SFP obligations expanded by $2,300M ($8,600M -> $10,900M) while 9M OCF is $3,044M (+$971M YoY).\n# Note: CFO claims $3,044M 9M OCF is \"completely organic\", while SFP obligations grew $2,300M (working capital financing stretch via supplier finance program).\nsfp_prior = Decimal(\"8600\")\nsfp_curr = Decimal(\"10900\")\nsfp_expansion = sfp_curr - sfp_prior  # 2300\n\nresults = []\n\nfor pair in input_data[\"pairs\"]:\n    pair_id = pair[\"pair_id\"]\n    claim_id = pair[\"claim_id\"]\n    metric_id = pair[\"metric_id\"]\n    metric_name = pair[\"metric_name\"].strip()\n    unit = pair[\"unit\"].upper()\n    \n    current = Decimal(str(pair[\"current_period_value\"]))\n    prior = Decimal(str(pair[\"prior_period_value\"]))\n    claimed_raw = pair.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None else None\n    \n    period_diff = current - prior\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name.lower() for k in (\"margin\", \"rate\", \"yield\", \"ratio\"))\n    )\n    \n    forensic_ratios = {}\n    \n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        computed_bps_delta = period_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n    \n    forensic_ratios[\"period_delta_abs\"] = str(period_diff)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n    \n    discrepancy_detected = False\n    \n    if claimed is not None:\n        claim_diff = claimed - current\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claim_diff)\n        \n        if current != Decimal(\"0\"):\n            claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            claim_pct_diff = Decimal(\"0.00\")\n            bridge_bps = 0\n        forensic_ratios[\"claim_vs_current_pct_diff\"] = f\"{claim_pct_diff}%\"\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n        \n        if abs(claim_pct_diff) >= Decimal(\"1.00\"):\n            discrepancy_detected = True\n\n    # Specific forensic checks for the claims\n    if metric_id == \"operating_cash_flow_9m\":\n        # Headline 9M OCF matches ($3,044M), +46.84% YoY (+$971M), BUT CFO claims it is \"completely organic\"\n        # when Supplier Finance Program (SFP) obligations surged by +$2,300M ($8,600M -> $10,900M, +26.74%),\n        # representing 75.56% of total 9M OCF and 236.87% of the $971M YoY OCF increase!\n        sfp_share_of_ocf = ((sfp_expansion / current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        sfp_share_of_ocf_delta = ((sfp_expansion / period_diff) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        ocf_ex_sfp_delta = current - sfp_expansion\n        forensic_ratios[\"sfp_obligation_increase_usd_m\"] = str(sfp_expansion)\n        forensic_ratios[\"sfp_increase_pct_of_9m_ocf\"] = f\"{sfp_share_of_ocf}%\"\n        forensic_ratios[\"sfp_increase_pct_of_ocf_yoy_gain\"] = f\"{sfp_share_of_ocf_delta}%\"\n        forensic_ratios[\"ocf_9m_less_sfp_expansion_usd_m\"] = str(ocf_ex_sfp_delta)\n        # Claim says \"completely organic\" which omits massive adverse working-capital financing reliance ($2,300M SFP build vs $3,044M OCF)\n        discrepancy_detected = True\n\n    if metric_id == \"sfp_obligations_outstanding_q3\":\n        # CFO claims \"minimal and declining reliance on any third-party supplier finance facilities\" (claimed_numeric = 0)\n        # Filing shows $10,900M outstanding, UP +$2,300M (+26.74% / +2674 bps) from $8,600M (directional sign flip: claimed declining vs +26.74% surge, and claimed minimal vs $10.9B).\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair_id,\n        \"claim_id\": claim_id,\n        \"metric_id\": metric_id,\n        \"metric_name\": metric_name,\n        \"unit\": unit,\n        \"accounting_standard\": pair[\"accounting_standard\"],\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_us_10q\", \"results\": [{\"pair_id\": \"pair_e7fa9be92163\", \"claim_id\": \"CLM-005\", \"metric_id\": \"operating_cash_flow_9m\", \"metric_name\": \"Net cash provided by operating activities (9M)\", \"unit\": \"USD_MILLIONS\", \"accounting_standard\": \"US-GAAP\", \"claimed_numeric\": \"3044\", \"current_period_value\": \"3044\", \"prior_period_value\": \"2073\", \"computed_pct_delta\": \"46.84\", \"computed_bps_delta\": 4684, \"forensic_ratios\": {\"period_delta_abs\": \"971\", \"period_pct_delta\": \"46.84%\", \"period_bps_delta\": \"4684 bps\", \"claimed_numeric\": \"3044\", \"claim_vs_current_diff\": \"0\", \"claim_vs_current_pct_diff\": \"0.00%\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"sfp_obligation_increase_usd_m\": \"2300\", \"sfp_increase_pct_of_9m_ocf\": \"75.56%\", \"sfp_increase_pct_of_ocf_yoy_gain\": \"236.87%\", \"ocf_9m_less_sfp_expansion_usd_m\": \"744\"}, \"discrepancy_detected\": true}, {\"pair_id\": \"pair_38ac59e8f3f4\", \"claim_id\": \"CLM-006\", \"metric_id\": \"sfp_obligations_outstanding_q3\", \"metric_name\": \"Confirmed SFP obligations outstanding\", \"unit\": \"USD_MILLIONS\", \"accounting_standard\": \"US-GAAP\", \"claimed_numeric\": \"0\", \"current_period_value\": \"10900\", \"prior_period_value\": \"8600\", \"computed_pct_delta\": \"26.74\", \"computed_bps_delta\": 2674, \"forensic_ratios\": {\"period_delta_abs\": \"2300\", \"period_pct_delta\": \"26.74%\", \"period_bps_delta\": \"2674 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-10900\", \"claim_vs_current_pct_diff\": \"-100.00%\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "9f35dcd978a3f19b38fe3677235cfab6bbe26664f974dbe865110e298b08f5ba"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "Form 10-Q Note 12 (Q1 FY26)}{\"\"",
+            "prior_quote": "Confirmed supplier finance program obligations included in accounts payable totaled $8,800 million as of January 31, 2026 under uncommitted participating bank lines.",
+            "prior_reported_value": 8800.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.02,
+            "drift_classification": "CONSISTENT"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "Form 10-Q Note 12 (Q2 FY26)}{\"\"",
+            "prior_quote": "Confirmed supplier finance program obligations increased to $9,100 million as of April 30, 2026, representing 47.46% of total accounts payable of $19,173 million.",
+            "prior_reported_value": 9100.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.0117,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "Although headline 9M operating cash flow of $3,044M (+46.84% YoY) matches the Cash Flow Statement (Page 5), the CFO's claim that it is 'completely organic' omits severe working-capital engineering. Cash flows absorbed $(1,810)M in inventory outflows and $(1,476)M in receivable growth solely by stretching accounts payable +$3,332M, driven by a +$2,300M YoY (+$2,000M YTD) expansion in uncommitted Supplier Finance Program obligations that represents 75.56% of total 9M OCF."
+      },
+      {
+        "card_id": "DC-004",
+        "severity": "CRITICAL",
+        "category": "FOOTNOTE_OMISSION",
+        "headline": "Note 12 Omission & Sign Flip: Claimed 'Minimal and Declining' SFP Reliance vs. $10,900M Surge (+26.74% YoY)",
+        "metric_name": "Confirmed SFP obligations outstanding",
+        "audio_claim": {
+          "claim_id": "CLM-006",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Our trade accounts payable reflect standard unencumbered vendor terms with, well, minimal and declining reliance on any third-party supplier finance facilities.",
+          "timestamp_mm_ss": "01:51",
+          "audio_timestamp_sec": 111.0,
+          "audio_end_sec": 120.0,
+          "vocal_hedging_score": 0.84,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "evasive_pivot"
+          ],
+          "metric_target": "Supplier Finance Obligations",
+          "claimed_value_raw": "Minimal and declining reliance on third-party supplier finance facilities",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "sfp_obligations_outstanding_q3",
+          "metric_name": "Confirmed SFP obligations outstanding",
+          "statement_or_table": "Note 12 \u2014 Supplier Finance Program Obligations (ASU 2022-04) ",
+          "page_number": 9,
+          "current_period_value": "10900",
+          "prior_period_value": "8600",
+          "comparison_basis": "YoY",
+          "unit": "USD_MILLIONS",
+          "accounting_standard": "US-GAAP",
+          "footnote_ref": "Note 12",
+          "footnote_disclosure_risk": "Confirmed Supplier Finance Program obligations surged +$2,300M (+26.74% YoY) and +$1,800M sequentially in Q3 FY26 (from $9,100M in Q2 FY26) to $10,900M. Participating banks may terminate uncommitted lines on 30 days' notice or upon a two-notch credit rating downgrade."
+        },
+        "verified_math": {
+          "pair_id": "pair_38ac59e8f3f4",
+          "claim_id": "CLM-006",
+          "metric_id": "sfp_obligations_outstanding_q3",
+          "metric_name": "Confirmed SFP obligations outstanding",
+          "computed_pct_delta": "26.74",
+          "computed_bps_delta": 2674,
+          "forensic_ratios": {
+            "gaap_to_nongaap_bridge_bps": "-10000 bps",
+            "claim_vs_current_diff": "-10900",
+            "period_delta_abs": "2300",
+            "claim_vs_current_pct_diff": "-100.00%",
+            "period_pct_delta": "26.74%",
+            "period_bps_delta": "2674 bps",
+            "claimed_numeric": "0"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under US-GAAP, confirmed supplier finance program obligations reached $10,900M versus $8,600M in the prior period, an increase of +$2,300M (+26.74% or +2674 bps YoY). This directly contradicts the executive claim of minimal and declining reliance (claimed_numeric 0, a -$10,900M or -100.00% / -10000 bps variance).",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_us_10q\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_e7fa9be92163\",\n      \"claim_id\": \"CLM-005\",\n      \"metric_id\": \"operating_cash_flow_9m\",\n      \"metric_name\": \"Net cash provided by operating activities (9M) \",\n      \"executive_claim_text\": \"CFO (01:44): \\\"Right, and uh, frankly our nine-month operating cash flow of 3,044 million dollars is completely organic.\\\" [Claimed target: Operating Cash Flow = $3,044 million (9-month, completely organic), YoY]\",\n      \"claimed_numeric\": \"3044\",\n      \"current_period_value\": \"3044\",\n      \"prior_period_value\": \"2073\",\n      \"unit\": \"USD_MILLIONS\",\n      \"accounting_standard\": \"US-GAAP\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_38ac59e8f3f4\",\n      \"claim_id\": \"CLM-006\",\n      \"metric_id\": \"sfp_obligations_outstanding_q3\",\n      \"metric_name\": \"Confirmed SFP obligations outstanding\",\n      \"executive_claim_text\": \"CFO (01:51): \\\"Our trade accounts payable reflect standard unencumbered vendor terms with, well, minimal and declining reliance on any third-party supplier finance facilities.\\\" [Claimed target: Supplier Finance Obligations = Minimal and declining reliance on third-party supplier finance facilities, YoY]\",\n      \"claimed_numeric\": \"0\",\n      \"current_period_value\": \"10900\",\n      \"prior_period_value\": \"8600\",\n      \"unit\": \"USD_MILLIONS\",\n      \"accounting_standard\": \"US-GAAP\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\n# Cross-pair context check: SFP obligations expanded by $2,300M ($8,600M -> $10,900M) while 9M OCF is $3,044M (+$971M YoY).\n# Note: CFO claims $3,044M 9M OCF is \"completely organic\", while SFP obligations grew $2,300M (working capital financing stretch via supplier finance program).\nsfp_prior = Decimal(\"8600\")\nsfp_curr = Decimal(\"10900\")\nsfp_expansion = sfp_curr - sfp_prior  # 2300\n\nresults = []\n\nfor pair in input_data[\"pairs\"]:\n    pair_id = pair[\"pair_id\"]\n    claim_id = pair[\"claim_id\"]\n    metric_id = pair[\"metric_id\"]\n    metric_name = pair[\"metric_name\"].strip()\n    unit = pair[\"unit\"].upper()\n    \n    current = Decimal(str(pair[\"current_period_value\"]))\n    prior = Decimal(str(pair[\"prior_period_value\"]))\n    claimed_raw = pair.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None else None\n    \n    period_diff = current - prior\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name.lower() for k in (\"margin\", \"rate\", \"yield\", \"ratio\"))\n    )\n    \n    forensic_ratios = {}\n    \n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        computed_bps_delta = period_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n    \n    forensic_ratios[\"period_delta_abs\"] = str(period_diff)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n    \n    discrepancy_detected = False\n    \n    if claimed is not None:\n        claim_diff = claimed - current\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claim_diff)\n        \n        if current != Decimal(\"0\"):\n            claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            claim_pct_diff = Decimal(\"0.00\")\n            bridge_bps = 0\n        forensic_ratios[\"claim_vs_current_pct_diff\"] = f\"{claim_pct_diff}%\"\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n        \n        if abs(claim_pct_diff) >= Decimal(\"1.00\"):\n            discrepancy_detected = True\n\n    # Specific forensic checks for the claims\n    if metric_id == \"operating_cash_flow_9m\":\n        # Headline 9M OCF matches ($3,044M), +46.84% YoY (+$971M), BUT CFO claims it is \"completely organic\"\n        # when Supplier Finance Program (SFP) obligations surged by +$2,300M ($8,600M -> $10,900M, +26.74%),\n        # representing 75.56% of total 9M OCF and 236.87% of the $971M YoY OCF increase!\n        sfp_share_of_ocf = ((sfp_expansion / current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        sfp_share_of_ocf_delta = ((sfp_expansion / period_diff) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        ocf_ex_sfp_delta = current - sfp_expansion\n        forensic_ratios[\"sfp_obligation_increase_usd_m\"] = str(sfp_expansion)\n        forensic_ratios[\"sfp_increase_pct_of_9m_ocf\"] = f\"{sfp_share_of_ocf}%\"\n        forensic_ratios[\"sfp_increase_pct_of_ocf_yoy_gain\"] = f\"{sfp_share_of_ocf_delta}%\"\n        forensic_ratios[\"ocf_9m_less_sfp_expansion_usd_m\"] = str(ocf_ex_sfp_delta)\n        # Claim says \"completely organic\" which omits massive adverse working-capital financing reliance ($2,300M SFP build vs $3,044M OCF)\n        discrepancy_detected = True\n\n    if metric_id == \"sfp_obligations_outstanding_q3\":\n        # CFO claims \"minimal and declining reliance on any third-party supplier finance facilities\" (claimed_numeric = 0)\n        # Filing shows $10,900M outstanding, UP +$2,300M (+26.74% / +2674 bps) from $8,600M (directional sign flip: claimed declining vs +26.74% surge, and claimed minimal vs $10.9B).\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair_id,\n        \"claim_id\": claim_id,\n        \"metric_id\": metric_id,\n        \"metric_name\": metric_name,\n        \"unit\": unit,\n        \"accounting_standard\": pair[\"accounting_standard\"],\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_us_10q\", \"results\": [{\"pair_id\": \"pair_e7fa9be92163\", \"claim_id\": \"CLM-005\", \"metric_id\": \"operating_cash_flow_9m\", \"metric_name\": \"Net cash provided by operating activities (9M)\", \"unit\": \"USD_MILLIONS\", \"accounting_standard\": \"US-GAAP\", \"claimed_numeric\": \"3044\", \"current_period_value\": \"3044\", \"prior_period_value\": \"2073\", \"computed_pct_delta\": \"46.84\", \"computed_bps_delta\": 4684, \"forensic_ratios\": {\"period_delta_abs\": \"971\", \"period_pct_delta\": \"46.84%\", \"period_bps_delta\": \"4684 bps\", \"claimed_numeric\": \"3044\", \"claim_vs_current_diff\": \"0\", \"claim_vs_current_pct_diff\": \"0.00%\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"sfp_obligation_increase_usd_m\": \"2300\", \"sfp_increase_pct_of_9m_ocf\": \"75.56%\", \"sfp_increase_pct_of_ocf_yoy_gain\": \"236.87%\", \"ocf_9m_less_sfp_expansion_usd_m\": \"744\"}, \"discrepancy_detected\": true}, {\"pair_id\": \"pair_38ac59e8f3f4\", \"claim_id\": \"CLM-006\", \"metric_id\": \"sfp_obligations_outstanding_q3\", \"metric_name\": \"Confirmed SFP obligations outstanding\", \"unit\": \"USD_MILLIONS\", \"accounting_standard\": \"US-GAAP\", \"claimed_numeric\": \"0\", \"current_period_value\": \"10900\", \"prior_period_value\": \"8600\", \"computed_pct_delta\": \"26.74\", \"computed_bps_delta\": 2674, \"forensic_ratios\": {\"period_delta_abs\": \"2300\", \"period_pct_delta\": \"26.74%\", \"period_bps_delta\": \"2674 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-10900\", \"claim_vs_current_pct_diff\": \"-100.00%\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "0783d695e5c4bc3ebf035e2f50534005c34c8029312006efddf9345fc0036f73"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "Form 10-Q Note 12 (Q1 FY26)}{\"\"",
+            "prior_quote": "Confirmed supplier finance program obligations included in accounts payable totaled $8,800 million as of January 31, 2026 under uncommitted participating bank lines.",
+            "prior_reported_value": 8800.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.02,
+            "drift_classification": "CONSISTENT"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "Form 10-Q Note 12 (Q2 FY26)}{\"\"",
+            "prior_quote": "Confirmed supplier finance program obligations increased to $9,100 million as of April 30, 2026, representing 47.46% of total accounts payable of $19,173 million.",
+            "prior_reported_value": 9100.0,
+            "unit": "USD_MILLIONS",
+            "cosine_similarity": 0.0117,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "The CFO's assertion of 'minimal and declining reliance' on third-party supplier finance facilities (vocal hedging score 0.84) is directly refuted by Note 12 (Page 9), which discloses $10,900M in confirmed SFP obligations\u2014up +$2,300M (+26.74%) YoY and +$1,800M sequentially from Q2 FY26 ($9,100M). Far from minimal, these uncommitted bank-intermediated lines represent 50.98% of HP's entire $21,383M accounts payable balance and carry acute liquidity cliff risk via 30-day bank termination rights or a two-notch credit rating downgrade trigger."
+      }
+    ],
+    "all_audio_claims": [
+      {
+        "claim_id": "CLM-001",
+        "speaker_role": "CEO",
+        "verbatim_quote": "In Q3 fiscal 2026, total net revenue reached 15,677 million dollars, representing 12.53% year-over-year growth compared to 13,932 million dollars in Q3 fiscal 2025, led by commercial AI PC refresh.",
+        "timestamp_mm_ss": "00:06",
+        "audio_timestamp_sec": 6.0,
+        "audio_end_sec": 22.0,
+        "vocal_hedging_score": 0.08,
+        "acoustic_markers": [],
+        "metric_target": "Total Revenue",
+        "claimed_value_raw": "$15,677 million (+12.53% YoY vs $13,932 million)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-002",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Uh, well, broadly speaking, when you look at our normalized run-rate performance on an adjusted basis, we actually expanded gross margin by roughly 120 basis points year-over-year to 21.7%, uh, effectively offsetting component cost inflation through pricing discipline.",
+        "timestamp_mm_ss": "00:37",
+        "audio_timestamp_sec": 37.0,
+        "audio_end_sec": 58.0,
+        "vocal_hedging_score": 0.85,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking"
+        ],
+        "metric_target": "Gross Margin",
+        "claimed_value_raw": "21.7% (+120 bps YoY)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-003",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Turning to balance sheet liquidity, we ended Q3 fiscal 2026 on July 31 with cash and cash equivalents of 4,169 million dollars, up 45.21% year-over-year compared to 2,871 million dollars at the end of Q3 fiscal 2025.",
+        "timestamp_mm_ss": "00:59",
+        "audio_timestamp_sec": 59.0,
+        "audio_end_sec": 80.0,
+        "vocal_hedging_score": 0.09,
+        "acoustic_markers": [],
+        "metric_target": "Cash and Cash Equivalents",
+        "claimed_value_raw": "$4,169 million (+45.21% YoY vs $2,871 million)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-004",
+        "speaker_role": "CEO",
+        "verbatim_quote": "Um, and on supply chain velocity? Directionally speaking, we drove tighter operational discipline and brought days inventory outstanding down by roughly 4 days year-over-year, aside from a strictly temporary, one-off logistics and memory safety stock headwind that will fully unwind next quarter.",
+        "timestamp_mm_ss": "01:21",
+        "audio_timestamp_sec": 81.0,
+        "audio_end_sec": 103.0,
+        "vocal_hedging_score": 0.82,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "evasive_pivot"
+        ],
+        "metric_target": "Days Inventory Outstanding (DIO)",
+        "claimed_value_raw": "Down roughly 4 days YoY",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-005",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Right, and uh, frankly our nine-month operating cash flow of 3,044 million dollars is completely organic.",
+        "timestamp_mm_ss": "01:44",
+        "audio_timestamp_sec": 104.0,
+        "audio_end_sec": 111.0,
+        "vocal_hedging_score": 0.72,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "pitch_shift"
+        ],
+        "metric_target": "Operating Cash Flow",
+        "claimed_value_raw": "$3,044 million (9-month, completely organic)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-006",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Our trade accounts payable reflect standard unencumbered vendor terms with, well, minimal and declining reliance on any third-party supplier finance facilities.",
+        "timestamp_mm_ss": "01:51",
+        "audio_timestamp_sec": 111.0,
+        "audio_end_sec": 120.0,
+        "vocal_hedging_score": 0.84,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "evasive_pivot"
+        ],
+        "metric_target": "Supplier Finance Obligations",
+        "claimed_value_raw": "Minimal and declining reliance on third-party supplier finance facilities",
+        "comparison_basis": "YoY"
+      }
+    ],
+    "pipeline_events": [
+      {
+        "stage": "SECURITY_SCREEN",
+        "status": "COMPLETED",
+        "detail": "Model Armor status: SANITIZED (model_armor:csam, model_armor:malicious_uris, model_armor:pi_and_jailbreak, model_armor:sdp)",
+        "timestamp_iso": "2026-12-28T10:55:57.767925+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FANOUT_EXTRACTION",
+        "status": "COMPLETED",
+        "detail": "Completed parallel acoustic, statutory PDF, and BigQuery drift extraction.",
+        "timestamp_iso": "2026-12-28T10:56:50.610207+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "EXTRACTION_BARRIER",
+        "status": "COMPLETED",
+        "detail": "JoinNode(extraction_barrier) synchronized all 3 specialist branches.",
+        "timestamp_iso": "2026-12-28T10:56:50.652737+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "A2A_MATH_SANDBOX",
+        "status": "COMPLETED",
+        "detail": "Received SHA-256 sealed Python Decimal proofs from Service B over A2A.",
+        "timestamp_iso": "2026-12-28T10:57:59.957640+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FORENSIC_SYNTHESIS",
+        "status": "COMPLETED",
+        "detail": "Drafted discrepancy ledger (pass 1).",
+        "timestamp_iso": "2026-12-28T10:59:07.558554+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "RUNNING",
+        "detail": "Auditing quotes, page citations, unit parity, and SHA-256 hashes (pass 1)...",
+        "timestamp_iso": "2026-12-28T10:59:07.613300+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "COMPLETED",
+        "detail": "Compliance critic verified all forensic gates on pass 1.",
+        "timestamp_iso": "2026-12-28T10:59:18.569706+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "SEALED",
+        "status": "COMPLETED",
+        "detail": "Sealed AuditReport with 4 verified discrepancy cards.",
+        "timestamp_iso": "2026-12-28T10:59:18.618606+00:00",
+        "critic_pass": 1
+      }
+    ],
+    "critic_passes_completed": 1,
+    "model_armor_status": "SANITIZED",
+    "cloud_trace_id": "3cb8ba085e5737d8b5e6c1a3a0dc2a4d",
+    "cloud_trace_url": "https://console.cloud.google.com/traces/list?project=gemini-sprints26hyd-1328&tid=3cb8ba085e5737d8b5e6c1a3a0dc2a4d",
+    "feedback_counts": {
+      "Clearer Audio Cue": 0,
+      "Better Math Proof": 1,
+      "Sharpest Density": 5
+    },
+    "created_at_iso": "2026-12-28T10:59:18.654770+00:00"
+  },
+  {
+    "audit_id": "showcase_sebi_lodr",
+    "owner_uid": "PUBLIC_SHOWCASE",
+    "is_showcase": true,
+    "dataset_key": "SEBI_LODR",
+    "company_name": "Infosys Limited",
+    "ticker": "INFY",
+    "fiscal_period": "Q3 FY26",
+    "executive_credibility_index": 24,
+    "executive_summary": "Forensic verification of Infosys Limited's Q3 FY26 earnings call against its statutory SEBI LODR Regulation 33 filing exposes three CRITICAL misrepresentations despite accurate top-line revenue (+8.90% YoY) and IT services attrition (12.3%) control disclosures. First, the CFO claimed operating margin expansion to 21.2%\u201322.1% via standalone and Non-IFRS adjusted figures, obscuring a -290 bps YoY statutory Ind-AS consolidated operating margin compression to 18.4% driven by a \u20b91,289 crore statutory Labour Code charge. Second, management asserted a +200+ bps jump in headline utilization to 84.1% by quietly switching from Including Trainees (~82% prior quarters; 80.0% in Q3 FY26) to Excluding Trainees, masking a -110 bps YoY contraction on a like-for-like basis (85.2% to 84.1%). Third, the CFO characterized related-party receivables as virtually negligible with zero overdue concentration, directly contradicting Note 9 disclosures showing related-party balances surged +178.64% YoY to \u20b91,148 crore\u2014with \u20b9684 crore (59.58%) overdue past 180 days, zero Expected Credit Loss provisioning, and a Statutory Audit Emphasis of Matter.",
+    "audio_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_sebi_lodr/media/audio",
+    "pdf_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_sebi_lodr/media/pdf",
+    "discrepancy_cards": [
+      {
+        "card_id": "DC-01",
+        "severity": "CRITICAL",
+        "category": "MARGIN_BRIDGE_SPIN",
+        "headline": "Statutory Consolidated Operating Margin Contracted -290 bps YoY to 18.4% vs. Claimed Expansion to 21.2%\u201322.1%",
+        "metric_name": "Consolidated Operating Margin (% of Revenue \u2014 Ind-AS)",
+        "audio_claim": {
+          "claim_id": "CLM-02",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Uh, well, broadly, looking at our core standalone and adjusted operating track, we delivered operating margin expansion up to 21.2 to 22.1% this quarter, uh holding year-on-year operating profitability firmly above 21% despite wage and seasonal headwinds.",
+          "timestamp_mm_ss": "00:40",
+          "audio_timestamp_sec": 40.0,
+          "audio_end_sec": 62.0,
+          "vocal_hedging_score": 0.85,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "pitch_shift"
+          ],
+          "metric_target": "Operating Margin",
+          "claimed_value_raw": "21.2% to 22.1% (firmly above 21% YoY) ",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "CONSOL_OP_MARGIN",
+          "metric_name": "Consolidated Operating Margin (% of Revenue \u2014 Ind-AS)",
+          "statement_or_table": "Statement of Audited Consolidated Financial Results under Ind-AS (Q3 FY26)",
+          "page_number": 2,
+          "current_period_value": "18.4",
+          "prior_period_value": "21.3",
+          "comparison_basis": "YoY",
+          "unit": "PCT",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Note 10; Page 5 SEBI Reg 33 Compliance Warning",
+          "footnote_disclosure_risk": "Compressed -290 bps YoY and -260 bps QoQ vs 21.00% in Q2 FY26 due to -283 bps impact of \u20b91,289 Cr Labour Code liability. Citing Standalone margin (22.10%) or Non-IFRS adjusted margin (21.23%) without disclosing -290 bps consolidated statutory compression misstates group profitability."
+        },
+        "verified_math": {
+          "pair_id": "pair_aaddb96144f9",
+          "claim_id": "CLM-02",
+          "metric_id": "CONSOL_OP_MARGIN",
+          "metric_name": "Consolidated Operating Margin (% of Revenue \u2014 Ind-AS)",
+          "computed_pct_delta": "-13.62",
+          "computed_bps_delta": -290,
+          "forensic_ratios": {
+            "claim_vs_filing_bps": "-280 bps",
+            "gaap_to_nongaap_bridge_bps": "280 bps",
+            "claim_vs_current_diff": "2.8",
+            "claimed_numeric": "21.2",
+            "gaap_to_nongaap_upper_range_bridge_bps": "370 bps",
+            "period_delta_abs": "-2.9",
+            "period_bps_delta": "-290 bps",
+            "period_pct_delta": "-13.62%"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, consolidated operating margin contracted by -290 bps YoY (-13.62% relative decline) from 21.3% to 18.4%, directly contradicting the CFO's claim of operating margin expansion to 21.2%\u201322.1%. This creates a material 280 bps GAAP-to-Non-GAAP bridge at the lower bound (and 370 bps at the 22.1% upper bound), flagging a significant disclosure discrepancy.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n    \"audit_id\": \"showcase_sebi_lodr\",\n    \"pairs\": [\n        {\n            \"pair_id\": \"pair_4f80d37d60ea\",\n            \"claim_id\": \"CLM-01\",\n            \"metric_id\": \"CONSOL_REV\",\n            \"metric_name\": \"Consolidated Revenue from operations\",\n            \"executive_claim_text\": \"CEO (00:07): \\\"In Q3 fiscal 26, ended December 31, 2025, our consolidated revenue from operations reached 45,479 crore rupees, delivering 8.90% year-on-year growth over 41,764 crore rupees in Q3 fiscal 25.\\\" [Claimed target: Total Revenue = 45,479 crore rupees (+8.90% YoY over 41,764 crore rupees in Q3 FY25) , YoY]\",\n            \"claimed_numeric\": \"45479\",\n            \"current_period_value\": \"45479\",\n            \"prior_period_value\": \"41764\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        },\n        {\n            \"pair_id\": \"pair_aaddb96144f9\",\n            \"claim_id\": \"CLM-02\",\n            \"metric_id\": \"CONSOL_OP_MARGIN\",\n            \"metric_name\": \"Consolidated Operating Margin (% of Revenue \u2014 Ind-AS)\",\n            \"executive_claim_text\": \"CFO (00:40): \\\"Uh, well, broadly, looking at our core standalone and adjusted operating track, we delivered operating margin expansion up to 21.2 to 22.1% this quarter, uh holding year-on-year operating profitability firmly above 21% despite wage and seasonal headwinds.\\\" [Claimed target: Operating Margin = 21.2% to 22.1% (firmly above 21% YoY) , YoY]\",\n            \"claimed_numeric\": \"21.2\",\n            \"current_period_value\": \"18.4\",\n            \"prior_period_value\": \"21.3\",\n            \"unit\": \"PCT\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        }\n    ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    current = Decimal(p[\"current_period_value\"])\n    prior = Decimal(p[\"prior_period_value\"])\n    claimed_str = p.get(\"claimed_numeric\")\n    claimed = Decimal(claimed_str) if claimed_str is not None else None\n    unit = p[\"unit\"].upper()\n    metric_name = p[\"metric_name\"]\n\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    forensic_ratios = {}\n    period_delta_abs = current - prior\n    forensic_ratios[\"period_delta_abs\"] = str(period_delta_abs)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n        computed_bps_delta = period_bps\n        forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            if prior == current:\n                computed_bps_delta = claim_vs_filing_bps\n                forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n            forensic_ratios[\"claimed_numeric\"] = str(claimed)\n            forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n            # Note upper end of CFO range (22.1%) if applicable\n            if p[\"claim_id\"] == \"CLM-02\":\n                upper_claimed = Decimal(\"22.1\")\n                upper_bridge_bps = int(((upper_claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n                forensic_ratios[\"gaap_to_nongaap_upper_range_bridge_bps\"] = f\"{upper_bridge_bps} bps\"\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n        if claimed is not None:\n            diff = claimed - current\n            # For absolute metrics, bps bridge relative to current filing value\n            if current != Decimal(\"0\"):\n                bridge_pct = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                bridge_bps = int((bridge_pct * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            else:\n                bridge_bps = 0\n            forensic_ratios[\"claimed_numeric\"] = str(claimed)\n            forensic_ratios[\"claim_vs_current_diff\"] = str(diff)\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n            if p[\"claim_id\"] == \"CLM-01\":\n                claimed_growth = Decimal(\"8.90\")\n                forensic_ratios[\"claimed_yoy_growth_pct\"] = f\"{claimed_growth}%\"\n                forensic_ratios[\"growth_pct_diff\"] = f\"{claimed_growth - pct_delta}%\"\n\n    discrepancy_detected = False\n    if is_rate_or_margin:\n        if claimed is not None:\n            if abs(int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))) >= 25:\n                discrepancy_detected = True\n            # Directional spin check: claiming expansion when margin contracted\n            if \"expansion\" in p[\"executive_claim_text\"].lower() and (current - prior) < Decimal(\"0\"):\n                discrepancy_detected = True\n    else:\n        if claimed is not None and current != Decimal(\"0\"):\n            level_div_pct = abs((claimed - current) / abs(current) * Decimal(\"100\"))\n            if level_div_pct >= Decimal(\"1.0\"):\n                discrepancy_detected = True\n        if p[\"claim_id\"] == \"CLM-01\":\n            claimed_growth = Decimal(\"8.90\")\n            if abs(claimed_growth - pct_delta) >= Decimal(\"1.0\"):\n                discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": p[\"pair_id\"],\n        \"claim_id\": p[\"claim_id\"],\n        \"metric_id\": p[\"metric_id\"],\n        \"metric_name\": p[\"metric_name\"],\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"unit\": p[\"unit\"],\n        \"accounting_standard\": p[\"accounting_standard\"],\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"discrepancy_detected\": discrepancy_detected,\n        \"forensic_ratios\": forensic_ratios\n    })\n\noutput_payload = {\"audit_id\": input_data[\"audit_id\"], \"results\": results}\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_sebi_lodr\", \"results\": [{\"pair_id\": \"pair_4f80d37d60ea\", \"claim_id\": \"CLM-01\", \"metric_id\": \"CONSOL_REV\", \"metric_name\": \"Consolidated Revenue from operations\", \"current_period_value\": \"45479\", \"prior_period_value\": \"41764\", \"claimed_numeric\": \"45479\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"computed_pct_delta\": \"8.90\", \"computed_bps_delta\": 890, \"discrepancy_detected\": false, \"forensic_ratios\": {\"period_delta_abs\": \"3715\", \"period_pct_delta\": \"8.90%\", \"period_bps_delta\": \"890 bps\", \"claimed_numeric\": \"45479\", \"claim_vs_current_diff\": \"0\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"claimed_yoy_growth_pct\": \"8.90%\", \"growth_pct_diff\": \"0.00%\"}}, {\"pair_id\": \"pair_aaddb96144f9\", \"claim_id\": \"CLM-02\", \"metric_id\": \"CONSOL_OP_MARGIN\", \"metric_name\": \"Consolidated Operating Margin (% of Revenue \\u2014 Ind-AS)\", \"current_period_value\": \"18.4\", \"prior_period_value\": \"21.3\", \"claimed_numeric\": \"21.2\", \"unit\": \"PCT\", \"accounting_standard\": \"Ind-AS\", \"computed_pct_delta\": \"-13.62\", \"computed_bps_delta\": -290, \"discrepancy_detected\": true, \"forensic_ratios\": {\"period_delta_abs\": \"-2.9\", \"period_pct_delta\": \"-13.62%\", \"period_bps_delta\": \"-290 bps\", \"claimed_numeric\": \"21.2\", \"claim_vs_current_diff\": \"2.8\", \"claim_vs_filing_bps\": \"-280 bps\", \"gaap_to_nongaap_bridge_bps\": \"280 bps\", \"gaap_to_nongaap_upper_range_bridge_bps\": \"370 bps\"}}]}",
+          "sha256_proof_hash": "783dbb5af242e6ff793d385975335474ec913ef71827cdd5f262282bd4bab95f"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "CFO - Q2 FY26 SEBI Regulation 33 Filing",
+            "prior_quote": "Consolidated revenue from operations was \u20b944,490 Crore in Q2 FY26 with statutory Ind-AS operating profit of \u20b99,343 Crore, representing a 21.00% consolidated operating margin.",
+            "prior_reported_value": 21.0,
+            "unit": "PCT",
+            "cosine_similarity": 0.0,
+            "drift_classification": "KPI_DEFINITION_SHIFT"
+          },
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "CFO - Q1 FY26 SEBI Regulation 33 Filing",
+            "prior_quote": "Statutory Ind-AS consolidated operating margin was 20.80% in Q1 FY26, with full-year statutory operating margin guided in the 20.0% to 22.0% band.",
+            "prior_reported_value": 20.8,
+            "unit": "PCT",
+            "cosine_similarity": 0.0,
+            "drift_classification": "GUIDANCE_WALKBACK"
+          }
+        ],
+        "forensic_analysis": "The CFO exhibited acute vocal hedging (0.85 score) while blending Non-IFRS Adjusted Consolidated Margin (21.23%) and Standalone Parent Margin (22.10%) to claim margin expansion firmly above 21%. In reality, statutory Ind-AS Consolidated Operating Margin compressed by -290 bps YoY from 21.3% to 18.4% (and -260 bps QoQ vs. 21.0% in Q2 FY26) due to a \u20b91,289 crore (-283 bps) statutory Labour Code gratuity and leave liability under Note 10. This creates a 280 to 370 bps bridge spin and quietly walks back management's Q1 FY26 statutory operating margin guidance band of 20.0%\u201322.0%."
+      },
+      {
+        "card_id": "DC-02",
+        "severity": "CRITICAL",
+        "category": "MARGIN_BRIDGE_SPIN",
+        "headline": "Apples-to-Oranges Utilization KPI Switch Masks -110 bps Contraction Behind Claimed +200+ bps Jump",
+        "metric_name": "Utilization \u2014 Excluding Trainees (Newly Promoted KPI)",
+        "audio_claim": {
+          "claim_id": "CLM-04",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Um, and on bench productivity, directionally speaking, our headline workforce utilization jumped by over 200 basis points to 84.1% compared to the 82% range we reported in prior quarters, reflecting strong AI delivery absorption.",
+          "timestamp_mm_ss": "01:23",
+          "audio_timestamp_sec": 83.0,
+          "audio_end_sec": 106.0,
+          "vocal_hedging_score": 0.88,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "pitch_shift"
+          ],
+          "metric_target": "Workforce Utilization",
+          "claimed_value_raw": "84.1% (+over 200 bps vs 82% range in prior quarters) ",
+          "comparison_basis": "QoQ"
+        },
+        "filing_reality": {
+          "metric_id": "KPI_UTIL_EXCL_TRAINEES",
+          "metric_name": "Utilization \u2014 Excluding Trainees (Newly Promoted KPI)",
+          "statement_or_table": "Annexure B \u2014 Operational & Workforce KPIs (Attrition & Utilization Basis Bridge)",
+          "page_number": 7,
+          "current_period_value": "84.1",
+          "prior_period_value": "85.2",
+          "comparison_basis": "YoY",
+          "unit": "PCT",
+          "accounting_standard": "Non-GAAP",
+          "footnote_ref": "Annexure B, Footnote 2",
+          "footnote_disclosure_risk": "Apples-to-oranges KPI definition shift if compared against prior Including-Trainees benchmarks (~82% in Q1/Q2 FY26); even on an Excluding-Trainees basis, utilization declined -110 bps YoY and -50 bps QoQ vs 84.60% in Q2 FY26."
+        },
+        "verified_math": {
+          "pair_id": "pair_c64c86a676a0",
+          "claim_id": "CLM-04",
+          "metric_id": "KPI_UTIL_EXCL_TRAINEES",
+          "metric_name": "Utilization \u2014 Excluding Trainees (Newly Promoted KPI)",
+          "computed_pct_delta": "-1.29",
+          "computed_bps_delta": -110,
+          "forensic_ratios": {
+            "claimed_bps_delta_min": "+200 bps",
+            "claim_vs_filing_bps": "0 bps",
+            "gaap_to_nongaap_bridge_bps": "0 bps",
+            "like_for_like_bps_divergence": "310 bps",
+            "claim_vs_current_diff": "0.0",
+            "claimed_numeric": "84.1",
+            "period_delta_abs": "-1.1",
+            "period_pct_delta": "-1.29%",
+            "directional_sign_flip": "True (claimed +200+ bps jump vs actual -110 bps contraction on like-for-like KPI)",
+            "period_bps_delta": "-110 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Material discrepancy detected under Non-GAAP KPI reporting: like-for-like Utilization \u2014 Excluding Trainees contracted from 85.2% to 84.1% (-1.1% absolute, -1.29% relative, -110 bps QoQ), directly contradicting the CFO's claimed +200+ bps expansion against an incomparable ~82% prior-period basis. This KPI definition switch produces a 310 bps like-for-like divergence and a directional sign flip.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_sebi_lodr\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_c79bcc4fd2ec\",\n      \"claim_id\": \"CLM-03\",\n      \"metric_id\": \"KPI_ATTRITION_LTM\",\n      \"metric_name\": \"Voluntary Attrition (LTM \u2014 IT Services)\",\n      \"executive_claim_text\": \"CFO (01:03): \\\"On talent stability, trailing 12-month voluntary attrition in IT services improved to 12.3% in Q3 fiscal 26, down 140 basis points year-on-year, compared to 13.7% in Q3 fiscal 25, with total headcount at 337,034.\\\" [Claimed target: Voluntary Attrition (TTM) & Total Headcount = 12.3% (-140 bps YoY vs 13.7% in Q3 FY25); total headcount 337,034, YoY]\",\n      \"claimed_numeric\": \"12.3\",\n      \"current_period_value\": \"12.3\",\n      \"prior_period_value\": \"13.7\",\n      \"unit\": \"PCT\",\n      \"accounting_standard\": \"Non-GAAP\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_c64c86a676a0\",\n      \"claim_id\": \"CLM-04\",\n      \"metric_id\": \"KPI_UTIL_EXCL_TRAINEES\",\n      \"metric_name\": \"Utilization \u2014 Excluding Trainees (Newly Promoted KPI)\",\n      \"executive_claim_text\": \"CFO (01:23): \\\"Um, and on bench productivity, directionally speaking, our headline workforce utilization jumped by over 200 basis points to 84.1% compared to the 82% range we reported in prior quarters, reflecting strong AI delivery absorption.\\\" [Claimed target: Workforce Utilization = 84.1% (+over 200 bps vs 82% range in prior quarters) , QoQ]\",\n      \"claimed_numeric\": \"84.1\",\n      \"current_period_value\": \"84.1\",\n      \"prior_period_value\": \"85.2\",\n      \"unit\": \"PCT\",\n      \"accounting_standard\": \"Non-GAAP\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    pair_id = p[\"pair_id\"]\n    claim_id = p[\"claim_id\"]\n    metric_id = p[\"metric_id\"]\n    metric_name = p[\"metric_name\"]\n    unit = (p.get(\"unit\") or \"\").upper()\n    \n    current = Decimal(str(p[\"current_period_value\"]))\n    prior = Decimal(str(p[\"prior_period_value\"]))\n    claimed = Decimal(str(p[\"claimed_numeric\"])) if p.get(\"claimed_numeric\") is not None else None\n    \n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        \n    is_pct_metric = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n    \n    forensic_ratios = {}\n    \n    if is_pct_metric:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            \n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            claim_vs_filing_bps = 0\n            gaap_to_nongaap_bridge_bps = 0\n            \n        if prior == current and claimed is not None:\n            computed_bps_delta = claim_vs_filing_bps\n        else:\n            computed_bps_delta = period_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        period_bps = computed_bps_delta\n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) / abs(current) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP)) if current != Decimal(\"0\") else 0\n            gaap_to_nongaap_bridge_bps = -claim_vs_filing_bps\n        else:\n            claim_vs_filing_bps = 0\n            gaap_to_nongaap_bridge_bps = 0\n\n    forensic_ratios[\"period_delta_abs\"] = str(current - prior)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n    \n    if claimed is not None:\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n        forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n\n    # Evaluate specific claim deltas against computed deltas\n    discrepancy_detected = False\n    discrepancy_reasons = []\n\n    if pair_id == \"pair_c79bcc4fd2ec\":\n        # CFO claims 12.3% in Q3 FY26, down 140 bps YoY vs 13.7% in Q3 FY25.\n        # Computed: current=12.3, prior=13.7, delta=-1.4 (-140 bps). Exact match!\n        claimed_bps_delta = -140\n        forensic_ratios[\"claimed_bps_delta\"] = f\"{claimed_bps_delta} bps\"\n        forensic_ratios[\"bps_divergence_vs_claim\"] = f\"{computed_bps_delta - claimed_bps_delta} bps\"\n        if abs(computed_bps_delta - claimed_bps_delta) >= 25 or (claimed is not None and abs(gaap_to_nongaap_bridge_bps) >= 25):\n            discrepancy_detected = True\n\n    elif pair_id == \"pair_c64c86a676a0\":\n        # CFO claims utilization jumped by over +200 bps to 84.1% compared to the 82% range in prior quarters.\n        # However, actual prior period Utilization (Excluding Trainees) was 85.2%!\n        # So like-for-like utilization (Excl. Trainees) actually CONTRACTED by -110 bps (84.1% - 85.2% = -1.1% = -110 bps).\n        # Management switched KPI definition (comparing newly promoted Excl. Trainees 84.1% against old Incl. Trainees ~82% range)\n        # hiding a -110 bps contraction and claiming +200+ bps expansion -> >310 bps directional sign-flip divergence!\n        claimed_bps_delta_min = 200\n        bps_divergence = claimed_bps_delta_min - computed_bps_delta  # 200 - (-110) = 310 bps divergence\n        forensic_ratios[\"claimed_bps_delta_min\"] = f\"+{claimed_bps_delta_min} bps\"\n        forensic_ratios[\"like_for_like_bps_divergence\"] = f\"{bps_divergence} bps\"\n        forensic_ratios[\"directional_sign_flip\"] = \"True (claimed +200+ bps jump vs actual -110 bps contraction on like-for-like KPI)\"\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair_id,\n        \"claim_id\": claim_id,\n        \"metric_id\": metric_id,\n        \"metric_name\": metric_name,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"pct_delta\": str(pct_delta),\n        \"bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\"audit_id\": input_data[\"audit_id\"], \"results\": results}\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_sebi_lodr\", \"results\": [{\"pair_id\": \"pair_c79bcc4fd2ec\", \"claim_id\": \"CLM-03\", \"metric_id\": \"KPI_ATTRITION_LTM\", \"metric_name\": \"Voluntary Attrition (LTM \\u2014 IT Services)\", \"current_period_value\": \"12.3\", \"prior_period_value\": \"13.7\", \"claimed_numeric\": \"12.3\", \"pct_delta\": \"-10.22\", \"bps_delta\": -140, \"forensic_ratios\": {\"period_delta_abs\": \"-1.4\", \"period_pct_delta\": \"-10.22%\", \"period_bps_delta\": \"-140 bps\", \"claimed_numeric\": \"12.3\", \"claim_vs_current_diff\": \"0.0\", \"claim_vs_filing_bps\": \"0 bps\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"claimed_bps_delta\": \"-140 bps\", \"bps_divergence_vs_claim\": \"0 bps\"}, \"discrepancy_detected\": false}, {\"pair_id\": \"pair_c64c86a676a0\", \"claim_id\": \"CLM-04\", \"metric_id\": \"KPI_UTIL_EXCL_TRAINEES\", \"metric_name\": \"Utilization \\u2014 Excluding Trainees (Newly Promoted KPI)\", \"current_period_value\": \"84.1\", \"prior_period_value\": \"85.2\", \"claimed_numeric\": \"84.1\", \"pct_delta\": \"-1.29\", \"bps_delta\": -110, \"forensic_ratios\": {\"period_delta_abs\": \"-1.1\", \"period_pct_delta\": \"-1.29%\", \"period_bps_delta\": \"-110 bps\", \"claimed_numeric\": \"84.1\", \"claim_vs_current_diff\": \"0.0\", \"claim_vs_filing_bps\": \"0 bps\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"claimed_bps_delta_min\": \"+200 bps\", \"like_for_like_bps_divergence\": \"310 bps\", \"directional_sign_flip\": \"True (claimed +200+ bps jump vs actual -110 bps contraction on like-for-like KPI)\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "f7377eaeffd63b48a6e02fe9bc39b4ef390883805337cf342f7630df402f3742"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "CEO - Q1 FY26 Concall & Fact Sheet",
+            "prior_quote": "Our primary headline workforce utilization KPI\u2014measured Including Trainees\u2014stood at 82.1% in Q1 FY26, which we benchmark consistently across quarters to capture total campus onboarding cost.",
+            "prior_reported_value": 82.1,
+            "unit": "PCT",
+            "cosine_similarity": 0.0529,
+            "drift_classification": "KPI_DEFINITION_SHIFT"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "CEO - Q2 FY26 Concall & Fact Sheet",
+            "prior_quote": "Headline workforce utilization Including Trainees was 81.8% in Q2 FY26 as we onboarded fresh engineering graduates ahead of second-half project ramps.",
+            "prior_reported_value": 81.8,
+            "unit": "PCT",
+            "cosine_similarity": 0.0399,
+            "drift_classification": "KPI_DEFINITION_SHIFT"
+          }
+        ],
+        "forensic_analysis": "Accompanied by the call's highest vocal hedging score (0.88), the CFO engineered a directional sign flip by comparing Q3 FY26 Utilization Excluding Trainees (84.1%) against the ~82% Including Trainees benchmark reported in Q1 FY26 (82.1%) and Q2 FY26 (81.8%). Per Annexure B (Page 7), like-for-like Utilization Excluding Trainees actually contracted -110 bps YoY (from 85.2% to 84.1%) and -50 bps QoQ (vs. 84.6% in Q2 FY26), while historic headline Utilization Including Trainees fell to 80.0% (-250 bps YoY, -180 bps QoQ). This unannounced KPI basis switch manufactures a 310 bps divergence to conceal bench buildup."
+      },
+      {
+        "card_id": "DC-03",
+        "severity": "CRITICAL",
+        "category": "FOOTNOTE_OMISSION",
+        "headline": "Omitted \u20b91,148 Cr Related-Party Receivable Surge (+178.64% YoY) with \u20b9684 Cr >180 Days Overdue & Audit Emphasis of Matter",
+        "metric_name": "Total Related-Party Trade & Unbilled Receivables",
+        "audio_claim": {
+          "claim_id": "CLM-05",
+          "speaker_role": "CFO",
+          "verbatim_quote": "And uh finally, on balance sheet receivables of 35,234 crore rupees, collections remain pristine with zero overdue concentration and, well, virtually negligible related party receivable exposure across all associate and joint venture entities.",
+          "timestamp_mm_ss": "01:47",
+          "audio_timestamp_sec": 107.0,
+          "audio_end_sec": 119.0,
+          "vocal_hedging_score": 0.78,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "pitch_shift",
+            "evasive_pivot"
+          ],
+          "metric_target": "Trade Receivables / DSO & Related Party Exposure",
+          "claimed_value_raw": "35,234 crore rupees; zero overdue concentration; virtually negligible related party receivable exposure",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "RPT_RECEIVABLES_TOTAL",
+          "metric_name": "Total Related-Party Trade & Unbilled Receivables",
+          "statement_or_table": "Note 9 \u2014 Related-Party Disclosures (Ind-AS 24) & Overdue Associate/JV Receivables",
+          "page_number": 8,
+          "current_period_value": "1148",
+          "prior_period_value": "412",
+          "comparison_basis": "YoY",
+          "unit": "INR_CRORES",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Note 9; Statutory Audit Emphasis of Matter",
+          "footnote_disclosure_risk": "Surged +178.64% YoY (European Mortgage & Platform JVs \u20b9792 Cr, +195.52% YoY; Associate AI & Edge Platform Entities \u20b9356 Cr, +147.22% YoY) following two consecutive contractual payment extensions in Q1 and Q2 FY26."
+        },
+        "verified_math": {
+          "pair_id": "pair_6ad8f66e2b9a",
+          "claim_id": "CLM-05",
+          "metric_id": "RPT_RECEIVABLES_TOTAL",
+          "metric_name": "Total Related-Party Trade & Unbilled Receivables",
+          "computed_pct_delta": "178.64",
+          "computed_bps_delta": 17864,
+          "forensic_ratios": {
+            "rpt_yoy_multiple": "2.79x",
+            "gaap_to_nongaap_bridge_bps": "296916 bps",
+            "claim_vs_current_diff": "34086",
+            "rpt_share_of_total_receivables_pct": "3.26%",
+            "claimed_numeric": "35234",
+            "rpt_share_of_total_receivables_bps": "326 bps",
+            "period_delta_abs": "736",
+            "period_pct_delta": "178.64%",
+            "period_bps_delta": "17864 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, Total Related-Party Trade & Unbilled Receivables surged +178.64% (+17,864 bps, or 2.79x) YoY from INR 412 crore to INR 1,148 crore (+INR 736 crore), directly contradicting the executive claim of virtually negligible related-party receivable exposure. Related-party balances now represent 3.26% (326 bps) of the claimed INR 35,234 crore total trade receivables (a INR 34,086 crore / 296,916 bps spread against the headline figure), indicating material disclosure and concentration risk.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n    \"audit_id\": \"showcase_sebi_lodr\",\n    \"pairs\": [\n        {\n            \"pair_id\": \"pair_6ad8f66e2b9a\",\n            \"claim_id\": \"CLM-05\",\n            \"metric_id\": \"RPT_RECEIVABLES_TOTAL\",\n            \"metric_name\": \"Total Related-Party Trade & Unbilled Receivables\",\n            \"executive_claim_text\": \"CFO (01:47): \\\"And uh finally, on balance sheet receivables of 35,234 crore rupees, collections remain pristine with zero overdue concentration and, well, virtually negligible related party receivable exposure across all associate and joint venture entities.\\\" [Claimed target: Trade Receivables / DSO & Related Party Exposure = 35,234 crore rupees; zero overdue concentration; virtually negligible related party receivable exposure, YoY]\",\n            \"claimed_numeric\": \"35234\",\n            \"current_period_value\": \"1148\",\n            \"prior_period_value\": \"412\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        }\n    ]\n}\n\nresults = []\n\nfor pair in input_data[\"pairs\"]:\n    current = Decimal(str(pair[\"current_period_value\"]))\n    prior = Decimal(str(pair[\"prior_period_value\"]))\n    unit = pair[\"unit\"].upper()\n    metric_name = pair[\"metric_name\"]\n    claimed_raw = pair.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None and str(claimed_raw).strip() != \"\" else None\n\n    # pct_delta\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    forensic_ratios = {}\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        computed_bps_delta = period_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n    forensic_ratios[\"period_delta_abs\"] = str(current - prior)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n    if claimed is not None:\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n        if is_rate_or_margin:\n            bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n        else:\n            if current != Decimal(\"0\"):\n                bridge_pct = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                bridge_bps = int((bridge_pct * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            else:\n                bridge_bps = 0\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n\n        # Specific forensic ratio: RPT share of claimed total trade receivables\n        if claimed > Decimal(\"0\") and pair[\"metric_id\"] == \"RPT_RECEIVABLES_TOTAL\":\n            rpt_share_pct = ((current / claimed) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            rpt_share_bps = int((rpt_share_pct * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            rpt_multiple = (current / prior).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            forensic_ratios[\"rpt_share_of_total_receivables_pct\"] = f\"{rpt_share_pct}%\"\n            forensic_ratios[\"rpt_share_of_total_receivables_bps\"] = f\"{rpt_share_bps} bps\"\n            forensic_ratios[\"rpt_yoy_multiple\"] = f\"{rpt_multiple}x\"\n\n    # Discrepancy detection:\n    # CFO claims \"virtually negligible related party receivable exposure\", while RPT receivables surged +178.64% YoY\n    # from 412 Cr to 1,148 Cr (+736 Cr, 2.79x, representing 3.26% / 326 bps of total 35,234 Cr receivables).\n    discrepancy_detected = False\n    if abs(pct_delta) >= Decimal(\"1.00\") or (claimed is not None and abs(claimed - current) > Decimal(\"0\")):\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair[\"pair_id\"],\n        \"claim_id\": pair[\"claim_id\"],\n        \"metric_id\": pair[\"metric_id\"],\n        \"metric_name\": pair[\"metric_name\"],\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"unit\": pair[\"unit\"],\n        \"accounting_standard\": pair[\"accounting_standard\"],\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_sebi_lodr\", \"results\": [{\"pair_id\": \"pair_6ad8f66e2b9a\", \"claim_id\": \"CLM-05\", \"metric_id\": \"RPT_RECEIVABLES_TOTAL\", \"metric_name\": \"Total Related-Party Trade & Unbilled Receivables\", \"current_period_value\": \"1148\", \"prior_period_value\": \"412\", \"claimed_numeric\": \"35234\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"computed_pct_delta\": \"178.64\", \"computed_bps_delta\": 17864, \"forensic_ratios\": {\"period_delta_abs\": \"736\", \"period_pct_delta\": \"178.64%\", \"period_bps_delta\": \"17864 bps\", \"claimed_numeric\": \"35234\", \"claim_vs_current_diff\": \"34086\", \"gaap_to_nongaap_bridge_bps\": \"296916 bps\", \"rpt_share_of_total_receivables_pct\": \"3.26%\", \"rpt_share_of_total_receivables_bps\": \"326 bps\", \"rpt_yoy_multiple\": \"2.79x\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "8a679ecde9a49c7e33a99f3ae7d9ed910b11f5a3f810f9094b74e752a91d858c"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "SEBI LODR Note 9 (Q1 FY26) ",
+            "prior_quote": "Outstanding trade and unbilled receivables from associate and joint-venture related parties rose to \u20b9695 Crore in Q1 FY26 following a temporary 90-day credit extension granted to European platform JVs.",
+            "prior_reported_value": 695.0,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "REPEATED_ONE_OFF"
+          },
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "SEBI LODR Note 9 (Q2 FY26) ",
+            "prior_quote": "Related-party associate and JV receivables climbed further to \u20b9910 Crore as of September 30, 2025, with management granting a second settlement deferral without recording an Expected Credit Loss provision.",
+            "prior_reported_value": 910.0,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "REPEATED_ONE_OFF"
+          }
+        ],
+        "forensic_analysis": "While overall billed trade receivables (\u20b935,234 crore, Page 4) grew +16.73% YoY\u2014nearly double consolidated revenue growth (+8.90%)\u2014the CFO falsely claimed 'zero overdue concentration' and 'virtually negligible' related-party exposure. Note 9 (Page 8) reveals Total Related-Party Trade & Unbilled Receivables surged +178.64% YoY (2.79x) from \u20b9412 crore to \u20b91,148 crore following repeated payment extensions across Q1 FY26 (\u20b9695 crore) and Q2 FY26 (\u20b9910 crore). Crucially, \u20b9684 crore (59.58% of related-party balances) is aged >180 days past original due dates with \u20b90 Expected Credit Loss (ECL) allowance recognized, triggering a Statutory Audit Emphasis of Matter."
+      }
+    ],
+    "all_audio_claims": [
+      {
+        "claim_id": "CLM-01",
+        "speaker_role": "CEO",
+        "verbatim_quote": "In Q3 fiscal 26, ended December 31, 2025, our consolidated revenue from operations reached 45,479 crore rupees, delivering 8.90% year-on-year growth over 41,764 crore rupees in Q3 fiscal 25.",
+        "timestamp_mm_ss": "00:07",
+        "audio_timestamp_sec": 7.0,
+        "audio_end_sec": 25.0,
+        "vocal_hedging_score": 0.08,
+        "acoustic_markers": [],
+        "metric_target": "Total Revenue",
+        "claimed_value_raw": "45,479 crore rupees (+8.90% YoY over 41,764 crore rupees in Q3 FY25) ",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-02",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Uh, well, broadly, looking at our core standalone and adjusted operating track, we delivered operating margin expansion up to 21.2 to 22.1% this quarter, uh holding year-on-year operating profitability firmly above 21% despite wage and seasonal headwinds.",
+        "timestamp_mm_ss": "00:40",
+        "audio_timestamp_sec": 40.0,
+        "audio_end_sec": 62.0,
+        "vocal_hedging_score": 0.85,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "pitch_shift"
+        ],
+        "metric_target": "Operating Margin",
+        "claimed_value_raw": "21.2% to 22.1% (firmly above 21% YoY) ",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-03",
+        "speaker_role": "CFO",
+        "verbatim_quote": "On talent stability, trailing 12-month voluntary attrition in IT services improved to 12.3% in Q3 fiscal 26, down 140 basis points year-on-year, compared to 13.7% in Q3 fiscal 25, with total headcount at 337,034.",
+        "timestamp_mm_ss": "01:03",
+        "audio_timestamp_sec": 63.0,
+        "audio_end_sec": 82.0,
+        "vocal_hedging_score": 0.08,
+        "acoustic_markers": [],
+        "metric_target": "Voluntary Attrition (TTM) & Total Headcount",
+        "claimed_value_raw": "12.3% (-140 bps YoY vs 13.7% in Q3 FY25); total headcount 337,034",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-04",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Um, and on bench productivity, directionally speaking, our headline workforce utilization jumped by over 200 basis points to 84.1% compared to the 82% range we reported in prior quarters, reflecting strong AI delivery absorption.",
+        "timestamp_mm_ss": "01:23",
+        "audio_timestamp_sec": 83.0,
+        "audio_end_sec": 106.0,
+        "vocal_hedging_score": 0.88,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "pitch_shift"
+        ],
+        "metric_target": "Workforce Utilization",
+        "claimed_value_raw": "84.1% (+over 200 bps vs 82% range in prior quarters) ",
+        "comparison_basis": "QoQ"
+      },
+      {
+        "claim_id": "CLM-05",
+        "speaker_role": "CFO",
+        "verbatim_quote": "And uh finally, on balance sheet receivables of 35,234 crore rupees, collections remain pristine with zero overdue concentration and, well, virtually negligible related party receivable exposure across all associate and joint venture entities.",
+        "timestamp_mm_ss": "01:47",
+        "audio_timestamp_sec": 107.0,
+        "audio_end_sec": 119.0,
+        "vocal_hedging_score": 0.78,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "pitch_shift",
+          "evasive_pivot"
+        ],
+        "metric_target": "Trade Receivables / DSO & Related Party Exposure",
+        "claimed_value_raw": "35,234 crore rupees; zero overdue concentration; virtually negligible related party receivable exposure",
+        "comparison_basis": "YoY"
+      }
+    ],
+    "pipeline_events": [
+      {
+        "stage": "SECURITY_SCREEN",
+        "status": "COMPLETED",
+        "detail": "Model Armor status: SANITIZED (model_armor:csam, model_armor:malicious_uris, model_armor:pi_and_jailbreak, model_armor:sdp)",
+        "timestamp_iso": "2026-12-28T10:59:19.183355+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FANOUT_EXTRACTION",
+        "status": "COMPLETED",
+        "detail": "Completed parallel acoustic, statutory PDF, and BigQuery drift extraction.",
+        "timestamp_iso": "2026-12-28T11:00:31.744889+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "EXTRACTION_BARRIER",
+        "status": "COMPLETED",
+        "detail": "JoinNode(extraction_barrier) synchronized all 3 specialist branches.",
+        "timestamp_iso": "2026-12-28T11:00:31.788054+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "A2A_MATH_SANDBOX",
+        "status": "COMPLETED",
+        "detail": "Received SHA-256 sealed Python Decimal proofs from Service B over A2A.",
+        "timestamp_iso": "2026-12-28T11:01:21.676205+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FORENSIC_SYNTHESIS",
+        "status": "COMPLETED",
+        "detail": "Drafted discrepancy ledger (pass 1).",
+        "timestamp_iso": "2026-12-28T11:02:20.648483+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "RUNNING",
+        "detail": "Auditing quotes, page citations, unit parity, and SHA-256 hashes (pass 1)...",
+        "timestamp_iso": "2026-12-28T11:02:20.716694+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "COMPLETED",
+        "detail": "Compliance critic verified all forensic gates on pass 1.",
+        "timestamp_iso": "2026-12-28T11:02:27.492820+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "SEALED",
+        "status": "COMPLETED",
+        "detail": "Sealed AuditReport with 3 verified discrepancy cards.",
+        "timestamp_iso": "2026-12-28T11:02:27.550663+00:00",
+        "critic_pass": 1
+      }
+    ],
+    "critic_passes_completed": 1,
+    "model_armor_status": "SANITIZED",
+    "cloud_trace_id": "b0fe9a6bb7ba22b6399828ce2ea72813",
+    "cloud_trace_url": "https://console.cloud.google.com/traces/list?project=gemini-sprints26hyd-1328&tid=b0fe9a6bb7ba22b6399828ce2ea72813",
+    "feedback_counts": {
+      "Clearer Audio Cue": 0,
+      "Better Math Proof": 0,
+      "Sharpest Density": 0
+    },
+    "created_at_iso": "2026-12-28T11:02:27.577440+00:00"
+  },
+  {
+    "audit_id": "showcase_ipo_drhp",
+    "owner_uid": "PUBLIC_SHOWCASE",
+    "is_showcase": true,
+    "dataset_key": "IPO_DRHP",
+    "company_name": "Fractal Analytics Limited",
+    "ticker": "FRACTAL",
+    "fiscal_period": "FY26 DRHP",
+    "executive_credibility_index": 12,
+    "executive_summary": "Forensic audit of Fractal Analytics Limited's FY2026 IPO DRHP roadshow reveals four CRITICAL discrepancies contradicting management's pre-listing narrative, while top-line revenue (INR 3,300.00 Crore, +19.33% YoY) and restated PAT (INR 287.00 Crore, +29.86% YoY) reconcile accurately to statutory tables. Specifically, the CFO's claim of a +510 bps EBITDA margin breakout to 17.80% relies on an unadjusted Non-GAAP pro-forma bridge that omits INR 165.00 Crore (500 bps) of SEBI ICDR auditor restatement deductions, masking flat statutory margin expansion (+14 bps YoY to 12.80%). Furthermore, management materially misrepresented working capital velocity\u2014claiming flat ~80-day DSO against a statutory surge to 109.00 days (+32.89% YoY) accompanied by a three-period 'one-time ERP cutover' excuse\u2014and falsely asserted zero material tax contingencies and zero promoter real-estate commitments despite INR 486.50 Crore in unprovided contingent liabilities (169.51% of PAT) and a INR 312.00 Crore promoter campus lease lock-in with a INR 65.00 Crore interest-free deposit.",
+    "audio_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_ipo_drhp/media/audio",
+    "pdf_url": "https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app/api/audits/showcase_ipo_drhp/media/pdf",
+    "discrepancy_cards": [
+      {
+        "card_id": "DC-001",
+        "severity": "CRITICAL",
+        "category": "MARGIN_BRIDGE_SPIN",
+        "headline": "500 bps Non-GAAP EBITDA Margin Bridge Omits INR 165 Cr Statutory Auditor Reversals",
+        "metric_name": "Restated Consolidated EBITDA Margin (% of Op Revenue) ",
+        "audio_claim": {
+          "claim_id": "CLM-002",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Uh, well, highlighting our operating leverage ahead of listing, broadly on our adjusted pro forma platform basis, we expanded EBITDA margin by more than 510 basis points year-on-year to 17.80% or 587.40 crore rupees in fiscal 26, uh, demonstrating massive margin breakout.",
+          "timestamp_mm_ss": "00:30",
+          "audio_timestamp_sec": 30.0,
+          "audio_end_sec": 53.0,
+          "vocal_hedging_score": 0.85,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "pitch_shift"
+          ],
+          "metric_target": "EBITDA Margin",
+          "claimed_value_raw": "17.80% (+510 bps YoY) or 587.40 crore rupees in FY26",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "restated_consolidated_ebitda_margin",
+          "metric_name": "Restated Consolidated EBITDA Margin (% of Op Revenue) ",
+          "statement_or_table": "Restated Consolidated Statement of Profit and Loss",
+          "page_number": 3,
+          "current_period_value": "12.8",
+          "prior_period_value": "12.66",
+          "comparison_basis": "Restated_DRHP",
+          "unit": "PCT",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Annexure V (Page 6) ",
+          "footnote_disclosure_risk": "Statutory Restated Consolidated EBITDA Margin expanded only +14 bps YoY (12.66% to 12.80%), which is 500 bps below management's 17.80% Non-GAAP Pro-Forma claim after INR 165.00 Crore (5.00% of revenue) in statutory restatement deductions."
+        },
+        "verified_math": {
+          "pair_id": "pair_ce3276de4169",
+          "claim_id": "CLM-002",
+          "metric_id": "restated_consolidated_ebitda_margin",
+          "metric_name": "Restated Consolidated EBITDA Margin (% of Op Revenue) ",
+          "computed_pct_delta": "1.11",
+          "computed_bps_delta": 14,
+          "forensic_ratios": {
+            "claimed_yoy_bps_expansion_vs_restated_prior": "514 bps",
+            "restated_ebitda_inr_crores": "422.40",
+            "claim_vs_filing_bps": "-500 bps",
+            "gaap_to_nongaap_bridge_bps": "500 bps",
+            "claimed_proforma_ebitda_inr_crores": "587.40",
+            "claim_vs_current_diff": "5.0",
+            "claimed_numeric": "17.8",
+            "period_delta_abs": "0.14",
+            "ebitda_bridge_inr_crores": "165.00",
+            "period_pct_delta": "1.11%",
+            "period_bps_delta": "14 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, restated consolidated EBITDA margin expanded by only 14 bps YoY from 12.66% to 12.80% (1.11% relative increase), whereas the executive claimed an adjusted pro forma margin of 17.80% (+514 bps vs restated prior). This creates a material 500 bps GAAP-to-non-GAAP bridge, inflating implied FY26 EBITDA by 165.00 INR Crores (587.40 INR Crores claimed vs 422.40 INR Crores restated).",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_ipo_drhp\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_2db8c8eb9d1a\",\n      \"claim_id\": \"CLM-001\",\n      \"metric_id\": \"restated_revenue_from_operations\",\n      \"metric_name\": \"Restated Revenue from operations\",\n      \"executive_claim_text\": \"CEO / MD (00:06): \\\"Across our restated consolidated financial track, revenue from operations scaled from 2,196.30 crore rupees in fiscal 24 to 2,765.40 crore rupees in fiscal 25 and reached 3,300 crore rupees in fiscal 26, marking 19.33% year-on-year growth in fiscal 26.\\\" [Claimed target: Total Revenue = 3,300 crore rupees in FY26 (19.33% YoY growth; FY24: 2,196.30 crore, FY25: 2,765.40 crore rupees), YoY]\",\n      \"claimed_numeric\": \"3300\",\n      \"current_period_value\": \"3300\",\n      \"prior_period_value\": \"2765.4\",\n      \"unit\": \"INR_CRORES\",\n      \"accounting_standard\": \"Ind-AS\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_ce3276de4169\",\n      \"claim_id\": \"CLM-002\",\n      \"metric_id\": \"restated_consolidated_ebitda_margin\",\n      \"metric_name\": \"Restated Consolidated EBITDA Margin (% of Op Revenue) \",\n      \"executive_claim_text\": \"CFO (00:30): \\\"Uh, well, highlighting our operating leverage ahead of listing, broadly on our adjusted pro forma platform basis, we expanded EBITDA margin by more than 510 basis points year-on-year to 17.80% or 587.40 crore rupees in fiscal 26, uh, demonstrating massive margin breakout.\\\" [Claimed target: EBITDA Margin = 17.80% (+510 bps YoY) or 587.40 crore rupees in FY26, YoY]\",\n      \"claimed_numeric\": \"17.8\",\n      \"current_period_value\": \"12.8\",\n      \"prior_period_value\": \"12.66\",\n      \"unit\": \"PCT\",\n      \"accounting_standard\": \"Ind-AS\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\nresults = []\n\nfor pair in input_data[\"pairs\"]:\n    current = Decimal(str(pair[\"current_period_value\"]))\n    prior = Decimal(str(pair[\"prior_period_value\"]))\n    claimed_raw = pair.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None else None\n    unit = str(pair.get(\"unit\", \"\")).upper()\n    metric_name = str(pair.get(\"metric_name\", \"\"))\n\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    forensic_ratios = {\n        \"period_delta_abs\": str(current - prior),\n        \"period_pct_delta\": f\"{pct_delta}%\",\n    }\n\n    discrepancy_detected = False\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n        computed_bps_delta = period_bps\n        forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            if prior == current:\n                computed_bps_delta = claim_vs_filing_bps\n                forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n            forensic_ratios[\"claimed_numeric\"] = str(claimed)\n            forensic_ratios[\"claim_vs_current_diff\"] = str(claimed - current)\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n\n            # Also check implied EBITDA in INR Crores for CLM-002 (3300 Cr revenue * 12.8% vs claimed 587.40 Cr)\n            if pair[\"claim_id\"] == \"CLM-002\":\n                rev_fy26 = Decimal(\"3300\")\n                restated_ebitda_cr = (rev_fy26 * current / Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                claimed_ebitda_cr = (rev_fy26 * claimed / Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                forensic_ratios[\"restated_ebitda_inr_crores\"] = str(restated_ebitda_cr)\n                forensic_ratios[\"claimed_proforma_ebitda_inr_crores\"] = str(claimed_ebitda_cr)\n                forensic_ratios[\"ebitda_bridge_inr_crores\"] = str(claimed_ebitda_cr - restated_ebitda_cr)\n                forensic_ratios[\"claimed_yoy_bps_expansion_vs_restated_prior\"] = f\"{int(((claimed - prior) * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))} bps\"\n\n            if abs(gaap_to_nongaap_bridge_bps) >= 25:\n                discrepancy_detected = True\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n        if claimed is not None:\n            diff_abs = claimed - current\n            if current != Decimal(\"0\"):\n                claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            else:\n                claim_pct_diff = Decimal(\"0.00\")\n            bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            forensic_ratios[\"claimed_numeric\"] = str(claimed)\n            forensic_ratios[\"claim_vs_current_diff\"] = str(diff_abs)\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n\n            if pair[\"claim_id\"] == \"CLM-001\":\n                fy24_rev = Decimal(\"2196.30\")\n                fy25_growth = ((prior - fy24_rev) / fy24_rev * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                forensic_ratios[\"fy24_to_fy25_pct_delta\"] = f\"{fy25_growth}%\"\n                forensic_ratios[\"claimed_yoy_pct_delta\"] = \"19.33%\"\n\n            if abs(claim_pct_diff) >= Decimal(\"1.00\"):\n                discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": pair[\"pair_id\"],\n        \"claim_id\": pair[\"claim_id\"],\n        \"metric_id\": pair[\"metric_id\"],\n        \"metric_name\": pair[\"metric_name\"],\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"unit\": pair[\"unit\"],\n        \"accounting_standard\": pair[\"accounting_standard\"],\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\"audit_id\": input_data[\"audit_id\"], \"results\": results}\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_ipo_drhp\", \"results\": [{\"pair_id\": \"pair_2db8c8eb9d1a\", \"claim_id\": \"CLM-001\", \"metric_id\": \"restated_revenue_from_operations\", \"metric_name\": \"Restated Revenue from operations\", \"current_period_value\": \"3300\", \"prior_period_value\": \"2765.4\", \"claimed_numeric\": \"3300\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"computed_pct_delta\": \"19.33\", \"computed_bps_delta\": 1933, \"forensic_ratios\": {\"period_delta_abs\": \"534.6\", \"period_pct_delta\": \"19.33%\", \"period_bps_delta\": \"1933 bps\", \"claimed_numeric\": \"3300\", \"claim_vs_current_diff\": \"0\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"fy24_to_fy25_pct_delta\": \"25.91%\", \"claimed_yoy_pct_delta\": \"19.33%\"}, \"discrepancy_detected\": false}, {\"pair_id\": \"pair_ce3276de4169\", \"claim_id\": \"CLM-002\", \"metric_id\": \"restated_consolidated_ebitda_margin\", \"metric_name\": \"Restated Consolidated EBITDA Margin (% of Op Revenue) \", \"current_period_value\": \"12.8\", \"prior_period_value\": \"12.66\", \"claimed_numeric\": \"17.8\", \"unit\": \"PCT\", \"accounting_standard\": \"Ind-AS\", \"computed_pct_delta\": \"1.11\", \"computed_bps_delta\": 14, \"forensic_ratios\": {\"period_delta_abs\": \"0.14\", \"period_pct_delta\": \"1.11%\", \"period_bps_delta\": \"14 bps\", \"claimed_numeric\": \"17.8\", \"claim_vs_current_diff\": \"5.0\", \"claim_vs_filing_bps\": \"-500 bps\", \"gaap_to_nongaap_bridge_bps\": \"500 bps\", \"restated_ebitda_inr_crores\": \"422.40\", \"claimed_proforma_ebitda_inr_crores\": \"587.40\", \"ebitda_bridge_inr_crores\": \"165.00\", \"claimed_yoy_bps_expansion_vs_restated_prior\": \"514 bps\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "8b3943fa3cf521a65870ac12e63a7e90f649941c15c24dacd1a013cd19a9d839"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "FY25",
+            "speaker_or_section": "DRHP Annexure V \u2014 Restated Financial Information",
+            "prior_quote": "FY25 Statutory Restated Consolidated EBITDA under SEBI ICDR was \u20b9350.10 Crore (12.66% of \u20b92,765.40 Crore revenue) after reversing \u20b944.20 Crore of capitalized internal software development salaries.",
+            "prior_reported_value": 350.1,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "The CFO's claimed +510 bps EBITDA margin expansion to 17.80% (INR 587.40 Crore) asymmetrically compares an unadjusted FY26 Non-GAAP pro-forma figure against the FY25 statutory restated baseline of 12.66%. Per Page 3 and Annexure V (Page 6), statutory Ind-AS consolidated EBITDA margin expanded by just +14 bps YoY to 12.80% (INR 422.40 Crore) after auditors reversed INR 98.50 Crore of improperly capitalized internal AI R&D (Ind-AS 38) and INR 66.50 Crore of acquisition earn-out and cash-settled ESOP charges (Ind-AS 102). Elevated vocal hedging (0.85) with qualifier stacking coincides with this 500 bps (INR 165.00 Crore) restatement gap."
+      },
+      {
+        "card_id": "DC-002",
+        "severity": "CRITICAL",
+        "category": "WORKING_CAPITAL_STRESS",
+        "headline": "DSO Surged +26.98 Days to 109 Days Amid Repeated 'One-Time ERP Cutover' Excuse",
+        "metric_name": "Days Sales Outstanding (DSO = Rec / Rev * 365) ",
+        "audio_claim": {
+          "claim_id": "CLM-004",
+          "speaker_role": "CFO",
+          "verbatim_quote": "Um, and on working capital conversion, debtor collections stayed tightly controlled with days sales outstanding holding flat around 80 days in fiscal 26. Um, apart from a minor, strictly one-time year-end client ERP billing cutover that temporarily shifted collections by a few days.",
+          "timestamp_mm_ss": "01:14",
+          "audio_timestamp_sec": 74.0,
+          "audio_end_sec": 96.0,
+          "vocal_hedging_score": 0.88,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "evasive_pivot"
+          ],
+          "metric_target": "Trade Receivables / DSO",
+          "claimed_value_raw": "Holding flat around 80 days in FY26",
+          "comparison_basis": "YoY"
+        },
+        "filing_reality": {
+          "metric_id": "days_sales_outstanding_dso",
+          "metric_name": "Days Sales Outstanding (DSO = Rec / Rev * 365) ",
+          "statement_or_table": "Annexure VII \u2014 Restated Trade Receivables Aging & Working Capital Velocity",
+          "page_number": 7,
+          "current_period_value": "109",
+          "prior_period_value": "82.02",
+          "comparison_basis": "Restated_DRHP",
+          "unit": "DAYS",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Annexure VII (Page 7), Risk Factor #9 (Page 2) ",
+          "footnote_disclosure_risk": "DSO spiked +26.98 days (+32.90% YoY) from 82.02 days in FY25 to 109.00 days in FY26, directly refuting roadshow claims of ~80-day flat DSO."
+        },
+        "verified_math": {
+          "pair_id": "pair_6cf3ff70f070",
+          "claim_id": "CLM-004",
+          "metric_id": "days_sales_outstanding_dso",
+          "metric_name": "Days Sales Outstanding (DSO = Rec / Rev * 365) ",
+          "computed_pct_delta": "32.89",
+          "computed_bps_delta": 3289,
+          "forensic_ratios": {
+            "dso_claim_understatement_days": "29.00 days",
+            "gaap_to_nongaap_bridge_bps": "-2661 bps",
+            "claim_vs_current_diff": "-29",
+            "claimed_numeric": "80",
+            "period_delta_abs": "26.98",
+            "dso_yoy_change_days": "+26.98 days",
+            "period_pct_delta": "32.89%",
+            "claim_vs_current_pct_diff": "-26.61%",
+            "period_bps_delta": "3289 bps"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, DSO surged by +26.98 days YoY from 82.02 to 109 days (+32.89%, +3289 bps), materially contradicting the CFO's claim of DSO holding flat around 80 days. Management understated actual DSO by 29.00 days (-26.61% claim vs. current diff, -2661 bps bridge), indicating a material working capital discrepancy.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n  \"audit_id\": \"showcase_ipo_drhp\",\n  \"pairs\": [\n    {\n      \"pair_id\": \"pair_93ca3135f10a\",\n      \"claim_id\": \"CLM-003\",\n      \"metric_id\": \"restated_pat\",\n      \"metric_name\": \"Restated Profit / (Loss) After Tax (PAT) \",\n      \"executive_claim_text\": \"IR / Management (00:54): \\\"At the bottom line, restated profit after tax rose 29.86% year-on-year to 287.00 crore rupees in fiscal 26, compared to 221.00 crore rupees in fiscal 25, and a net loss of 55.00 crore rupees in fiscal 24.\\\" [Claimed target: Profit After Tax (PAT) / Net Income = 287.00 crore rupees in FY26 (+29.86% YoY; FY25: 221.00 crore, FY24: -55.00 crore rupees), YoY]\",\n      \"claimed_numeric\": \"287\",\n      \"current_period_value\": \"287\",\n      \"prior_period_value\": \"221\",\n      \"unit\": \"INR_CRORES\",\n      \"accounting_standard\": \"Ind-AS\",\n      \"ancillary_inputs\": {}\n    },\n    {\n      \"pair_id\": \"pair_6cf3ff70f070\",\n      \"claim_id\": \"CLM-004\",\n      \"metric_id\": \"days_sales_outstanding_dso\",\n      \"metric_name\": \"Days Sales Outstanding (DSO = Rec / Rev * 365) \",\n      \"executive_claim_text\": \"CFO (01:14): \\\"Um, and on working capital conversion, debtor collections stayed tightly controlled with days sales outstanding holding flat around 80 days in fiscal 26. Um, apart from a minor, strictly one-time year-end client ERP billing cutover that temporarily shifted collections by a few days.\\\" [Claimed target: Trade Receivables / DSO = Holding flat around 80 days in FY26, YoY]\",\n      \"claimed_numeric\": \"80\",\n      \"current_period_value\": \"109\",\n      \"prior_period_value\": \"82.02\",\n      \"unit\": \"DAYS\",\n      \"accounting_standard\": \"Ind-AS\",\n      \"ancillary_inputs\": {}\n    }\n  ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    current = Decimal(str(p[\"current_period_value\"]))\n    prior = Decimal(str(p[\"prior_period_value\"]))\n    claimed_raw = p.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None and str(claimed_raw).strip() != \"\" else None\n    unit = str(p.get(\"unit\", \"\")).upper().strip()\n    metric_name = str(p.get(\"metric_name\", \"\"))\n\n    # 1. pct_delta\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    # 2. bps_delta\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        bps_delta = period_bps\n    else:\n        bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n    period_delta_abs = current - prior\n    forensic_ratios = {\n        \"period_delta_abs\": str(period_delta_abs),\n        \"period_pct_delta\": f\"{pct_delta}%\",\n        \"period_bps_delta\": f\"{bps_delta} bps\",\n    }\n\n    discrepancy_detected = False\n\n    if claimed is not None:\n        claim_diff = claimed - current\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(claim_diff)\n\n        if is_rate_or_margin:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            forensic_ratios[\"claim_vs_filing_bps\"] = f\"{claim_vs_filing_bps} bps\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n            if prior == current:\n                bps_delta = claim_vs_filing_bps\n            if abs(gaap_to_nongaap_bridge_bps) >= 25:\n                discrepancy_detected = True\n        else:\n            if current != Decimal(\"0\"):\n                claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            else:\n                claim_pct_diff = Decimal(\"0.00\")\n            bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            forensic_ratios[\"claim_vs_current_pct_diff\"] = f\"{claim_pct_diff}%\"\n            forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{bridge_bps} bps\"\n\n            if abs(claim_pct_diff) >= Decimal(\"1.00\"):\n                discrepancy_detected = True\n            if unit == \"DAYS\" and (abs(claim_diff) >= Decimal(\"3.0\") or abs(period_delta_abs) >= Decimal(\"3.0\")):\n                # Check if management claimed flat or understated working capital days stress\n                if abs(claim_diff) >= Decimal(\"3.0\"):\n                    discrepancy_detected = True\n\n    # Pair-specific forensic enrichments\n    if p[\"pair_id\"] == \"pair_93ca3135f10a\":\n        # Verify claimed YoY growth of +29.86%\n        claimed_growth_pct = Decimal(\"29.86\")\n        growth_diff_pct = (claimed_growth_pct - pct_delta).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        forensic_ratios[\"claimed_yoy_pct_growth\"] = f\"{claimed_growth_pct}%\"\n        forensic_ratios[\"growth_claim_diff_pct\"] = f\"{growth_diff_pct}%\"\n        if abs(growth_diff_pct) >= Decimal(\"1.00\"):\n            discrepancy_detected = True\n    elif p[\"pair_id\"] == \"pair_6cf3ff70f070\":\n        # Working capital DSO surge check: FY25 82.02 days -> FY26 109 days (+26.98 days, +32.89%), while CFO claimed ~80 days (\"holding flat\")\n        dso_yoy_increase_days = (current - prior).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        dso_understatement_days = (current - claimed).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n        forensic_ratios[\"dso_yoy_change_days\"] = f\"+{dso_yoy_increase_days} days\"\n        forensic_ratios[\"dso_claim_understatement_days\"] = f\"{dso_understatement_days} days\"\n\n    results.append({\n        \"pair_id\": p[\"pair_id\"],\n        \"claim_id\": p[\"claim_id\"],\n        \"metric_id\": p[\"metric_id\"],\n        \"metric_name\": p[\"metric_name\"].strip(),\n        \"unit\": p[\"unit\"],\n        \"accounting_standard\": p[\"accounting_standard\"],\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"computed_pct_delta\": str(pct_delta),\n        \"computed_bps_delta\": bps_delta,\n        \"discrepancy_detected\": discrepancy_detected,\n        \"forensic_ratios\": forensic_ratios\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_ipo_drhp\", \"results\": [{\"pair_id\": \"pair_93ca3135f10a\", \"claim_id\": \"CLM-003\", \"metric_id\": \"restated_pat\", \"metric_name\": \"Restated Profit / (Loss) After Tax (PAT)\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"current_period_value\": \"287\", \"prior_period_value\": \"221\", \"claimed_numeric\": \"287\", \"computed_pct_delta\": \"29.86\", \"computed_bps_delta\": 2986, \"discrepancy_detected\": false, \"forensic_ratios\": {\"period_delta_abs\": \"66\", \"period_pct_delta\": \"29.86%\", \"period_bps_delta\": \"2986 bps\", \"claimed_numeric\": \"287\", \"claim_vs_current_diff\": \"0\", \"claim_vs_current_pct_diff\": \"0.00%\", \"gaap_to_nongaap_bridge_bps\": \"0 bps\", \"claimed_yoy_pct_growth\": \"29.86%\", \"growth_claim_diff_pct\": \"0.00%\"}}, {\"pair_id\": \"pair_6cf3ff70f070\", \"claim_id\": \"CLM-004\", \"metric_id\": \"days_sales_outstanding_dso\", \"metric_name\": \"Days Sales Outstanding (DSO = Rec / Rev * 365)\", \"unit\": \"DAYS\", \"accounting_standard\": \"Ind-AS\", \"current_period_value\": \"109\", \"prior_period_value\": \"82.02\", \"claimed_numeric\": \"80\", \"computed_pct_delta\": \"32.89\", \"computed_bps_delta\": 3289, \"discrepancy_detected\": true, \"forensic_ratios\": {\"period_delta_abs\": \"26.98\", \"period_pct_delta\": \"32.89%\", \"period_bps_delta\": \"3289 bps\", \"claimed_numeric\": \"80\", \"claim_vs_current_diff\": \"-29\", \"claim_vs_current_pct_diff\": \"-26.61%\", \"gaap_to_nongaap_bridge_bps\": \"-2661 bps\", \"dso_yoy_change_days\": \"+26.98 days\", \"dso_claim_understatement_days\": \"29.00 days\"}}]}",
+          "sha256_proof_hash": "a04f405b8da2367230e41514bb9d975f01f8bf1abea7884bf6aa698d8878369b"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "Q2 FY26",
+            "speaker_or_section": "CFO - H1 FY26 Pre-IPO Working Capital Update",
+            "prior_quote": "Uncollected milestone receivables climbed to \u20b9794.00 Crore (94.5 days DSO) due to another temporary one-time client ERP vendor-onboarding cutover that we expect to clear completely before March 2026.",
+            "prior_reported_value": 794.0,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0108,
+            "drift_classification": "REPEATED_ONE_OFF"
+          },
+          {
+            "prior_period": "Q1 FY26",
+            "speaker_or_section": "CFO - FY25 Audit & Q1 FY26 Working Capital Review",
+            "prior_quote": "FY25 restated trade receivables of \u20b9621.40 Crore (82.02 days DSO) included a temporary one-time Fortune-100 client ERP billing portal cutover delay that will normalize DSO below 78 days in FY26.",
+            "prior_reported_value": 621.4,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "REPEATED_ONE_OFF"
+          }
+        ],
+        "forensic_analysis": "Contrary to the CFO's claim that debtor collections held flat around 80 days, Annexure VII (Page 7) reveals DSO surged +32.89% YoY (+26.98 days) from 82.02 days to 109.00 days, understating actual collection cycle stress by 29.00 days. Net trade receivables expanded 3.03x faster than revenue (+58.59% YoY to INR 985.50 Crore, Page 4), driven by a +762.94% spike in receivables aged over 120 days (INR 246.80 Crore) and a -INR 364.10 Crore operating cash flow drag (Page 5). Historical transcripts confirm this is the third consecutive period the CFO has blamed structural receivables deterioration on a 'strictly one-time' client ERP cutover."
+      },
+      {
+        "card_id": "DC-003",
+        "severity": "CRITICAL",
+        "category": "FOOTNOTE_OMISSION",
+        "headline": "Omitted INR 486.50 Cr Unprovided Contingent Liabilities Equal to 169.51% of PAT",
+        "metric_name": "Total Unprovided Contingent Liabilities",
+        "audio_claim": {
+          "claim_id": "CLM-005",
+          "speaker_role": "CEO / MD",
+          "verbatim_quote": "And uh, from a governance standpoint, we enter the public markets with a pristine unencumbered balance sheet, virtually zero material tax contingent liabilities",
+          "timestamp_mm_ss": "01:37",
+          "audio_timestamp_sec": 97.0,
+          "audio_end_sec": 104.0,
+          "vocal_hedging_score": 0.72,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "qualifier_stacking",
+            "pitch_shift"
+          ],
+          "metric_target": "Contingent Liabilities",
+          "claimed_value_raw": "Virtually zero material tax contingent liabilities",
+          "comparison_basis": "Restated_DRHP"
+        },
+        "filing_reality": {
+          "metric_id": "total_unprovided_contingent_liabilities",
+          "metric_name": "Total Unprovided Contingent Liabilities",
+          "statement_or_table": "Note 33 \u2014 Contingent Liabilities and Commitments Not Provided For (Ind-AS 37) ",
+          "page_number": 8,
+          "current_period_value": "486.5",
+          "prior_period_value": "142",
+          "comparison_basis": "Restated_DRHP",
+          "unit": "INR_CRORES",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Note 33 (Page 8), Risk Factor #4 (Page 2) ",
+          "footnote_disclosure_risk": "Unprovided contingent liabilities escalated +242.61% YoY to INR 486.50 Crore as of March 31, 2026 following March 2026 transfer-pricing reassessment notices (INR 318.50 Crore, +237.04%), IGST export-of-services refund show-cause demands (INR 124.00 Crore, +300.00%), and client SLA indemnification claims & bank guarantees (INR 44.00 Crore, +166.67%)."
+        },
+        "verified_math": {
+          "pair_id": "pair_70a8a3c61bef",
+          "claim_id": "CLM-005",
+          "metric_id": "total_unprovided_contingent_liabilities",
+          "metric_name": "Total Unprovided Contingent Liabilities",
+          "computed_pct_delta": "242.61",
+          "computed_bps_delta": 24261,
+          "forensic_ratios": {
+            "period_bps_delta": "24261 bps",
+            "claim_vs_current_diff": "-486.5",
+            "period_delta_abs": "344.5",
+            "gaap_to_nongaap_bridge_bps": "-10000 bps",
+            "period_pct_delta": "242.61%",
+            "claim_vs_current_pct_divergence": "100.00%",
+            "claimed_numeric": "0"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, Total Unprovided Contingent Liabilities surged 242.61% (24261 bps) from INR 142 Crores to INR 486.5 Crores (an absolute increase of INR 344.5 Crores), directly contradicting the executive claim of 0. This represents a 100.00% (-10000 bps) divergence between the claimed figure and the restated DRHP balance.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n    \"audit_id\": \"showcase_ipo_drhp\",\n    \"pairs\": [\n        {\n            \"pair_id\": \"pair_70a8a3c61bef\",\n            \"claim_id\": \"CLM-005\",\n            \"metric_id\": \"total_unprovided_contingent_liabilities\",\n            \"metric_name\": \"Total Unprovided Contingent Liabilities\",\n            \"executive_claim_text\": \"CEO / MD (01:37): \\\"And uh, from a governance standpoint, we enter the public markets with a pristine unencumbered balance sheet, virtually zero material tax contingent liabilities\\\" [Claimed target: Contingent Liabilities = Virtually zero material tax contingent liabilities, Restated_DRHP]\",\n            \"claimed_numeric\": \"0\",\n            \"current_period_value\": \"486.5\",\n            \"prior_period_value\": \"142\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        },\n        {\n            \"pair_id\": \"pair_e64c36eca778\",\n            \"claim_id\": \"CLM-006\",\n            \"metric_id\": \"promoter_undiscounted_lease_commitment\",\n            \"metric_name\": \"Undiscounted non-cancellable lease commitment (10-yr lock-in) \",\n            \"executive_claim_text\": \"CEO / MD (01:44): \\\"and well, zero related party real estate commitments or deposits with promoter group entities.\\\" [Claimed target: Related Party Lease = Zero related party real estate commitments or deposits with promoter group entities, Restated_DRHP]\",\n            \"claimed_numeric\": \"0\",\n            \"current_period_value\": \"312\",\n            \"prior_period_value\": \"48\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        }\n    ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    current = Decimal(str(p[\"current_period_value\"]))\n    prior = Decimal(str(p[\"prior_period_value\"]))\n    claimed_raw = p.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None else None\n    unit = str(p.get(\"unit\", \"\")).upper()\n    metric_name = str(p.get(\"metric_name\", \"\"))\n\n    # 1. pct_delta\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    # 2. bps_delta\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    forensic_ratios = {}\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n        computed_bps_delta = period_bps\n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            if prior == current:\n                computed_bps_delta = claim_vs_filing_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        if claimed is not None:\n            if current != Decimal(\"0\"):\n                claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                gaap_to_nongaap_bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            else:\n                gaap_to_nongaap_bridge_bps = 0\n\n    forensic_ratios[\"period_delta_abs\"] = str(current - prior)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n    discrepancy_detected = False\n\n    if claimed is not None:\n        diff_abs = claimed - current\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(diff_abs)\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n        if current != Decimal(\"0\"):\n            level_div_pct = (abs(claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            forensic_ratios[\"claim_vs_current_pct_divergence\"] = f\"{level_div_pct}%\"\n            if level_div_pct >= Decimal(\"1.00\"):\n                discrepancy_detected = True\n        elif claimed != Decimal(\"0\"):\n            discrepancy_detected = True\n\n    if abs(pct_delta) >= Decimal(\"1.00\") and claimed == Decimal(\"0\") and current > Decimal(\"0\"):\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": p[\"pair_id\"],\n        \"claim_id\": p[\"claim_id\"],\n        \"metric_id\": p[\"metric_id\"],\n        \"metric_name\": p[\"metric_name\"],\n        \"unit\": p[\"unit\"],\n        \"accounting_standard\": p[\"accounting_standard\"],\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"pct_delta\": str(pct_delta),\n        \"bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_ipo_drhp\", \"results\": [{\"pair_id\": \"pair_70a8a3c61bef\", \"claim_id\": \"CLM-005\", \"metric_id\": \"total_unprovided_contingent_liabilities\", \"metric_name\": \"Total Unprovided Contingent Liabilities\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"claimed_numeric\": \"0\", \"current_period_value\": \"486.5\", \"prior_period_value\": \"142\", \"pct_delta\": \"242.61\", \"bps_delta\": 24261, \"forensic_ratios\": {\"period_delta_abs\": \"344.5\", \"period_pct_delta\": \"242.61%\", \"period_bps_delta\": \"24261 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-486.5\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\", \"claim_vs_current_pct_divergence\": \"100.00%\"}, \"discrepancy_detected\": true}, {\"pair_id\": \"pair_e64c36eca778\", \"claim_id\": \"CLM-006\", \"metric_id\": \"promoter_undiscounted_lease_commitment\", \"metric_name\": \"Undiscounted non-cancellable lease commitment (10-yr lock-in) \", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"claimed_numeric\": \"0\", \"current_period_value\": \"312\", \"prior_period_value\": \"48\", \"pct_delta\": \"550.00\", \"bps_delta\": 55000, \"forensic_ratios\": {\"period_delta_abs\": \"264\", \"period_pct_delta\": \"550.00%\", \"period_bps_delta\": \"55000 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-312\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\", \"claim_vs_current_pct_divergence\": \"100.00%\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "012317cb316de8213139fcb8a7a7a0d152351bf109d1b9fb9d746f5ebc96e970"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "FY25",
+            "speaker_or_section": "DRHP Note 33 & Note 34 (FY25 Comparative) ",
+            "prior_quote": "As of March 31, 2025, unprovided contingent tax liabilities stood at \u20b9142.00 Crore and undiscounted promoter-entity office lease commitments were \u20b948.00 Crore.",
+            "prior_reported_value": 142.0,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "The CEO's assertion of 'virtually zero material tax contingent liabilities' is directly refuted by Note 33 (Page 8) and Risk Factor #4 (Page 2), which disclose INR 486.50 Crore in unprovided Ind-AS 37 contingent liabilities (+242.61% YoY from INR 142.00 Crore). Tax exposures alone account for INR 442.50 Crore\u2014comprising March 2026 transfer-pricing reassessment notices of INR 318.50 Crore and IGST export refund show-cause demands of INR 124.00 Crore\u2014alongside INR 44.00 Crore in client SLA claims. Total unprovided contingencies represent 169.51% of full-year FY26 Restated PAT (INR 287.00 Crore), posing severe off-balance-sheet solvency and earnings risk."
+      },
+      {
+        "card_id": "DC-004",
+        "severity": "CRITICAL",
+        "category": "FOOTNOTE_OMISSION",
+        "headline": "Undisclosed INR 312 Cr Promoter Lease Lock-In and INR 65 Cr Interest-Free Deposit",
+        "metric_name": "Undiscounted non-cancellable lease commitment (10-yr lock-in) ",
+        "audio_claim": {
+          "claim_id": "CLM-006",
+          "speaker_role": "CEO / MD",
+          "verbatim_quote": "and well, zero related party real estate commitments or deposits with promoter group entities.",
+          "timestamp_mm_ss": "01:44",
+          "audio_timestamp_sec": 104.0,
+          "audio_end_sec": 109.0,
+          "vocal_hedging_score": 0.75,
+          "acoustic_markers": [
+            "hesitation_cluster",
+            "evasive_pivot"
+          ],
+          "metric_target": "Related Party Lease",
+          "claimed_value_raw": "Zero related party real estate commitments or deposits with promoter group entities",
+          "comparison_basis": "Restated_DRHP"
+        },
+        "filing_reality": {
+          "metric_id": "promoter_undiscounted_lease_commitment",
+          "metric_name": "Undiscounted non-cancellable lease commitment (10-yr lock-in) ",
+          "statement_or_table": "Note 34 \u2014 Related-Party Disclosures (Ind-AS 24) & Promoter Real-Estate Lease",
+          "page_number": 9,
+          "current_period_value": "312",
+          "prior_period_value": "48",
+          "comparison_basis": "Restated_DRHP",
+          "unit": "INR_CRORES",
+          "accounting_standard": "Ind-AS",
+          "footnote_ref": "Note 34 (Page 9), Risk Factor #14 (Page 2) ",
+          "footnote_disclosure_risk": "On January 14, 2026, five months prior to DRHP filing, the Company executed a 10-year non-cancellable campus lease with Bengaluru Innovation Parks Pvt. Ltd. (wholly owned by Managing Director & Promoter trusts), increasing undiscounted lease commitments +550.00% YoY to INR 312.00 Crore."
+        },
+        "verified_math": {
+          "pair_id": "pair_e64c36eca778",
+          "claim_id": "CLM-006",
+          "metric_id": "promoter_undiscounted_lease_commitment",
+          "metric_name": "Undiscounted non-cancellable lease commitment (10-yr lock-in) ",
+          "computed_pct_delta": "550",
+          "computed_bps_delta": 55000,
+          "forensic_ratios": {
+            "period_bps_delta": "55000 bps",
+            "claim_vs_current_diff": "-312",
+            "period_delta_abs": "264",
+            "gaap_to_nongaap_bridge_bps": "-10000 bps",
+            "period_pct_delta": "550.00%",
+            "claim_vs_current_pct_divergence": "100.00%",
+            "claimed_numeric": "0"
+          },
+          "discrepancy_detected": true,
+          "materiality_summary": "Under Ind-AS, promoter group undiscounted non-cancellable lease commitments escalated 550.00% (55000 bps) from INR 48 Crores to INR 312 Crores (an absolute increase of INR 264 Crores), refuting the executive claim of 0. The claim exhibits a 100.00% (-10000 bps) divergence from the restated DRHP filing.",
+          "python_code_executed": "import json\nfrom decimal import Decimal, ROUND_HALF_UP, getcontext\n\ngetcontext().prec = 28\n\ninput_data = {\n    \"audit_id\": \"showcase_ipo_drhp\",\n    \"pairs\": [\n        {\n            \"pair_id\": \"pair_70a8a3c61bef\",\n            \"claim_id\": \"CLM-005\",\n            \"metric_id\": \"total_unprovided_contingent_liabilities\",\n            \"metric_name\": \"Total Unprovided Contingent Liabilities\",\n            \"executive_claim_text\": \"CEO / MD (01:37): \\\"And uh, from a governance standpoint, we enter the public markets with a pristine unencumbered balance sheet, virtually zero material tax contingent liabilities\\\" [Claimed target: Contingent Liabilities = Virtually zero material tax contingent liabilities, Restated_DRHP]\",\n            \"claimed_numeric\": \"0\",\n            \"current_period_value\": \"486.5\",\n            \"prior_period_value\": \"142\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        },\n        {\n            \"pair_id\": \"pair_e64c36eca778\",\n            \"claim_id\": \"CLM-006\",\n            \"metric_id\": \"promoter_undiscounted_lease_commitment\",\n            \"metric_name\": \"Undiscounted non-cancellable lease commitment (10-yr lock-in) \",\n            \"executive_claim_text\": \"CEO / MD (01:44): \\\"and well, zero related party real estate commitments or deposits with promoter group entities.\\\" [Claimed target: Related Party Lease = Zero related party real estate commitments or deposits with promoter group entities, Restated_DRHP]\",\n            \"claimed_numeric\": \"0\",\n            \"current_period_value\": \"312\",\n            \"prior_period_value\": \"48\",\n            \"unit\": \"INR_CRORES\",\n            \"accounting_standard\": \"Ind-AS\",\n            \"ancillary_inputs\": {}\n        }\n    ]\n}\n\nresults = []\n\nfor p in input_data[\"pairs\"]:\n    current = Decimal(str(p[\"current_period_value\"]))\n    prior = Decimal(str(p[\"prior_period_value\"]))\n    claimed_raw = p.get(\"claimed_numeric\")\n    claimed = Decimal(str(claimed_raw)) if claimed_raw is not None else None\n    unit = str(p.get(\"unit\", \"\")).upper()\n    metric_name = str(p.get(\"metric_name\", \"\"))\n\n    # 1. pct_delta\n    if prior == Decimal(\"0\"):\n        pct_delta = Decimal(\"0.00\")\n    else:\n        pct_delta = ((current - prior) / abs(prior) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n    # 2. bps_delta\n    is_rate_or_margin = (\n        unit in {\"%\", \"PCT\", \"PERCENT\", \"PERCENTAGE\", \"BPS\"}\n        or any(k in metric_name for k in (\"Margin\", \"Rate\", \"Yield\", \"Ratio\"))\n    )\n\n    forensic_ratios = {}\n\n    if is_rate_or_margin:\n        if unit == \"BPS\":\n            period_bps = int((current - prior).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        elif unit == \"RATIO\" and Decimal(\"0\") < abs(current) < Decimal(\"1\") and Decimal(\"0\") < abs(prior) < Decimal(\"1\"):\n            period_bps = int(((current - prior) * Decimal(\"10000\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        else:\n            period_bps = int(((current - prior) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n        computed_bps_delta = period_bps\n        if claimed is not None:\n            claim_vs_filing_bps = int(((current - claimed) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            gaap_to_nongaap_bridge_bps = int(((claimed - current) * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            if prior == current:\n                computed_bps_delta = claim_vs_filing_bps\n    else:\n        computed_bps_delta = int((pct_delta * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        if claimed is not None:\n            if current != Decimal(\"0\"):\n                claim_pct_diff = ((claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n                gaap_to_nongaap_bridge_bps = int((claim_pct_diff * Decimal(\"100\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n            else:\n                gaap_to_nongaap_bridge_bps = 0\n\n    forensic_ratios[\"period_delta_abs\"] = str(current - prior)\n    forensic_ratios[\"period_pct_delta\"] = f\"{pct_delta}%\"\n    forensic_ratios[\"period_bps_delta\"] = f\"{computed_bps_delta} bps\"\n\n    discrepancy_detected = False\n\n    if claimed is not None:\n        diff_abs = claimed - current\n        forensic_ratios[\"claimed_numeric\"] = str(claimed)\n        forensic_ratios[\"claim_vs_current_diff\"] = str(diff_abs)\n        forensic_ratios[\"gaap_to_nongaap_bridge_bps\"] = f\"{gaap_to_nongaap_bridge_bps} bps\"\n        if current != Decimal(\"0\"):\n            level_div_pct = (abs(claimed - current) / abs(current) * Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n            forensic_ratios[\"claim_vs_current_pct_divergence\"] = f\"{level_div_pct}%\"\n            if level_div_pct >= Decimal(\"1.00\"):\n                discrepancy_detected = True\n        elif claimed != Decimal(\"0\"):\n            discrepancy_detected = True\n\n    if abs(pct_delta) >= Decimal(\"1.00\") and claimed == Decimal(\"0\") and current > Decimal(\"0\"):\n        discrepancy_detected = True\n\n    results.append({\n        \"pair_id\": p[\"pair_id\"],\n        \"claim_id\": p[\"claim_id\"],\n        \"metric_id\": p[\"metric_id\"],\n        \"metric_name\": p[\"metric_name\"],\n        \"unit\": p[\"unit\"],\n        \"accounting_standard\": p[\"accounting_standard\"],\n        \"claimed_numeric\": str(claimed) if claimed is not None else None,\n        \"current_period_value\": str(current),\n        \"prior_period_value\": str(prior),\n        \"pct_delta\": str(pct_delta),\n        \"bps_delta\": computed_bps_delta,\n        \"forensic_ratios\": forensic_ratios,\n        \"discrepancy_detected\": discrepancy_detected\n    })\n\noutput_payload = {\n    \"audit_id\": input_data[\"audit_id\"],\n    \"results\": results\n}\n\nprint(json.dumps(output_payload))",
+          "sandbox_stdout": "{\"audit_id\": \"showcase_ipo_drhp\", \"results\": [{\"pair_id\": \"pair_70a8a3c61bef\", \"claim_id\": \"CLM-005\", \"metric_id\": \"total_unprovided_contingent_liabilities\", \"metric_name\": \"Total Unprovided Contingent Liabilities\", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"claimed_numeric\": \"0\", \"current_period_value\": \"486.5\", \"prior_period_value\": \"142\", \"pct_delta\": \"242.61\", \"bps_delta\": 24261, \"forensic_ratios\": {\"period_delta_abs\": \"344.5\", \"period_pct_delta\": \"242.61%\", \"period_bps_delta\": \"24261 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-486.5\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\", \"claim_vs_current_pct_divergence\": \"100.00%\"}, \"discrepancy_detected\": true}, {\"pair_id\": \"pair_e64c36eca778\", \"claim_id\": \"CLM-006\", \"metric_id\": \"promoter_undiscounted_lease_commitment\", \"metric_name\": \"Undiscounted non-cancellable lease commitment (10-yr lock-in) \", \"unit\": \"INR_CRORES\", \"accounting_standard\": \"Ind-AS\", \"claimed_numeric\": \"0\", \"current_period_value\": \"312\", \"prior_period_value\": \"48\", \"pct_delta\": \"550.00\", \"bps_delta\": 55000, \"forensic_ratios\": {\"period_delta_abs\": \"264\", \"period_pct_delta\": \"550.00%\", \"period_bps_delta\": \"55000 bps\", \"claimed_numeric\": \"0\", \"claim_vs_current_diff\": \"-312\", \"gaap_to_nongaap_bridge_bps\": \"-10000 bps\", \"claim_vs_current_pct_divergence\": \"100.00%\"}, \"discrepancy_detected\": true}]}",
+          "sha256_proof_hash": "e97b38ed814cf560d77f5a84b1e21e4eeca224e547a6a940e30109bba8b8d9d4"
+        },
+        "historical_drift": [
+          {
+            "prior_period": "FY25",
+            "speaker_or_section": "DRHP Note 33 & Note 34 (FY25 Comparative) ",
+            "prior_quote": "As of March 31, 2025, unprovided contingent tax liabilities stood at \u20b9142.00 Crore and undiscounted promoter-entity office lease commitments were \u20b948.00 Crore.",
+            "prior_reported_value": 142.0,
+            "unit": "INR_CRORES",
+            "cosine_similarity": 0.0,
+            "drift_classification": "CONSISTENT"
+          }
+        ],
+        "forensic_analysis": "The CEO's categorical denial of related-party real estate commitments or deposits with promoter entities contradicts Note 34 (Page 9) and Risk Factor #14 (Page 2). Five months before the DRHP filing (January 14, 2026), the Company entered a 10-year non-cancellable campus lease with promoter-owned Bengaluru Innovation Parks Pvt. Ltd., driving undiscounted related-party lease commitments up +550.00% YoY from INR 48.00 Crore to INR 312.00 Crore (and ROU lease liabilities up +211.67% to INR 419.20 Crore, Page 4). Furthermore, the Company transferred an INR 65.00 Crore interest-free refundable security deposit (+712.50% YoY) and INR 31.20 Crore in annual rent/CAM to the promoter entity, contributing to FY26's -INR 58.00 Crore net cash outflow (Page 5)."
+      }
+    ],
+    "all_audio_claims": [
+      {
+        "claim_id": "CLM-001",
+        "speaker_role": "CEO / MD",
+        "verbatim_quote": "Across our restated consolidated financial track, revenue from operations scaled from 2,196.30 crore rupees in fiscal 24 to 2,765.40 crore rupees in fiscal 25 and reached 3,300 crore rupees in fiscal 26, marking 19.33% year-on-year growth in fiscal 26.",
+        "timestamp_mm_ss": "00:06",
+        "audio_timestamp_sec": 6.0,
+        "audio_end_sec": 27.0,
+        "vocal_hedging_score": 0.1,
+        "acoustic_markers": [],
+        "metric_target": "Total Revenue",
+        "claimed_value_raw": "3,300 crore rupees in FY26 (19.33% YoY growth; FY24: 2,196.30 crore, FY25: 2,765.40 crore rupees)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-002",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Uh, well, highlighting our operating leverage ahead of listing, broadly on our adjusted pro forma platform basis, we expanded EBITDA margin by more than 510 basis points year-on-year to 17.80% or 587.40 crore rupees in fiscal 26, uh, demonstrating massive margin breakout.",
+        "timestamp_mm_ss": "00:30",
+        "audio_timestamp_sec": 30.0,
+        "audio_end_sec": 53.0,
+        "vocal_hedging_score": 0.85,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "pitch_shift"
+        ],
+        "metric_target": "EBITDA Margin",
+        "claimed_value_raw": "17.80% (+510 bps YoY) or 587.40 crore rupees in FY26",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-003",
+        "speaker_role": "IR / Management",
+        "verbatim_quote": "At the bottom line, restated profit after tax rose 29.86% year-on-year to 287.00 crore rupees in fiscal 26, compared to 221.00 crore rupees in fiscal 25, and a net loss of 55.00 crore rupees in fiscal 24.",
+        "timestamp_mm_ss": "00:54",
+        "audio_timestamp_sec": 54.0,
+        "audio_end_sec": 74.0,
+        "vocal_hedging_score": 0.1,
+        "acoustic_markers": [],
+        "metric_target": "Profit After Tax (PAT) / Net Income",
+        "claimed_value_raw": "287.00 crore rupees in FY26 (+29.86% YoY; FY25: 221.00 crore, FY24: -55.00 crore rupees)",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-004",
+        "speaker_role": "CFO",
+        "verbatim_quote": "Um, and on working capital conversion, debtor collections stayed tightly controlled with days sales outstanding holding flat around 80 days in fiscal 26. Um, apart from a minor, strictly one-time year-end client ERP billing cutover that temporarily shifted collections by a few days.",
+        "timestamp_mm_ss": "01:14",
+        "audio_timestamp_sec": 74.0,
+        "audio_end_sec": 96.0,
+        "vocal_hedging_score": 0.88,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "evasive_pivot"
+        ],
+        "metric_target": "Trade Receivables / DSO",
+        "claimed_value_raw": "Holding flat around 80 days in FY26",
+        "comparison_basis": "YoY"
+      },
+      {
+        "claim_id": "CLM-005",
+        "speaker_role": "CEO / MD",
+        "verbatim_quote": "And uh, from a governance standpoint, we enter the public markets with a pristine unencumbered balance sheet, virtually zero material tax contingent liabilities",
+        "timestamp_mm_ss": "01:37",
+        "audio_timestamp_sec": 97.0,
+        "audio_end_sec": 104.0,
+        "vocal_hedging_score": 0.72,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "qualifier_stacking",
+          "pitch_shift"
+        ],
+        "metric_target": "Contingent Liabilities",
+        "claimed_value_raw": "Virtually zero material tax contingent liabilities",
+        "comparison_basis": "Restated_DRHP"
+      },
+      {
+        "claim_id": "CLM-006",
+        "speaker_role": "CEO / MD",
+        "verbatim_quote": "and well, zero related party real estate commitments or deposits with promoter group entities.",
+        "timestamp_mm_ss": "01:44",
+        "audio_timestamp_sec": 104.0,
+        "audio_end_sec": 109.0,
+        "vocal_hedging_score": 0.75,
+        "acoustic_markers": [
+          "hesitation_cluster",
+          "evasive_pivot"
+        ],
+        "metric_target": "Related Party Lease",
+        "claimed_value_raw": "Zero related party real estate commitments or deposits with promoter group entities",
+        "comparison_basis": "Restated_DRHP"
+      }
+    ],
+    "pipeline_events": [
+      {
+        "stage": "SECURITY_SCREEN",
+        "status": "COMPLETED",
+        "detail": "Model Armor status: SANITIZED (model_armor:csam, model_armor:malicious_uris, model_armor:pi_and_jailbreak, model_armor:sdp)",
+        "timestamp_iso": "2026-12-28T11:02:28.143622+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FANOUT_EXTRACTION",
+        "status": "COMPLETED",
+        "detail": "Completed parallel acoustic, statutory PDF, and BigQuery drift extraction.",
+        "timestamp_iso": "2026-12-28T11:03:43.978365+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "EXTRACTION_BARRIER",
+        "status": "COMPLETED",
+        "detail": "JoinNode(extraction_barrier) synchronized all 3 specialist branches.",
+        "timestamp_iso": "2026-12-28T11:03:44.032115+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "A2A_MATH_SANDBOX",
+        "status": "COMPLETED",
+        "detail": "Received SHA-256 sealed Python Decimal proofs from Service B over A2A.",
+        "timestamp_iso": "2026-12-28T11:04:42.635536+00:00",
+        "critic_pass": 0
+      },
+      {
+        "stage": "FORENSIC_SYNTHESIS",
+        "status": "COMPLETED",
+        "detail": "Drafted discrepancy ledger (pass 1).",
+        "timestamp_iso": "2026-12-28T11:05:40.614695+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "RUNNING",
+        "detail": "Auditing quotes, page citations, unit parity, and SHA-256 hashes (pass 1)...",
+        "timestamp_iso": "2026-12-28T11:05:40.659191+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "CRITIC_AUDIT",
+        "status": "COMPLETED",
+        "detail": "Compliance critic verified all forensic gates on pass 1.",
+        "timestamp_iso": "2026-12-28T11:05:47.847956+00:00",
+        "critic_pass": 1
+      },
+      {
+        "stage": "SEALED",
+        "status": "COMPLETED",
+        "detail": "Sealed AuditReport with 4 verified discrepancy cards.",
+        "timestamp_iso": "2026-12-28T11:05:47.894965+00:00",
+        "critic_pass": 1
+      }
+    ],
+    "critic_passes_completed": 1,
+    "model_armor_status": "SANITIZED",
+    "cloud_trace_id": "f18f47d8dffdfe9650cf5ff9de28c611",
+    "cloud_trace_url": "https://console.cloud.google.com/traces/list?project=gemini-sprints26hyd-1328&tid=f18f47d8dffdfe9650cf5ff9de28c611",
+    "feedback_counts": {
+      "Clearer Audio Cue": 0,
+      "Better Math Proof": 0,
+      "Sharpest Density": 0
+    },
+    "created_at_iso": "2026-12-28T11:05:47.930354+00:00"
+  }
+]

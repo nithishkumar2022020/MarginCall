@@ -11,11 +11,6 @@ import shutil
 import subprocess
 from typing import Any
 
-# Configure Gemini Enterprise defaults before ADK / GenAI initialization
-os.environ.setdefault("GOOGLE_GENAI_USE_ENTERPRISE", "true")
-os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "gemini-sprints26hyd-1328")
-os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
-
 import google.auth
 from google.auth import _helpers as google_auth_helpers
 from google.auth import credentials as google_auth_credentials
@@ -38,6 +33,32 @@ from .prompts import (
     MATH_SANDBOX_STATIC_INSTRUCTION,
     MATH_SCHEMA_SEALER_STATIC_INSTRUCTION,
 )
+
+
+def configure_verifier_genai_env() -> bool:
+    """Configure GenAI environment for Enterprise Vertex AI (default) or BYOK API key mode."""
+    raw_ent = os.environ.get("GOOGLE_GENAI_USE_ENTERPRISE", "").strip().lower()
+    has_api_key = bool(
+        os.environ.get("GEMINI_API_KEY", "").strip() or os.environ.get("GOOGLE_API_KEY", "").strip()
+    )
+    if raw_ent in ("false", "0", "no") or (not raw_ent and has_api_key):
+        os.environ["GOOGLE_GENAI_USE_ENTERPRISE"] = "false"
+        os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "false"
+        return False
+
+    os.environ.setdefault("GOOGLE_GENAI_USE_ENTERPRISE", "true")
+    os.environ.setdefault(
+        "GOOGLE_CLOUD_PROJECT",
+        os.environ.get("GCP_PROJECT_ID", "gemini-sprints26hyd-1328"),
+    )
+    os.environ.setdefault(
+        "GOOGLE_CLOUD_LOCATION",
+        os.environ.get("GEMINI_LOCATION", "global"),
+    )
+    return True
+
+
+configure_verifier_genai_env()
 
 _CODE_BLOCK_RE = re.compile(
     r"===EXECUTED_PYTHON_START===\s*(.*?)\s*===EXECUTED_PYTHON_END===",
@@ -77,7 +98,12 @@ def _resolve_gemini_client_kwargs() -> dict[str, Any]:
     """Use native ADC (Cloud Run metadata / GOOGLE_APPLICATION_CREDENTIALS) when available,
     falling back to active `gcloud` CLI user credentials during local verification.
     """
-    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+    raw_ent = os.environ.get("GOOGLE_GENAI_USE_ENTERPRISE", "").strip().lower()
+    if (
+        os.environ.get("GEMINI_API_KEY", "").strip()
+        or os.environ.get("GOOGLE_API_KEY", "").strip()
+        or raw_ent in ("false", "0", "no")
+    ):
         return {}
     try:
         google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
