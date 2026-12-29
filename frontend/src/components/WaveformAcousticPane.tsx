@@ -229,50 +229,41 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
       );
       const playheadX = progressRatio * w;
 
-      // 1. Subtle crimson/rose hesitation highlight bands behind contradicted claims
+      // 1. Subtle neutral-slate marker bands behind claim windows (zero pink/red clutter)
       for (const sp of st.hesitationSpans) {
         const sx = sp.startRatio * w;
         const sw = Math.max(8, (sp.endRatio - sp.startRatio) * w);
         ctx.fillStyle = sp.isFocused
           ? st.isDark
-            ? 'rgba(244, 63, 94, 0.20)'
-            : 'rgba(225, 29, 72, 0.12)'
+            ? 'rgba(148, 163, 184, 0.14)'
+            : 'rgba(15, 23, 42, 0.065)'
           : st.isDark
-            ? 'rgba(244, 63, 94, 0.10)'
-            : 'rgba(225, 29, 72, 0.06)';
+            ? 'rgba(148, 163, 184, 0.07)'
+            : 'rgba(15, 23, 42, 0.035)';
         ctx.beginPath();
-        ctx.roundRect(sx, 3, sw, h - 6, 4);
+        ctx.roundRect(sx, 4, sw, h - 8, 4);
         ctx.fill();
       }
 
-      // 2. Three Undulating Liquid-Light Sine Ribbons (Gemini / Siri fluid wave)
+      // 2. Calm Slate-Indigo Undulating Sine Ribbons (keeps 'Talk or Ask' as the bold dark anchor)
       const ribbons = [
         {
           freq: 0.022,
           freq2: 0.049,
           speedMul: 1.0,
-          amp: h * 0.3 * smoothEnergy,
-          stroke: st.isDark ? 'rgba(96, 165, 250, 0.55)' : 'rgba(37, 99, 235, 0.42)',
-          fill: st.isDark ? 'rgba(59, 130, 246, 0.14)' : 'rgba(66, 133, 244, 0.11)',
-          lineW: 1.6,
+          amp: h * 0.27 * smoothEnergy,
+          stroke: st.isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.32)',
+          fill: st.isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(100, 116, 139, 0.07)',
+          lineW: 1.35,
         },
         {
           freq: 0.031,
           freq2: 0.017,
           speedMul: -1.28,
-          amp: h * 0.25 * smoothEnergy,
-          stroke: st.isDark ? 'rgba(167, 139, 250, 0.52)' : 'rgba(155, 114, 203, 0.42)',
-          fill: st.isDark ? 'rgba(139, 92, 246, 0.12)' : 'rgba(155, 114, 203, 0.09)',
-          lineW: 1.45,
-        },
-        {
-          freq: 0.018,
-          freq2: 0.041,
-          speedMul: 1.65,
           amp: h * 0.21 * smoothEnergy,
-          stroke: st.isDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(6, 182, 212, 0.42)',
-          fill: st.isDark ? 'rgba(6, 182, 212, 0.1)' : 'rgba(6, 182, 212, 0.08)',
-          lineW: 1.35,
+          stroke: st.isDark ? 'rgba(129, 140, 248, 0.34)' : 'rgba(99, 102, 241, 0.24)',
+          fill: st.isDark ? 'rgba(99, 102, 241, 0.06)' : 'rgba(99, 102, 241, 0.05)',
+          lineW: 1.2,
         },
       ];
 
@@ -333,20 +324,16 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
         );
         const isPlayed = cx <= playheadX;
 
-        if (inHesitation) {
-          ctx.fillStyle = isPlayed
-            ? st.isDark
-              ? '#fb7185'
-              : '#e11d48'
-            : st.isDark
-              ? 'rgba(251, 113, 133, 0.72)'
-              : 'rgba(225, 29, 72, 0.68)';
-        } else if (isPlayed) {
-          ctx.fillStyle = st.isDark ? '#60a5fa' : '#0f172a';
+        if (isPlayed) {
+          ctx.fillStyle = st.isDark ? '#e2e8f0' : '#1e293b';
+        } else if (inHesitation) {
+          ctx.fillStyle = st.isDark
+            ? 'rgba(165, 180, 252, 0.58)'
+            : 'rgba(71, 85, 105, 0.55)';
         } else {
           ctx.fillStyle = st.isDark
-            ? 'rgba(148, 163, 184, 0.46)'
-            : 'rgba(37, 99, 235, 0.34)';
+            ? 'rgba(148, 163, 184, 0.34)'
+            : 'rgba(100, 116, 139, 0.34)';
         }
 
         ctx.beginPath();
@@ -354,18 +341,18 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
         ctx.fill();
       }
 
-      // 4. Crisp Playhead Cursor Line + Glowing Bead
+      // 4. Crisp Slate-Indigo Playhead Cursor Line + Bead
       const clampedHeadX = Math.max(2, Math.min(w - 2, playheadX));
-      ctx.strokeStyle = st.isDark ? '#fb7185' : '#e11d48';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = st.isDark ? '#f8fafc' : '#0f172a';
+      ctx.lineWidth = 1.75;
       ctx.beginPath();
-      ctx.moveTo(clampedHeadX, 2);
-      ctx.lineTo(clampedHeadX, h - 2);
+      ctx.moveTo(clampedHeadX, 3);
+      ctx.lineTo(clampedHeadX, h - 3);
       ctx.stroke();
 
-      ctx.fillStyle = st.isDark ? '#fb7185' : '#e11d48';
+      ctx.fillStyle = st.isDark ? '#f8fafc' : '#0f172a';
       ctx.beginPath();
-      ctx.arc(clampedHeadX, midY, 3.3, 0, Math.PI * 2);
+      ctx.arc(clampedHeadX, midY, 2.8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();

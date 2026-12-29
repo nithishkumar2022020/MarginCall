@@ -59,15 +59,15 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
         : 'High Trust · Matches Report';
 
   const ringStroke =
-    score < 55 ? 'var(--accent-actual)' : score < 75 ? '#f59e0b' : 'var(--accent-ok)';
+    score < 55 ? '#b91c1c' : score < 75 ? '#b45309' : '#047857';
   const trustToneColor =
     score < 55
-      ? 'var(--sev-critical-text)'
+      ? '#991b1b'
       : score < 75
         ? 'var(--sev-high-text)'
         : 'var(--verified-text)';
 
-  const radius = 28;
+  const radius = 31;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ringAnimatedScore / 100);
   const severityState = score < 55 ? 'is-danger' : score < 75 ? 'is-caution' : 'is-clean';
@@ -131,15 +131,15 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
         <div className={`ev2-ring-wrap ${severityState}`}>
           <svg
             className="ev2-ring-svg"
-            viewBox="0 0 68 68"
+            viewBox="0 0 76 76"
             aria-label={`Executive Credibility Index ${score} out of 100`}
             role="img"
           >
-            <circle className="ev2-ring-track" cx="34" cy="34" r={radius} />
+            <circle className="ev2-ring-track" cx="38" cy="38" r={radius} />
             <circle
               className="ev2-ring-progress"
-              cx="34"
-              cy="34"
+              cx="38"
+              cy="38"
               r={radius}
               style={{
                 stroke: ringStroke,
