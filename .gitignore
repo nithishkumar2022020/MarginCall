@@ -68,9 +68,13 @@ datasets/**/scratch_*
 !datasets/*/audio.wav
 !datasets/*/live_question_16k.raw
 
-# OS & editor artifacts
+# OS, editor & local design-exploration scratch artifacts
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/*
 !.vscode/settings.json
+*.log
+ui-compare/
+MARGINCALL_UI_REDESIGN_COMPARISON.md
+vericall/
