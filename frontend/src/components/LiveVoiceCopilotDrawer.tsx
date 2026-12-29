@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, RefreshCw, Send, Sparkles, Volume2, X } from 'lucide-react';
 import { useLiveInterrogator } from '../hooks/useLiveInterrogator';
 import type { AuditReport } from '../types/vericall';
+import { classifyFriendlyError, MemojiCharacterBust } from './FriendlyAnimojiState';
 
 interface LiveVoiceCopilotDrawerProps {
   isOpen: boolean;
@@ -13,19 +14,19 @@ interface LiveVoiceCopilotDrawerProps {
 
 const QUICK_PROMPTS_BY_DATASET: Record<string, string[]> = {
   US_10Q: [
-    'Reconcile the CFO gross margin bps claim against US-GAAP page citations and Python Decimal math.',
-    'Explain the Days Inventory Outstanding surge and Note 14 supplier-finance exposure.',
-    'Has management repeated the "temporary one-off" logistics excuse across Q1 and Q2?',
+    'In plain English, how does the CFO profit margin claim compare to the actual report?',
+    'What is going on with the inventory buildup and Note 14 supplier financing?',
+    'Have executives used that same "temporary one-time" excuse in earlier quarters?',
   ],
   SEBI_LODR: [
-    'Contrast the Standalone concall EBITDA claim against Reg 33 Consolidated Ind-AS figures in ₹ Crores.',
-    'Summarize the related-party unbilled receivables risk disclosed in the footnotes.',
-    'Where did vocal hedging peak on the earnings concall?',
+    'Compare what they said on the call about margins against the consolidated ₹ Crores report.',
+    'What fine-print risk is tucked away in the related-party footnotes?',
+    'Where on the call did the speaker sound the most hesitant?',
   ],
   IPO_DRHP: [
-    'Walk through the Restated DSO expansion vs the MD roadshow claim and cite exact DRHP pages.',
-    'What contingent liabilities or promoter lease guarantees are buried in the DRHP notes?',
-    'Evaluate cash conversion quality ahead of the IPO.',
+    'Compare the customer payment timeline mentioned on the roadshow to the IPO prospectus.',
+    'What hidden legal or lease risks are mentioned in the fine print?',
+    'How healthy is their actual cash flow heading into the IPO?',
   ],
 };
 
@@ -87,9 +88,10 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
     await sendTextPrompt(text);
   };
 
-  /**
-   * Renders interactive citation chips when the copilot mentions `page N` / `p. N` or `MM:SS`.
-   */
+  const friendlyDrawerError = errorMessage
+    ? classifyFriendlyError(errorMessage, 'VOICE_SHY')
+    : null;
+
   const renderCitedTranscriptText = (text: string) => {
     const pageMatch = text.match(/\b(?:page|p\.)\s*(\d{1,3})\b/i);
     const timeMatch = text.match(/\b(\d{1,2}):(\d{2})\b/);
@@ -106,11 +108,11 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
                 onClick={() =>
                   onJumpPdfPage(
                     Number.parseInt(pageMatch[1], 10),
-                    `Copilot Cited Page ${pageMatch[1]}`,
+                    `Assistant Cited Page ${pageMatch[1]}`,
                   )
                 }
               >
-                Jump PDF #page={pageMatch[1]}
+                Open Page {pageMatch[1]}
               </button>
             )}
             {timeMatch && (
@@ -124,7 +126,7 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
                   )
                 }
               >
-                Seek Audio {timeMatch[0]}
+                Play Call at {timeMatch[0]}
               </button>
             )}
           </div>
@@ -138,7 +140,7 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
       className="copilot-drawer-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Live Voice Cross-Examination Copilot"
+      aria-label="Live Call Voice & Text Assistant"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -149,31 +151,34 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
         {/* Header */}
         <div className="sheet-panel-header">
           <div>
-            <div className="sheet-panel-kicker">
-              Gemini 3.8 Live · 16kHz PCM In / 24kHz PCM Out · us-central1
-            </div>
-            <h2 className="sheet-panel-title">Live Forensic Cross-Examination Copilot</h2>
+            <div className="sheet-panel-kicker">Ask by Voice or Text</div>
+            <h2 className="sheet-panel-title">Call Fact-Check Assistant</h2>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span className="status-badge tabular-mono">
-              <span
-                className={`status-dot ${
-                  status === 'READY'
-                    ? ''
-                    : status === 'CONNECTING'
-                      ? 'is-warn'
-                      : 'is-critical'
-                }`}
-              />
-              {status}
+            <span className="status-badge">
+              {status === 'CONNECTING' ? (
+                <span className="e2-spinner" style={{ width: '11px', height: '11px' }} />
+              ) : (
+                <span
+                  className={`status-dot ${status === 'READY' ? '' : 'is-critical'}`}
+                />
+              )}
+              <span>
+                {status === 'READY'
+                  ? 'Ready'
+                  : status === 'CONNECTING'
+                    ? 'Connecting…'
+                    : 'Text Mode'}
+              </span>
             </span>
             {status !== 'READY' && (
               <button
                 type="button"
                 className="btn-editorial"
+                style={{ height: '28px', padding: '0 0.5rem' }}
                 onClick={() => void reconnect()}
-                title="Reconnect Live WebSocket"
+                title="Reconnect Live Voice"
               >
                 <RefreshCw size={12} />
               </button>
@@ -182,61 +187,41 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
               type="button"
               data-testid="close-live-copilot"
               className="btn-editorial"
+              style={{ height: '28px', padding: '0 0.5rem' }}
               onClick={onClose}
-              aria-label="Close Live Copilot drawer"
+              aria-label="Close assistant drawer"
             >
               <X size={14} />
             </button>
           </div>
         </div>
 
-        {/* Grounded Audit Context Strip */}
-        <div
-          style={{
-            padding: '0.55rem 1rem',
-            backgroundColor: 'var(--surface-secondary)',
-            borderBottom: '1px solid var(--border-hairline)',
-            fontSize: '0.74rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.5rem',
-          }}
-        >
+        {/* Context Strip */}
+        <div className="copilot-context-strip">
           <span>
-            Grounded on <strong>{report.company_name}</strong> ({report.fiscal_period}) ·{' '}
-            <span className="tabular-mono">
-              {report.discrepancy_cards.length} verified proofs
-            </span>
+            Checking <strong>{report.company_name}</strong> ({report.fiscal_period})
           </span>
           {isCopilotSpeaking && (
             <span
-              className="tabular-mono"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.3rem',
                 fontWeight: 600,
-                color: 'var(--text-primary)',
+                color: 'var(--e2-claim)',
               }}
             >
               <Volume2 size={13} />
-              24kHz Audio Playing
+              Speaking…
             </span>
           )}
         </div>
 
-        {/* Quick Text Cross-Examination Prompts */}
-        <div
-          style={{
-            padding: '0.65rem 1rem',
-            borderBottom: '1px solid var(--border-hairline)',
-            backgroundColor: 'var(--surface-primary)',
-          }}
-        >
+        {/* Quick Questions */}
+        <div className="copilot-prompts-strip">
           <div className="sheet-panel-kicker" style={{ marginBottom: '0.4rem' }}>
             <Sparkles size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: '4px' }} />
-            Quick Cross-Examination Prompts
+            One-Tap Questions
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
             {quickPrompts.map((q, idx) => (
@@ -246,12 +231,13 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
                 data-testid={`copilot-quick-prompt-${idx}`}
                 className="btn-editorial"
                 style={{
+                  height: 'auto',
                   justifyContent: 'flex-start',
                   whiteSpace: 'normal',
                   textAlign: 'left',
                   fontWeight: 500,
                   fontSize: '0.74rem',
-                  padding: '0.38rem 0.6rem',
+                  padding: '0.42rem 0.65rem',
                 }}
                 onClick={() => void sendTextPrompt(q)}
               >
@@ -268,16 +254,16 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
               style={{
                 margin: 'auto',
                 textAlign: 'center',
-                color: 'var(--text-secondary)',
-                maxWidth: '340px',
+                color: 'var(--ink-secondary)',
+                maxWidth: '330px',
                 fontSize: '0.8rem',
               }}
             >
-              <p className="editorial-serif" style={{ fontSize: '0.98rem', color: 'var(--text-primary)' }}>
-                &ldquo;Cross-examine any executive claim, footnote risk, or Python Decimal basis-point calculation.&rdquo;
+              <p className="editorial-serif" style={{ fontSize: '1rem', color: 'var(--ink-primary)' }}>
+                &ldquo;Ask me about anything they promised on the call—I&apos;ll point you straight to the real page.&rdquo;
               </p>
               <p style={{ margin: 0 }}>
-                Hold the microphone bar below to speak in real time (16kHz PCM) or select a cross-examination prompt above.
+                Hold the mic button below to talk out loud, or tap any question above.
               </p>
             </div>
           ) : (
@@ -287,16 +273,15 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
                 className={`transcript-bubble role-${entry.role}`}
               >
                 <div
-                  className="tabular-mono"
                   style={{
-                    fontSize: '0.65rem',
-                    textTransform: 'uppercase',
-                    color: 'var(--text-secondary)',
+                    fontSize: '0.67rem',
+                    fontWeight: 600,
+                    color: 'var(--ink-muted)',
                     marginBottom: '0.22rem',
                   }}
                 >
-                  {entry.role === 'user' ? 'Analyst Interrogation' : 'MarginCall Live Copilot'}
-                  {!entry.finished ? ' · streaming…' : ''}
+                  {entry.role === 'user' ? 'You' : 'MarginCall Assistant'}
+                  {!entry.finished ? ' · typing…' : ''}
                 </div>
                 {renderCitedTranscriptText(entry.text)}
               </div>
@@ -305,31 +290,26 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
           <div ref={feedEndRef} />
         </div>
 
-        {errorMessage && (
-          <div
-            style={{
-              padding: '0.45rem 1rem',
-              backgroundColor: 'var(--sev-critical-bg)',
-              borderTop: '1px solid var(--sev-critical-border)',
-              color: 'var(--sev-critical-text)',
-              fontSize: '0.73rem',
-            }}
-          >
-            {errorMessage}
+        {/* Friendly Memoji Error Notice + Small Bracketed [CODE: reason] */}
+        {friendlyDrawerError && (
+          <div role="alert" className="copilot-error-strip">
+            <MemojiCharacterBust kind={friendlyDrawerError.kind} compact />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+                {friendlyDrawerError.title}
+              </div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--ink-secondary)', marginTop: '0.1rem' }}>
+                {friendlyDrawerError.description}
+              </div>
+              <div className="e2-error-code-bracket tabular-mono" style={{ marginTop: '0.25rem' }}>
+                [{friendlyDrawerError.code}: {friendlyDrawerError.reason}]
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Controls Footer: Hold-to-Talk Voice + Text Input */}
-        <div
-          style={{
-            padding: '0.85rem 1rem',
-            borderTop: '1px solid var(--border-hairline)',
-            backgroundColor: 'var(--surface-primary)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.6rem',
-          }}
-        >
+        {/* Controls Footer */}
+        <div className="copilot-footer-bar">
           <button
             type="button"
             data-testid="hold-to-talk-btn"
@@ -353,8 +333,8 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
             {isRecordingVoice ? <MicOff size={15} /> : <Mic size={15} />}
             <span>
               {isRecordingVoice
-                ? 'Streaming 16kHz PCM… Release to Send'
-                : 'Hold to Talk (Voice Interrogation)'}
+                ? 'Listening… Let Go to Send'
+                : 'Hold to Talk Out Loud'}
             </span>
             {isRecordingVoice && (
               <span
@@ -375,7 +355,7 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
               data-testid="copilot-text-input"
               className="form-input"
               style={{ flex: 1 }}
-              placeholder="Ask about a page citation, footnote, or bps spread…"
+              placeholder="Type a question in plain English…"
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
             />

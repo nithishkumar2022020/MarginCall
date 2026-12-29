@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Circle, Loader2, RefreshCw, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Circle, RefreshCw, X, XCircle } from 'lucide-react';
 import type { PipelineStageEvent, PipelineStageName, PipelineStageStatus } from '../types/vericall';
 
 interface PipelineGraphStepperProps {
@@ -11,27 +11,27 @@ interface PipelineGraphStepperProps {
 }
 
 const HUMAN_STAGE_LABELS: Array<{ stage: PipelineStageName; label: string }> = [
-  { stage: 'SECURITY_SCREEN', label: '1. Document Safety Scan' },
-  { stage: 'FANOUT_EXTRACTION', label: '2. Read Call & Filing' },
-  { stage: 'EXTRACTION_BARRIER', label: '3. Match Claims to Tables' },
-  { stage: 'A2A_MATH_SANDBOX', label: '4. Verify Math in Sandbox' },
-  { stage: 'FORENSIC_SYNTHESIS', label: '5. Draft Findings' },
-  { stage: 'CRITIC_AUDIT', label: '6. Double-Check Citations' },
-  { stage: 'SEALED', label: '7. Seal Report' },
+  { stage: 'SECURITY_SCREEN', label: '1. Safety Check' },
+  { stage: 'FANOUT_EXTRACTION', label: '2. Listen & Read' },
+  { stage: 'EXTRACTION_BARRIER', label: '3. Line Up Claims' },
+  { stage: 'A2A_MATH_SANDBOX', label: '4. Check the Math' },
+  { stage: 'FORENSIC_SYNTHESIS', label: '5. Write Summary' },
+  { stage: 'CRITIC_AUDIT', label: '6. Double-Check Pages' },
+  { stage: 'SEALED', label: '7. Ready to Read' },
 ];
 
 function renderStatusIcon(status: PipelineStageStatus) {
   switch (status) {
     case 'COMPLETED':
-      return <CheckCircle2 size={13} color="#166534" />;
+      return <CheckCircle2 size={13} color="#047857" />;
     case 'RUNNING':
-      return <Loader2 size={13} color="#1c1917" />;
+      return <span className="e2-spinner" style={{ width: '13px', height: '13px' }} />;
     case 'RETRYING':
-      return <RefreshCw size={13} color="#92400e" />;
+      return <RefreshCw size={13} color="#b45309" />;
     case 'FAILED':
-      return <XCircle size={13} color="#991b1b" />;
+      return <XCircle size={13} color="#be123c" />;
     default:
-      return <Circle size={12} color="#a8a29e" />;
+      return <Circle size={12} color="#94a3b8" />;
   }
 }
 
@@ -51,10 +51,11 @@ export const PipelineGraphStepper: React.FC<PipelineGraphStepperProps> = ({
     eventMap.set(evt.stage, evt);
   }
 
-  const latestEvent = events.length > 0 ? events[events.length - 1] : null;
-
   return (
-    <section className="live-run-banner" aria-label="Audit Verification Steps">
+    <section
+      className="live-run-banner"
+      aria-label="Verification Pipeline — How We Checked This Call"
+    >
       <div
         style={{
           display: 'flex',
@@ -64,18 +65,21 @@ export const PipelineGraphStepper: React.FC<PipelineGraphStepperProps> = ({
           marginBottom: '0.45rem',
         }}
       >
-        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-          {isRunning
-            ? `Running Live Audit — ${latestEvent?.detail || 'Analyzing call audio and statutory filing…'}`
-            : `All 7 Audit Verification Steps Completed (${criticPassesCompleted || 1} review ${
-                (criticPassesCompleted || 1) === 1 ? 'pass' : 'passes'
-              })`}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+          {isRunning && <span className="e2-spinner" />}
+          <span>
+            {isRunning
+              ? 'Listening to the call & checking every number against the official report…'
+              : `All 7 Fact-Checking Steps Completed (${criticPassesCompleted || 1} double-check ${
+                  (criticPassesCompleted || 1) === 1 ? 'pass' : 'passes'
+                })`}
+          </span>
         </div>
         {!isRunning && onClose && (
           <button
             type="button"
             className="btn-editorial btn-quiet"
-            style={{ padding: '0.15rem 0.4rem', fontSize: '0.74rem' }}
+            style={{ height: '26px', padding: '0 0.45rem', fontSize: '0.73rem' }}
             onClick={onClose}
           >
             <X size={13} />

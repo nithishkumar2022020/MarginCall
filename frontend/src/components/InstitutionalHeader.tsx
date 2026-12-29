@@ -5,11 +5,14 @@ import {
   FileUp,
   LogIn,
   LogOut,
-  Mic,
+  Moon,
   Play,
   SlidersHorizontal,
+  Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
+import type { HaloTheme } from '../App';
 import type { LedgerSourceMode, RunAuditParams } from '../hooks/useAuditPipeline';
 import type { TerminalSessionState } from '../lib/firebase';
 import {
@@ -18,6 +21,7 @@ import {
   type DatasetKey,
   type DensityMode,
 } from '../types/vericall';
+import type { FriendlyStateKind } from './FriendlyAnimojiState';
 
 interface InstitutionalHeaderProps {
   report: AuditReport;
@@ -25,8 +29,11 @@ interface InstitutionalHeaderProps {
   onSelectDataset: (dataset: DatasetKey) => void;
   density: DensityMode;
   onChangeDensity: (density: DensityMode) => void;
+  haloTheme: HaloTheme;
+  onChangeHaloTheme: (theme: HaloTheme) => void;
   sourceMode: LedgerSourceMode;
   isRunningAudit: boolean;
+  isScrolled?: boolean;
   onRunAudit: (params: RunAuditParams) => Promise<boolean>;
   onOpenCopilot: () => void;
   onTogglePipelineDrawer: () => void;
@@ -35,7 +42,8 @@ interface InstitutionalHeaderProps {
   onSignInGuest: () => Promise<void>;
   onSignInGoogle: () => Promise<void>;
   onSignOut: () => Promise<void>;
-  authError: string | null;
+  previewState?: FriendlyStateKind | null;
+  onSelectPreviewState?: (state: FriendlyStateKind | null) => void;
 }
 
 const REPORT_NAV_ITEMS: Array<{
@@ -48,14 +56,35 @@ const REPORT_NAV_ITEMS: Array<{
   { key: 'IPO_DRHP', label: 'IPO Prospectus', subLabel: 'DRHP' },
 ];
 
+const HALO_THEME_OPTIONS: Array<{ key: HaloTheme; label: string }> = [
+  { key: 'G1xG2', label: 'G1×G2 Studio' },
+  { key: 'G1', label: 'G1 Porcelain' },
+  { key: 'G2', label: 'G2 Orbital' },
+  { key: 'G3', label: 'G3 Nebula Dark' },
+];
+
+const PREVIEW_SCREEN_OPTIONS: Array<{ kind: FriendlyStateKind | null; label: string }> = [
+  { kind: null, label: 'Normal View' },
+  { kind: 'NOT_FOUND', label: 'Lost Page (404)' },
+  { kind: 'CORRUPT_FILE', label: 'Broken File' },
+  { kind: 'AUTH_FORBIDDEN', label: 'VIP Locked' },
+  { kind: 'PROMPT_BLOCKED', label: 'Referee Whistle' },
+  { kind: 'NETWORK_HICCUP', label: 'Wi-Fi Hiccup' },
+  { kind: 'VOICE_SHY', label: 'Mic Shy' },
+  { kind: 'CLEAN_REPORT', label: '100% Honest Call' },
+];
+
 export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   report,
   selectedDataset,
   onSelectDataset,
   density,
   onChangeDensity,
+  haloTheme,
+  onChangeHaloTheme,
   sourceMode,
   isRunningAudit,
+  isScrolled = false,
   onRunAudit,
   onOpenCopilot,
   onTogglePipelineDrawer,
@@ -64,7 +93,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   onSignInGuest,
   onSignInGoogle,
   onSignOut,
-  authError,
+  previewState = null,
+  onSelectPreviewState,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -149,21 +179,26 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
   return (
     <>
-      <header className="masthead-bar">
+      <header className={`masthead-bar ${isScrolled ? 'is-scrolled' : ''}`}>
         <div className="masthead-inner">
-          {/* Left: Authentic Editorial Wordmark + Flush Underline Company Tabs */}
+          {/* Left: Option E2 Architectural Square Brand Mark + Flush Underline Company Tabs */}
           <div className="masthead-left">
             <div className="brand-lockup">
+              <span className="e2-brand-mark" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                  <rect x="2" y="3" width="2.5" height="10" fill="currentColor" />
+                  <rect x="6.75" y="1.5" width="2.5" height="13" fill="currentColor" />
+                  <rect x="11.5" y="5" width="2.5" height="8" fill="currentColor" />
+                </svg>
+              </span>
               <h1 className="brand-wordmark">MarginCall</h1>
               <span className="brand-divider" aria-hidden="true" />
-              <span className="brand-tagline">
-                Earnings Call vs. Official Filing Check
-              </span>
+              <span className="brand-tagline">Earnings Call Fact-Checker</span>
             </div>
 
             <nav className="report-nav-tabs" aria-label="Company Audit Reports">
               {REPORT_NAV_ITEMS.map((item) => {
-                const active = selectedDataset === item.key;
+                const active = selectedDataset === item.key && !previewState;
                 return (
                   <button
                     key={item.key}
@@ -173,14 +208,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                     onClick={() => onSelectDataset(item.key)}
                   >
                     <span>{item.label}</span>
-                    <span className="report-tab-sub">({item.subLabel})</span>
+                    <span className="report-tab-sub">{item.subLabel}</span>
                   </button>
                 );
               })}
             </nav>
           </div>
 
-          {/* Right: Clean, Uncluttered Human Actions + Visible Reading Density Toggle */}
+          {/* Right: Crisp Rectangular Architectural Controls */}
           <div className="masthead-actions">
             <div className="density-inline-switch" role="group" aria-label="Reading density">
               <button
@@ -203,42 +238,63 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
             <button
               type="button"
+              data-testid="toggle-halo-theme"
+              className="btn-editorial btn-halo-toggle"
+              aria-pressed={haloTheme === 'G3'}
+              aria-label={
+                haloTheme === 'G3'
+                  ? 'Switch to Daylight studio theme'
+                  : 'Switch to G3 Dark Nebula theme'
+              }
+              title={
+                haloTheme === 'G3'
+                  ? 'Switch back to G1×G2 Daylight Studio'
+                  : 'Switch to G3 Antigravity Dark Nebula'
+              }
+              onClick={() => onChangeHaloTheme(haloTheme === 'G3' ? 'G1xG2' : 'G3')}
+            >
+              {haloTheme === 'G3' ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{haloTheme === 'G3' ? 'Light' : 'Dark'}</span>
+            </button>
+
+            <button
+              type="button"
               data-testid="open-run-audit-modal"
               className="btn-editorial"
               onClick={openRunModal}
               disabled={isRunningAudit}
             >
-              <FileUp size={14} />
-              {isRunningAudit ? 'Auditing…' : 'Audit New Call'}
+              {isRunningAudit ? <span className="e2-spinner" /> : <FileUp size={14} />}
+              <span>{isRunningAudit ? 'Checking Call…' : 'Check New Call'}</span>
             </button>
 
             <button
               type="button"
               data-testid="open-live-copilot"
-              className="btn-editorial btn-editorial-primary"
+              className="btn-editorial btn-editorial-primary btn-copilot-halo"
               onClick={onOpenCopilot}
             >
-              <Mic size={14} />
-              Ask Voice Assistant
+              <span className="e2-live-dot" aria-hidden="true" />
+              <span>Ask Voice Assistant</span>
             </button>
 
-            {/* Tucked Audit Provenance, Reading Density & Account Popover */}
+            {/* Tucked Display, Account & Friendly Screen Preview Popover */}
             <div className="details-popover-wrap" ref={menuRef}>
               <button
                 type="button"
                 data-testid="audit-details-menu-btn"
                 className="btn-editorial btn-quiet"
                 onClick={() => setIsMenuOpen((prev) => !prev)}
-                title="Verification details, reading density, and account"
+                title="Display settings, account, and screen previews"
               >
                 <SlidersHorizontal size={14} />
-                <span>Details</span>
+                <span>More</span>
               </button>
 
               {isMenuOpen && (
-                <div className="details-popover" role="dialog" aria-label="Audit Verification & Display Settings">
+                <div className="details-popover" role="dialog" aria-label="Settings and Previews">
                   <div style={{ fontWeight: 600, marginBottom: '0.5rem', color: 'var(--ink-primary)' }}>
-                    Audit Verification &amp; Display
+                    Report Status &amp; Options
                   </div>
 
                   <div
@@ -247,19 +303,19 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       flexDirection: 'column',
                       gap: '0.4rem',
                       paddingBottom: '0.75rem',
-                      borderBottom: '1px solid var(--border-hairline)',
+                      borderBottom: '1px solid var(--border-e2)',
                       color: 'var(--ink-secondary)',
                       fontSize: '0.76rem',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Data Connection</span>
+                      <span>Connection</span>
                       <strong style={{ color: 'var(--ink-primary)' }}>
                         {sourceMode === 'LIVE_FIRESTORE'
                           ? 'Live Cloud Sync'
                           : sourceMode === 'LIVE_REST'
                             ? 'Live Server'
-                            : 'Verified Snapshot'}
+                            : 'Ready Snapshot'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -268,17 +324,11 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                         {report.model_armor_status || 'CLEAN'}
                       </strong>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Compliance Review Passes</span>
-                      <strong className="tabular-mono" style={{ color: 'var(--ink-primary)' }}>
-                        {report.critic_passes_completed || 1} verified
-                      </strong>
-                    </div>
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem' }}>
                       <button
                         type="button"
                         className="btn-editorial"
-                        style={{ flex: 1, justifyContent: 'center', fontSize: '0.74rem' }}
+                        style={{ flex: 1, justifyContent: 'center', fontSize: '0.73rem', height: '30px' }}
                         onClick={() => {
                           onTogglePipelineDrawer();
                           setIsMenuOpen(false);
@@ -292,7 +342,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-editorial"
-                        style={{ fontSize: '0.74rem' }}
+                        style={{ fontSize: '0.73rem', height: '30px' }}
                       >
                         Cloud Trace
                         <ExternalLink size={11} />
@@ -300,10 +350,82 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                     </div>
                   </div>
 
+                  {/* Antigravity × Gemini Halo Atmosphere Presets (G1–G3) */}
+                  <div
+                    style={{
+                      padding: '0.7rem 0',
+                      borderBottom: '1px solid var(--border-e2)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        color: 'var(--ink-muted)',
+                        marginBottom: '0.42rem',
+                        fontWeight: 600,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <Sparkles size={11} />
+                      <span>Halo Atmosphere (G1–G3)</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.32rem' }}>
+                      {HALO_THEME_OPTIONS.map((opt) => {
+                        const active = haloTheme === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            data-testid={`halo-preset-${opt.key}`}
+                            className={`feedback-tag-btn ${active ? 'is-voted' : ''}`}
+                            onClick={() => onChangeHaloTheme(opt.key)}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Friendly Memoji Error & Edge-Case Screen Previewer */}
+                  {onSelectPreviewState && (
+                    <div
+                      style={{
+                        padding: '0.7rem 0',
+                        borderBottom: '1px solid var(--border-e2)',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginBottom: '0.42rem', fontWeight: 600 }}>
+                        Preview Friendly Error &amp; Edge Screens
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.32rem' }}>
+                        {PREVIEW_SCREEN_OPTIONS.map((opt) => {
+                          const active = previewState === opt.kind;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              data-testid={`preview-state-${opt.kind ?? 'NORMAL'}`}
+                              className={`feedback-tag-btn ${active ? 'is-voted' : ''}`}
+                              onClick={() => {
+                                onSelectPreviewState(opt.kind);
+                                setIsMenuOpen(false);
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Account / Session */}
-                  <div style={{ paddingTop: '0.75rem' }}>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)', marginBottom: '0.4rem' }}>
-                      Reviewer Session
+                  <div style={{ paddingTop: '0.7rem' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginBottom: '0.4rem' }}>
+                      Account
                     </div>
                     {authSession.uid ? (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
@@ -317,7 +439,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                             <button
                               type="button"
                               className="btn-editorial"
-                              style={{ fontSize: '0.72rem', padding: '0.28rem 0.55rem' }}
+                              style={{ fontSize: '0.72rem', height: '28px', padding: '0 0.55rem' }}
                               onClick={() => void handleGoogleClick()}
                               disabled={isAuthBusy}
                             >
@@ -327,7 +449,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                           <button
                             type="button"
                             className="btn-editorial"
-                            style={{ fontSize: '0.72rem', padding: '0.28rem 0.55rem' }}
+                            style={{ fontSize: '0.72rem', height: '28px', padding: '0 0.55rem' }}
                             onClick={() => void onSignOut()}
                           >
                             <LogOut size={12} />
@@ -340,17 +462,17 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                           type="button"
                           data-testid="guest-terminal-entry"
                           className="btn-editorial btn-editorial-primary"
-                          style={{ flex: 1, justifyContent: 'center', fontSize: '0.74rem' }}
+                          style={{ flex: 1, justifyContent: 'center', fontSize: '0.73rem', height: '30px' }}
                           onClick={() => void handleGuestClick()}
                           disabled={isAuthBusy}
                         >
-                          Guest Session
+                          Continue as Guest
                         </button>
                         <button
                           type="button"
                           data-testid="google-signin-button"
                           className="btn-editorial"
-                          style={{ flex: 1, justifyContent: 'center', fontSize: '0.74rem' }}
+                          style={{ flex: 1, justifyContent: 'center', fontSize: '0.73rem', height: '30px' }}
                           onClick={() => void handleGoogleClick()}
                           disabled={isAuthBusy}
                         >
@@ -365,24 +487,9 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
             </div>
           </div>
         </div>
-
-        {authError && (
-          <div
-            style={{
-              backgroundColor: 'var(--sev-high-bg)',
-              borderTop: '1px solid var(--sev-high-border)',
-              color: 'var(--sev-high-text)',
-              fontSize: '0.76rem',
-              padding: '0.35rem var(--gutter-x)',
-              textAlign: 'center',
-            }}
-          >
-            {authError}
-          </div>
-        )}
       </header>
 
-      {/* Clean Upload / Run New Audit Modal */}
+      {/* Clean Upload / Check New Call Modal */}
       {isModalOpen && (
         <div
           className="modal-backdrop"
@@ -398,9 +505,9 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
           <div className="modal-sheet">
             <div className="sheet-panel-header">
               <div>
-                <div className="sheet-panel-kicker">New Call vs. Filing Check</div>
+                <div className="sheet-panel-kicker">Check a Call Against Its Official Report</div>
                 <h2 id="run-audit-modal-title" className="sheet-panel-title">
-                  Audit an Earnings Call Against Its Official Filing
+                  Compare an Earnings Call Recording to the Company Filing
                 </h2>
               </div>
               <button
@@ -415,7 +522,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
             <form onSubmit={(e) => void handleModalSubmit(e)} className="sheet-panel-body">
               <div className="form-field">
-                <label className="form-label">Filing Format</label>
+                <label className="form-label">Report Type</label>
                 <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                   {REPORT_NAV_ITEMS.map((item) => (
                     <button
@@ -433,7 +540,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-company-input">
-                    Company Name (Optional for sample run)
+                    Company Name (Optional for sample)
                   </label>
                   <input
                     id="audit-company-input"
@@ -446,7 +553,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 </div>
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-ticker-input">
-                    Ticker Symbol
+                    Short Ticker
                   </label>
                   <input
                     id="audit-ticker-input"
@@ -462,7 +569,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-period-input">
-                    Reporting Period
+                    Quarter or Year
                   </label>
                   <input
                     id="audit-period-input"
@@ -474,7 +581,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                   />
                 </div>
                 <div className="form-field">
-                  <label className="form-label">Review Depth</label>
+                  <label className="form-label">Check Speed</label>
                   <div style={{ display: 'flex', gap: '0.4rem' }}>
                     <button
                       type="button"
@@ -497,14 +604,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               <div
                 style={{
                   padding: '0.85rem',
-                  backgroundColor: 'var(--bg-canvas)',
-                  border: '1px solid var(--border-hairline)',
-                  borderRadius: '3px',
+                  backgroundColor: 'var(--surface-subtle)',
+                  border: '1px solid var(--border-e2)',
+                  borderRadius: '8px',
                   marginBottom: '1rem',
                 }}
               >
                 <div className="form-label" style={{ marginBottom: '0.45rem' }}>
-                  Upload Files (Leave empty to re-verify the sample {DATASET_DESCRIPTORS[modalDataset].pillLabel} bundle live)
+                  Drop In Your Files (Or leave empty to re-check our sample {DATASET_DESCRIPTORS[modalDataset].pillLabel} call)
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div>
@@ -512,7 +619,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       htmlFor="upload-pdf-input"
                       style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', display: 'block' }}
                     >
-                      Official Filing PDF
+                      Company PDF Report
                     </label>
                     <input
                       id="upload-pdf-input"
@@ -527,7 +634,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       htmlFor="upload-audio-input"
                       style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', display: 'block' }}
                     >
-                      Call Recording (MP3 / WAV)
+                      Call Audio (MP3 / WAV)
                     </label>
                     <input
                       id="upload-audio-input"
@@ -553,8 +660,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                   className="btn-editorial btn-editorial-primary"
                   disabled={isRunningAudit}
                 >
-                  <Play size={13} />
-                  {isRunningAudit ? 'Running Audit…' : 'Start Audit'}
+                  {isRunningAudit ? <span className="e2-spinner" /> : <Play size={13} />}
+                  <span>{isRunningAudit ? 'Checking…' : 'Start Fact-Check'}</span>
                 </button>
               </div>
             </form>

@@ -23,6 +23,7 @@ interface WaveformAcousticPaneProps {
   seekRequest: AudioSeekRequest | null;
   focusedCardId: string | null;
   onSelectCard: (card: DiscrepancyCard) => void;
+  isDark?: boolean;
 }
 
 const PLAYBACK_RATES = [1, 1.25, 1.5] as const;
@@ -82,20 +83,20 @@ function getRegionBandColor(
   hedgingScore = 0.5,
 ): string {
   if (isFocused) {
-    return 'rgba(153, 27, 27, 0.24)';
+    return 'rgba(225, 29, 72, 0.2)';
   }
   if (severity === 'CRITICAL') {
-    return 'rgba(153, 27, 27, 0.12)';
+    return 'rgba(225, 29, 72, 0.11)';
   }
   if (severity === 'HIGH') {
-    return 'rgba(146, 64, 14, 0.12)';
+    return 'rgba(217, 119, 6, 0.12)';
   }
   if (severity === 'MEDIUM') {
-    return 'rgba(7, 89, 133, 0.12)';
+    return 'rgba(13, 148, 136, 0.12)';
   }
   return hedgingScore >= 0.7
-    ? 'rgba(146, 64, 14, 0.08)'
-    : 'rgba(22, 101, 52, 0.08)';
+    ? 'rgba(217, 119, 6, 0.08)'
+    : 'rgba(5, 150, 105, 0.08)';
 }
 
 export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
@@ -103,6 +104,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   seekRequest,
   focusedCardId,
   onSelectCard,
+  isDark = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
@@ -150,14 +152,32 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
         pinEl.style.fontFamily = "'JetBrains Mono', monospace";
         pinEl.style.fontSize = '9.5px';
         pinEl.style.fontWeight = '600';
-        pinEl.style.padding = '1px 4px';
-        pinEl.style.borderRadius = '2px';
+        pinEl.style.padding = '1px 5px';
+        pinEl.style.borderRadius = '4px';
         pinEl.style.display = 'inline-block';
         pinEl.style.margin = '2px';
         pinEl.style.pointerEvents = 'none';
-        pinEl.style.backgroundColor = isFocused ? '#1c1917' : '#fef2f2';
-        pinEl.style.color = isFocused ? '#ffffff' : '#991b1b';
-        pinEl.style.border = `1px solid ${isFocused ? '#1c1917' : '#fecaca'}`;
+        pinEl.style.backgroundColor = isFocused
+          ? isDark
+            ? '#2563eb'
+            : '#0f172a'
+          : isDark
+            ? 'rgba(244, 63, 94, 0.22)'
+            : '#fff1f2';
+        pinEl.style.color = isFocused
+          ? '#ffffff'
+          : isDark
+            ? '#fda4af'
+            : '#be123c';
+        pinEl.style.border = `1px solid ${
+          isFocused
+            ? isDark
+              ? '#60a5fa'
+              : '#0f172a'
+            : isDark
+              ? 'rgba(244, 63, 94, 0.4)'
+              : '#fecdd3'
+        }`;
         pinEl.textContent = `#${idx + 1} · ${claim.timestamp_mm_ss}`;
 
         regions.addRegion({
@@ -190,7 +210,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
         });
       }
     },
-    [focusedCardId, report.all_audio_claims, report.discrepancy_cards],
+    [focusedCardId, isDark, report.all_audio_claims, report.discrepancy_cards],
   );
 
   useEffect(() => {
@@ -211,20 +231,20 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
       style: {
         fontSize: '10px',
         fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-        color: '#78716c',
+        color: '#64748b',
       },
     });
 
     const ws = WaveSurfer.create({
       container: el,
-      height: 58,
-      waveColor: '#b5ada0',
-      progressColor: '#1c1917',
-      cursorColor: '#991b1b',
+      height: 54,
+      waveColor: isDark ? '#64748b' : '#94a3b8',
+      progressColor: isDark ? '#60a5fa' : '#0f172a',
+      cursorColor: isDark ? '#fb7185' : '#e11d48',
       cursorWidth: 2,
       barWidth: 2,
       barGap: 1.5,
-      barRadius: 1,
+      barRadius: 1.5,
       normalize: true,
       interact: true,
       plugins: [regions, timeline],
@@ -349,6 +369,16 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   }, [resolvedAudioUrl, report.audit_id]);
 
   useEffect(() => {
+    if (wsRef.current) {
+      wsRef.current.setOptions({
+        waveColor: isDark ? '#64748b' : '#94a3b8',
+        progressColor: isDark ? '#60a5fa' : '#0f172a',
+        cursorColor: isDark ? '#fb7185' : '#e11d48',
+      });
+    }
+  }, [isDark]);
+
+  useEffect(() => {
     if (isReady && regionsRef.current && duration > 0) {
       populateRegions(regionsRef.current, duration);
     }
@@ -386,8 +416,11 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   };
 
   return (
-    <div className="desk-audio-strip" aria-label="Earnings Call Recording Player">
-      <div className="waveform-canvas-box">
+    <div
+      className={`desk-audio-strip ${isPlaying ? 'is-playing' : ''}`}
+      aria-label="Earnings Call Studio Audio Console"
+    >
+      <div className={`waveform-canvas-box ${!isReady ? 'is-loading' : ''}`}>
         <div ref={containerRef} data-testid="wavesurfer-container" />
       </div>
 
@@ -397,26 +430,32 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
             type="button"
             data-testid="waveform-play-pause"
             className="btn-editorial btn-editorial-primary"
-            style={{ padding: '0.32rem 0.72rem', fontSize: '0.76rem' }}
+            style={{ height: '30px', padding: '0 0.72rem', fontSize: '0.75rem' }}
             onClick={handleTogglePlay}
             disabled={!isReady}
           >
-            {isPlaying ? <Pause size={12} /> : <Play size={12} />}
-            {isPlaying ? 'Pause Call' : 'Play Call Audio'}
+            {!isReady ? (
+              <span className="e2-spinner" style={{ width: '13px', height: '13px' }} />
+            ) : isPlaying ? (
+              <Pause size={12} />
+            ) : (
+              <Play size={12} />
+            )}
+            <span>{!isReady ? 'Loading Audio…' : isPlaying ? 'Pause Call' : 'Play Call Audio'}</span>
           </button>
 
           <span
             className="tabular-mono"
             data-testid="waveform-timestamp-readout"
-            style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}
+            style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}
           >
             {formatMmSs(currentTime)} / {formatMmSs(duration || estimatedDuration)}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginRight: '0.25rem' }}>
-            Shaded areas = voice hesitation · Speed:
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
+          <span style={{ fontSize: '0.71rem', color: 'var(--ink-muted)', marginRight: '0.2rem' }}>
+            Highlighted = unsure tone · Speed:
           </span>
           {PLAYBACK_RATES.map((rate) => (
             <button

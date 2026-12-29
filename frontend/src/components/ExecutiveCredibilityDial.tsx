@@ -26,125 +26,148 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
 
   const trustLabel =
     score < 55
-      ? 'Low Credibility'
+      ? 'Low Trust · Big Gaps'
       : score < 75
-        ? 'Mixed Credibility'
-        : 'High Credibility';
+        ? 'Mixed · Check Details'
+        : 'High Trust · Matches Report';
 
-  const pillModifier =
-    score < 55 ? '' : score < 75 ? 'is-moderate' : 'is-good';
+  const ringStroke =
+    score < 55 ? 'var(--e2-actual)' : score < 75 ? '#f59e0b' : 'var(--e2-ok)';
+  const trustToneColor =
+    score < 55
+      ? 'var(--sev-critical-text)'
+      : score < 75
+        ? 'var(--sev-high-text)'
+        : 'var(--verified-text)';
 
-  const radius = 7.5;
+  const radius = 26;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - score / 100);
 
   return (
     <section className="report-hero" aria-label="Executive Credibility Scorecard">
-      {/* Plain-English Context Line: What is being compared */}
-      <div className="hero-eyebrow">
-        <span className="verified-dot" aria-hidden="true" />
-        <span>
-          <strong>{report.ticker}</strong> · {report.fiscal_period}
-        </span>
-        <span>·</span>
-        <span>
-          Checked earnings call audio against official <strong>{descriptor.filingTitle}</strong> ({descriptor.currencyHint})
-        </span>
-      </div>
+      <div className="e2-hero-grid">
+        <div style={{ minWidth: 0 }}>
+          <div className="hero-eyebrow">
+            <span className="e2-status-chip">
+              <span className="verified-dot" aria-hidden="true" />
+              Fact-Checked Report
+            </span>
+            <span className="tabular-mono">
+              <strong>{report.ticker}</strong>
+            </span>
+            <span>·</span>
+            <span>{report.fiscal_period}</span>
+            <span>·</span>
+            <span>
+              Compared against <strong>{descriptor.filingTitle}</strong> ({descriptor.currencyHint})
+            </span>
+          </div>
 
-      {/* Company Name + Plain-English Trust Score */}
-      <div className="hero-title-row">
-        <h2 className="hero-company-name sheet-panel-title">{report.company_name}</h2>
+          <h2 className="hero-company-name sheet-panel-title">{report.company_name}</h2>
 
-        <div
-          className={`trust-score-pill ${pillModifier}`}
-          title="0 to 100 credibility score comparing spoken executive claims against audited statutory numbers"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 20 20"
-            aria-label={`Executive Credibility Index ${score} out of 100`}
-            role="img"
-            style={{ flexShrink: 0, alignSelf: 'center' }}
-          >
-            <circle
-              cx="10"
-              cy="10"
-              r={radius}
-              fill="none"
-              stroke="currentColor"
-              strokeOpacity="0.22"
-              strokeWidth="2.4"
-            />
-            <circle
-              cx="10"
-              cy="10"
-              r={radius}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeDasharray={circumference.toFixed(2)}
-              strokeDashoffset={dashOffset.toFixed(2)}
-              strokeLinecap="round"
-              transform="rotate(-90 10 10)"
-            />
-          </svg>
-          <span className="trust-score-number tabular-mono">{score}/100</span>
-          <span>· {trustLabel}</span>
+          <div>
+            <p
+              className="hero-verdict-prose"
+              style={
+                expandedSummary
+                  ? undefined
+                  : {
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }
+              }
+            >
+              {report.executive_summary}
+            </p>
+            {report.executive_summary && report.executive_summary.length > 180 && (
+              <button
+                type="button"
+                onClick={() => setExpandedSummary((prev) => !prev)}
+                style={{
+                  border: 0,
+                  background: 'none',
+                  padding: '0.22rem 0 0',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  color: 'var(--ink-secondary)',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  textUnderlineOffset: '3px',
+                }}
+              >
+                {expandedSummary ? 'Show shorter summary' : 'Read full summary'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Option E2 Radial Trust Ring */}
+        <div className="e2-meter-block">
+          <div className="e2-ring-wrap">
+            <svg
+              width="64"
+              height="64"
+              viewBox="0 0 64 64"
+              aria-label={`Executive Credibility Index ${score} out of 100`}
+              role="img"
+            >
+              <circle
+                cx="32"
+                cy="32"
+                r={radius}
+                fill="none"
+                stroke="var(--ring-track)"
+                strokeWidth="5"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r={radius}
+                fill="none"
+                stroke={ringStroke}
+                strokeWidth="5"
+                strokeDasharray={circumference.toFixed(2)}
+                strokeDashoffset={dashOffset.toFixed(2)}
+                transform="rotate(-90 32 32)"
+                style={{ transition: 'stroke-dashoffset 520ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+              />
+            </svg>
+            <span className="e2-ring-num tabular-mono">{score}</span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+            <span
+              style={{
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                color: 'var(--ink-muted)',
+              }}
+            >
+              Trust Score
+            </span>
+            <span style={{ fontSize: '0.79rem', fontWeight: 600, color: trustToneColor }}>
+              {trustLabel}
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
+              Out of 100
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Plain-English Bottom-Line Takeaway (Concise 2-Line Default + Expand) */}
-      <div style={{ margin: '0.65rem 0 0.85rem' }}>
-        <p
-          className="hero-verdict-prose"
-          style={
-            expandedSummary
-              ? { margin: 0, fontSize: '1.02rem' }
-              : {
-                  margin: 0,
-                  fontSize: '1.02rem',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }
-          }
-        >
-          {report.executive_summary}
-        </p>
-        {report.executive_summary && report.executive_summary.length > 180 && (
-          <button
-            type="button"
-            onClick={() => setExpandedSummary((prev) => !prev)}
-            style={{
-              border: 0,
-              background: 'none',
-              padding: '0.2rem 0 0',
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              color: 'var(--ink-secondary)',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              textUnderlineOffset: '3px',
-            }}
-          >
-            {expandedSummary ? 'Show brief summary' : 'Read full audit summary'}
-          </button>
-        )}
-      </div>
-
-      {/* Scannable Key Numbers (Zero Nested Boxes) */}
+      {/* Plain-English Quick Numbers */}
       <div className="plain-stats-row">
         <div className="plain-stat">
           <span
             className="plain-stat-value tabular-mono"
-            style={{ color: cards.length > 0 ? 'var(--sev-critical-text)' : 'var(--ink-primary)' }}
+            style={{ color: cards.length > 0 ? 'var(--sev-critical-text)' : 'var(--verified-text)' }}
           >
-            {cards.length} {cards.length === 1 ? 'Contradiction' : 'Contradictions'}
+            {cards.length} {cards.length === 1 ? 'Red Flag' : 'Red Flags'}
           </span>
-          <span className="plain-stat-label">Call vs. filing mismatches</span>
+          <span className="plain-stat-label">Where the call didn&apos;t match the report</span>
         </div>
 
         <div className="plain-stat">
@@ -152,16 +175,16 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
             className="plain-stat-value tabular-mono"
             style={{ color: 'var(--verified-text)' }}
           >
-            {verifiedAccurateCount} Verified Accurate
+            {verifiedAccurateCount} Checked Out
           </span>
-          <span className="plain-stat-label">Claims matching the filing</span>
+          <span className="plain-stat-label">Numbers that matched the filing</span>
         </div>
 
         <div className="plain-stat">
           <span className="plain-stat-value tabular-mono">
-            {highHesitationCount} of {claimsPool.length} Claims
+            {highHesitationCount} of {claimsPool.length} Moments
           </span>
-          <span className="plain-stat-label">Showed high voice hesitation</span>
+          <span className="plain-stat-label">Speaker sounded noticeably unsure</span>
         </div>
       </div>
     </section>

@@ -20,6 +20,7 @@ import {
   type SeededFeedbackTag,
   type SeverityLevel,
 } from '../types/vericall';
+import { classifyFriendlyError, FriendlyAnimojiState } from './FriendlyAnimojiState';
 import { SandboxProofInspector } from './SandboxProofInspector';
 
 export type EvidenceDeskTab = 'pdf' | 'history' | 'proof';
@@ -34,6 +35,7 @@ interface DiscrepancyCardListProps {
   onOpenEvidenceTab: (tab: EvidenceDeskTab, card: DiscrepancyCard) => void;
   onSubmitFeedbackTag: (tag: SeededFeedbackTag, cardId: string) => void;
   votedKeys: Record<string, boolean>;
+  onResetCleanPreview?: () => void;
 }
 
 const SEVERITY_RANK: Record<SeverityLevel, number> = {
@@ -47,13 +49,13 @@ function friendlyCategory(cat: DiscrepancyCategory): string {
     case 'MARGIN_BRIDGE_SPIN':
       return 'Profit Margin Spin';
     case 'WORKING_CAPITAL_STRESS':
-      return 'Working Capital & Inventory';
+      return 'Cash & Inventory Stretch';
     case 'REPEATED_ONE_OFF_DRIFT':
-      return 'Repeated "One-Off" Excuse';
+      return 'Repeated "One-Time" Excuse';
     case 'FOOTNOTE_OMISSION':
-      return 'Omitted Footnote Risk';
+      return 'Fine-Print Risk Left Out';
     case 'GUIDANCE_WALKBACK':
-      return 'Guidance Walkback';
+      return 'Walked-Back Forecast';
     case 'RESTATEMENT_GAP':
       return 'Restated Numbers Gap';
     default:
@@ -66,14 +68,25 @@ function friendlyAcousticMarker(m: AcousticMarker): string {
     case 'hesitation_cluster':
       return 'frequent pauses';
     case 'qualifier_stacking':
-      return 'heavy qualifiers';
+      return 'lots of "sort of" qualifiers';
     case 'evasive_pivot':
-      return 'pivoted off GAAP';
+      return 'changed the subject';
     case 'pitch_shift':
-      return 'vocal stress shift';
+      return 'tense voice shift';
     default:
       return String(m).replace(/_/g, ' ');
   }
+}
+
+function computeBarWidths(card: DiscrepancyCard): { claimPct: number; filedPct: number } {
+  const numMatch = String(card.audio_claim.claimed_value_raw || '').match(/-?\d+(?:\.\d+)?/);
+  const claimedNum = numMatch ? Math.abs(Number.parseFloat(numMatch[0])) : 35;
+  const filedNum =
+    Math.abs(Number.parseFloat(String(card.filing_reality.current_period_value ?? '65'))) || 65;
+  const maxVal = Math.max(claimedNum, filedNum, 1);
+  const claimPct = Math.min(92, Math.max(20, Math.round((claimedNum / maxVal) * 86)));
+  const filedPct = Math.min(94, Math.max(26, Math.round((filedNum / maxVal) * 88)));
+  return { claimPct, filedPct };
 }
 
 export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
@@ -85,6 +98,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
   onOpenEvidenceTab,
   onSubmitFeedbackTag,
   votedKeys,
+  onResetCleanPreview,
 }) => {
   const [filter, setFilter] = useState<LedgerFilter>('ALL');
 
@@ -115,11 +129,11 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
 
   return (
     <section aria-label="Call vs Filing Findings">
-      {/* Step 1 Signpost Header — Tells Non-Tech Readers Exactly Where to Look */}
+      {/* Step 1 Signpost Header */}
       <div className="section-guide-bar">
         <div className="section-step-title">
           <span className="step-badge tabular-mono">1</span>
-          <span>Select a finding to hear the call &amp; view the filing page</span>
+          <span>Click any card to hear the call &amp; jump to the exact page</span>
         </div>
 
         <div className="filter-links" role="tablist" aria-label="Filter Findings">
@@ -129,7 +143,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
             className={`filter-link ${filter === 'ALL' ? 'is-active' : ''}`}
             onClick={() => setFilter('ALL')}
           >
-            Contradictions ({allCards.length})
+            Red Flags ({allCards.length})
           </button>
           {criticalCount > 0 && otherCount > 0 && (
             <button
@@ -138,7 +152,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
               className={`filter-link ${filter === 'CRITICAL' ? 'is-active' : ''}`}
               onClick={() => setFilter('CRITICAL')}
             >
-              Major ({criticalCount})
+              Big Gaps ({criticalCount})
             </button>
           )}
           {verifiedClaims.length > 0 && (
@@ -148,17 +162,36 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
               className={`filter-link ${filter === 'VERIFIED' ? 'is-active' : ''}`}
               onClick={() => setFilter('VERIFIED')}
             >
-              Verified Accurate ({verifiedClaims.length})
+              Matched Report ({verifiedClaims.length})
             </button>
           )}
         </div>
       </div>
 
-      {/* Verified Accurate Control Claims View (Shows Complete Call Coverage!) */}
-      {filter === 'VERIFIED' ? (
-        <div>
+      {/* Zero-Contradiction Celebration Memoji Screen */}
+      {allCards.length === 0 && filter !== 'VERIFIED' ? (
+        <div style={{ marginTop: '0.4rem' }}>
+          <FriendlyAnimojiState
+            info={classifyFriendlyError('', 'CLEAN_REPORT')}
+            primaryActionLabel={onResetCleanPreview ? 'Back to Flagged Example' : undefined}
+            onPrimaryAction={onResetCleanPreview}
+            secondaryActionLabel={
+              verifiedClaims.length > 0 ? `See ${verifiedClaims.length} Checked Numbers` : undefined
+            }
+            onSecondaryAction={
+              verifiedClaims.length > 0 ? () => setFilter('VERIFIED') : undefined
+            }
+          />
+        </div>
+      ) : filter === 'VERIFIED' ? (
+        /* Verified Accurate Control Claims View */
+        <div className="e2-cards-stack">
           {verifiedClaims.map((claim, idx) => (
-            <div key={claim.claim_id} className="finding-item">
+            <div
+              key={claim.claim_id}
+              className="finding-item"
+              style={{ ['--stagger' as string]: idx }}
+            >
               <div className="finding-row-trigger" style={{ cursor: 'default' }}>
                 <span className="finding-num tabular-mono">
                   {String(idx + 1).padStart(2, '0')}
@@ -169,17 +202,17 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                   </h3>
                   <p
                     className="spoken-quote"
-                    style={{ fontSize: '0.92rem', margin: '0.45rem 0 0.35rem' }}
+                    style={{ fontSize: '0.9rem', margin: '0.45rem 0 0.35rem' }}
                   >
                     &ldquo;{claim.verbatim_quote}&rdquo;
                   </p>
-                  <div className="finding-submeta">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
                     <span>
                       {claim.speaker_role} at {claim.timestamp_mm_ss}
                     </span>
                     <span>·</span>
                     <span>
-                      Low voice hesitation ({Math.round(claim.vocal_hedging_score * 100)}%)
+                      Calm tone ({Math.round(claim.vocal_hedging_score * 100)}% hesitation)
                     </span>
                     <span>·</span>
                     <button
@@ -194,15 +227,15 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                 </div>
                 <span className="delta-tag delta-VERIFIED">
                   <CheckCircle2 size={12} style={{ marginRight: '4px' }} />
-                  Matches Filing
+                  Matches Report
                 </span>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        /* Option-A Clean Hairline Contradiction Rows */
-        <div>
+        /* Option E2 Elevated Finding Cards with Visual Comparison Bars */
+        <div className="e2-cards-stack">
           {visibleCards.map((card, idx) => {
             const isExpanded = focusedCardId === card.card_id;
             const claim = card.audio_claim;
@@ -210,13 +243,14 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
             const math = card.verified_math;
             const driftCount = (card.historical_drift || []).length;
             const fullCitationBanner = `${reality.statement_or_table} · Page ${reality.page_number}`;
+            const { claimPct, filedPct } = computeBarWidths(card);
 
             const shortBadgeText =
               card.severity === 'CRITICAL'
-                ? 'Major Mismatch'
+                ? 'Big Gap'
                 : card.severity === 'HIGH'
-                  ? 'Material Gap'
-                  : 'Watch Item';
+                  ? 'Heads Up'
+                  : 'Worth Noting';
 
             const hesitationPct = Math.round((claim.vocal_hedging_score || 0) * 100);
             const markerNotes = (claim.acoustic_markers || [])
@@ -227,9 +261,10 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
               <article
                 key={card.card_id}
                 data-testid={`discrepancy-card-${idx}`}
-                className="finding-item"
+                className={`finding-item ${isExpanded ? 'is-selected' : ''}`}
+                style={{ ['--stagger' as string]: idx }}
               >
-                {/* Clean Hairline Summary Row (Pure Button — Zero Nested Buttons) */}
+                {/* Summary Header Button */}
                 <button
                   type="button"
                   className="finding-row-trigger"
@@ -249,7 +284,27 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                   </span>
                 </button>
 
-                {/* Calm Inline Citation Strip (Direct Audio Seek, PDF Page Jump, & Math Proof) */}
+                {/* Option E2 Visual Said-vs-Filed Comparison Bars */}
+                <div className="e2-bars-box">
+                  <div className="e2-bar-row">
+                    <span className="e2-bar-lbl">Said on Call</span>
+                    <div className="e2-bar-track">
+                      <div className="e2-bar-fill is-claim" style={{ width: `${claimPct}%` }} />
+                    </div>
+                    <span className="e2-bar-val tabular-mono">{claim.claimed_value_raw}</span>
+                  </div>
+                  <div className="e2-bar-row">
+                    <span className="e2-bar-lbl">Page {reality.page_number}</span>
+                    <div className="e2-bar-track">
+                      <div className="e2-bar-fill is-actual" style={{ width: `${filedPct}%` }} />
+                    </div>
+                    <span className="e2-bar-val is-actual tabular-mono">
+                      {formatDecimalDisplay(reality.current_period_value)} ({reality.unit})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Direct Audio Seek, PDF Page Jump, & Math Proof Pills */}
                 <div className="finding-submeta-bar">
                   <span>{friendlyCategory(card.category)}</span>
                   <span aria-hidden="true">·</span>
@@ -294,14 +349,13 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                   />
                 </div>
 
-                {/* Focused Expanded Comparison Sheet (Only Open for Selected Row!) */}
+                {/* Expanded Comparison Sheet */}
                 {isExpanded && (
                   <div className="finding-detail-sheet">
                     <div className="said-vs-filed-grid">
-                      {/* Left: What Was Said on the Call */}
                       <div style={{ minWidth: 0 }}>
                         <div className="evidence-col-label">
-                          <span>What the {claim.speaker_role} Said on the Call</span>
+                          <span>What the {claim.speaker_role} Said Out Loud</span>
                           <span className="tabular-mono">{claim.claimed_value_raw}</span>
                         </div>
 
@@ -310,7 +364,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                         </blockquote>
 
                         <div className="hesitation-note">
-                          Voice hesitation:{' '}
+                          Sounded unsure:{' '}
                           <strong className="tabular-mono">{hesitationPct}%</strong>
                           {markerNotes ? ` (${markerNotes})` : ''}
                         </div>
@@ -318,18 +372,17 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                         <button
                           type="button"
                           className="btn-editorial"
-                          style={{ padding: '0.32rem 0.68rem', fontSize: '0.75rem' }}
+                          style={{ height: '30px', padding: '0 0.68rem', fontSize: '0.74rem' }}
                           onClick={() => onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id)}
                         >
                           <Play size={12} />
-                          Jump to Call Timestamp ({claim.timestamp_mm_ss})
+                          Hear This Moment ({claim.timestamp_mm_ss})
                         </button>
                       </div>
 
-                      {/* Right: What the Official Filing Shows */}
                       <div style={{ minWidth: 0 }}>
                         <div className="evidence-col-label">
-                          <span>What the Filing Shows ({reality.accounting_standard})</span>
+                          <span>What&apos;s in the Official Report</span>
                           <span
                             className="tabular-mono"
                             style={{ color: 'var(--sev-critical-text)' }}
@@ -345,19 +398,19 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                               <td className="num">{reality.metric_name}</td>
                             </tr>
                             <tr>
-                              <th>Current ({reality.unit})</th>
+                              <th>This Period ({reality.unit})</th>
                               <td className="tabular-mono num">
                                 {formatDecimalDisplay(reality.current_period_value)}
                               </td>
                             </tr>
                             <tr>
-                              <th>Prior ({reality.comparison_basis})</th>
+                              <th>Last Period ({reality.comparison_basis})</th>
                               <td className="tabular-mono num">
                                 {formatDecimalDisplay(reality.prior_period_value)}
                               </td>
                             </tr>
                             <tr>
-                              <th>Actual Change</th>
+                              <th>Real Change</th>
                               <td
                                 className="tabular-mono num"
                                 style={{ color: 'var(--sev-critical-text)' }}
@@ -389,10 +442,8 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       </div>
                     </div>
 
-                    {/* Plain-English Why It Matters */}
                     <p className="plain-explanation">{card.forensic_analysis}</p>
 
-                    {/* Direct Evidence Desk Jump Links + Subtle Feedback Row */}
                     <div className="finding-actions-footer">
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                         <button
@@ -404,7 +455,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                           }}
                         >
                           <BookOpen size={12} />
-                          View Filing Page {reality.page_number}
+                          Open Report Page {reality.page_number}
                           <ArrowRight size={11} />
                         </button>
 
