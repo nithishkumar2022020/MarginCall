@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+import os
+from pathlib import Path
 import re
 import time
 from typing import Any
 
 import httpx
+
+from vericall_shared.schemas import DatasetKey
 
 SEC_FAIR_ACCESS_USER_AGENT = "MarginCall Institutional Forensics compliance@margincall.org"
 SEC_SUBMISSIONS_URL_TMPL = "https://data.sec.gov/submissions/CIK{cik10}.json"
@@ -21,23 +26,153 @@ _TICKER_RE = re.compile(r"^[A-Za-z0-9.\-]{1,12}$")
 _PERIODIC_FORMS = frozenset({"10-Q", "10-K", "20-F", "6-K", "10-Q/A", "10-K/A", "20-F/A"})
 
 # Built-in instant CIK directory for major US & ADR issuers (zero-padded 10-digit CIKs)
+BUILTIN_SEC_ISSUER_METADATA: dict[str, tuple[str, str]] = {
+    "HPQ": ("0000047217", "HP Inc."),
+    "NVDA": ("0001045810", "NVIDIA Corporation"),
+    "AAPL": ("0000320193", "Apple Inc."),
+    "MSFT": ("0000789019", "Microsoft Corporation"),
+    "GOOGL": ("0001652044", "Alphabet Inc."),
+    "AMZN": ("0001018724", "Amazon.com, Inc."),
+    "META": ("0001326801", "Meta Platforms, Inc."),
+    "TSLA": ("0001318605", "Tesla, Inc."),
+    "AMD": ("0000002488", "Advanced Micro Devices, Inc."),
+    "INTC": ("0000050863", "Intel Corporation"),
+    "LSCC": ("0000855658", "Lattice Semiconductor Corp."),
+    "ORCL": ("0001341439", "Oracle Corporation"),
+    "CRM": ("0001108524", "Salesforce, Inc."),
+    "NFLX": ("0001065280", "Netflix, Inc."),
+    "JPM": ("0000019617", "JPMorgan Chase & Co."),
+    "INFY": ("0001067491", "Infosys Limited"),
+}
+
 BUILTIN_SEC_CIK_DIRECTORY: dict[str, str] = {
-    "HPQ": "0000047217",
-    "NVDA": "0001045810",
-    "AAPL": "0000320193",
-    "MSFT": "0000789019",
-    "GOOGL": "0001652044",
-    "AMZN": "0001018724",
-    "META": "0001326801",
-    "TSLA": "0001318605",
-    "AMD": "0000002488",
-    "INTC": "0000050863",
-    "LSCC": "0000855658",
-    "ORCL": "0001341439",
-    "CRM": "0001108524",
-    "NFLX": "0001065280",
-    "JPM": "0000019617",
-    "INFY": "0001067491",
+    sym: meta[0] for sym, meta in BUILTIN_SEC_ISSUER_METADATA.items()
+}
+
+_DEFAULT_FEATURED_SEC_TICKERS: tuple[str, ...] = (
+    "NVDA",
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "AMD",
+    "JPM",
+    "INTC",
+    "ORCL",
+    "CRM",
+    "NFLX",
+)
+
+
+@dataclass(frozen=True)
+class VerifiedRegistryBundleSpec:
+    """Verified multi-jurisdiction statutory PDF + call recording bundle descriptor."""
+
+    slug: str
+    dataset_key: DatasetKey
+    ticker: str
+    company_name: str
+    identifier: str
+    jurisdiction_label: str
+    fiscal_period: str
+    pdf_rel_path: str
+    pdf_filename: str
+    audio_rel_path: str
+    audio_filename: str
+    external_filing_url: str
+
+
+VERIFIED_REGISTRY_BUNDLES: tuple[VerifiedRegistryBundleSpec, ...] = (
+    VerifiedRegistryBundleSpec(
+        slug="hpq",
+        dataset_key="US_10Q",
+        ticker="HPQ",
+        company_name="HP Inc.",
+        identifier="CIK 0000047217",
+        jurisdiction_label="SEC Form 10-Q · US-GAAP",
+        fiscal_period="Q3 FY26",
+        pdf_rel_path="showcase_media/showcase_us_10q/filing.pdf",
+        pdf_filename="HPQ_Q3_FY26_Form_10Q.pdf",
+        audio_rel_path="showcase_media/showcase_us_10q/audio.mp3",
+        audio_filename="HPQ_Q3_FY26_Earnings_Call.mp3",
+        external_filing_url="https://www.sec.gov/edgar/browse/?CIK=0000047217",
+    ),
+    VerifiedRegistryBundleSpec(
+        slug="infy",
+        dataset_key="SEBI_LODR",
+        ticker="INFY",
+        company_name="Infosys Limited",
+        identifier="CIN L85110KA1981PLC013115",
+        jurisdiction_label="NSE/BSE Reg 33 · Ind-AS",
+        fiscal_period="Q3 FY26",
+        pdf_rel_path="showcase_media/showcase_sebi_lodr/filing.pdf",
+        pdf_filename="INFY_Q3_FY26_SEBI_LODR_Reg33.pdf",
+        audio_rel_path="showcase_media/showcase_sebi_lodr/audio.mp3",
+        audio_filename="INFY_Q3_FY26_Earnings_Call.mp3",
+        external_filing_url="https://www.nseindia.com/companies-listing/corporate-filings-financial-results",
+    ),
+    VerifiedRegistryBundleSpec(
+        slug="fractal",
+        dataset_key="IPO_DRHP",
+        ticker="FRACTAL",
+        company_name="Fractal Analytics Limited",
+        identifier="CIN U72900MH2000PLC125369",
+        jurisdiction_label="SEBI ICDR DRHP · Restated Ind-AS",
+        fiscal_period="FY26 DRHP",
+        pdf_rel_path="showcase_media/showcase_ipo_drhp/filing.pdf",
+        pdf_filename="FRACTAL_FY26_SEBI_IPO_DRHP.pdf",
+        audio_rel_path="showcase_media/showcase_ipo_drhp/audio.mp3",
+        audio_filename="FRACTAL_FY26_Roadshow_Briefing.mp3",
+        external_filing_url="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=3&ssid=15&smid=10",
+    ),
+    VerifiedRegistryBundleSpec(
+        slug="lscc",
+        dataset_key="US_10Q",
+        ticker="LSCC",
+        company_name="Lattice Semiconductor Corp.",
+        identifier="CIK 0000855658",
+        jurisdiction_label="SEC Form 10-Q · US-GAAP",
+        fiscal_period="Q3 FY25",
+        pdf_rel_path="us_10q_sample/filing.pdf",
+        pdf_filename="LSCC_Q3_FY25_Form_10Q.pdf",
+        audio_rel_path="us_10q_sample/audio.wav",
+        audio_filename="LSCC_Q3_FY25_Earnings_Call.wav",
+        external_filing_url="https://www.sec.gov/edgar/browse/?CIK=0000855658",
+    ),
+    VerifiedRegistryBundleSpec(
+        slug="dixon",
+        dataset_key="SEBI_LODR",
+        ticker="DIXON",
+        company_name="Dixon Technologies (India) Ltd.",
+        identifier="CIN L32101UP1993PLC066581",
+        jurisdiction_label="NSE/BSE Reg 33 · Ind-AS",
+        fiscal_period="Q3 FY26",
+        pdf_rel_path="india_sebi_sample/filing.pdf",
+        pdf_filename="DIXON_Q3_FY26_SEBI_LODR_Reg33.pdf",
+        audio_rel_path="india_sebi_sample/audio.wav",
+        audio_filename="DIXON_Q3_FY26_Earnings_Call.wav",
+        external_filing_url="https://www.nseindia.com/companies-listing/corporate-filings-financial-results",
+    ),
+    VerifiedRegistryBundleSpec(
+        slug="ather",
+        dataset_key="IPO_DRHP",
+        ticker="ATHER",
+        company_name="Ather Energy Limited",
+        identifier="CIN U40100KA2013PLC093769",
+        jurisdiction_label="SEBI ICDR DRHP · Restated Ind-AS",
+        fiscal_period="FY25 DRHP",
+        pdf_rel_path="ipo_drhp_sample/filing.pdf",
+        pdf_filename="ATHER_FY25_SEBI_IPO_DRHP.pdf",
+        audio_rel_path="ipo_drhp_sample/audio.wav",
+        audio_filename="ATHER_FY25_Roadshow_Briefing.wav",
+        external_filing_url="https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=3&ssid=15&smid=10",
+    ),
+)
+
+_REGISTRY_BUNDLES_BY_SLUG: dict[str, VerifiedRegistryBundleSpec] = {
+    b.slug: b for b in VERIFIED_REGISTRY_BUNDLES
 }
 
 _XBRL_METRIC_SPECS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
@@ -99,10 +234,19 @@ _XBRL_METRIC_SPECS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
 
 _FEED_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _TICKER_MAP_CACHE: tuple[float, dict[str, str]] | None = None
+_SEC_DIRECTORY_ENTRIES_CACHE: tuple[float, list[tuple[str, str, str]]] | None = None
 
 
 class InvalidSecTickerError(ValueError):
     """Raised when a caller supplies an empty or syntactically invalid SEC ticker."""
+
+
+class InvalidFeedItemIdError(ValueError):
+    """Raised when a filing download item_id is missing or malformed."""
+
+
+class FeedItemNotFoundError(LookupError):
+    """Raised when a requested registry bundle or audio file does not exist."""
 
 
 class SecTickerNotFoundError(LookupError):
@@ -115,9 +259,10 @@ class SecUpstreamUnavailableError(RuntimeError):
 
 def clear_sec_feed_cache() -> None:
     """Clear in-memory SEC EDGAR feed and ticker caches (used in isolated unit tests)."""
-    global _TICKER_MAP_CACHE
+    global _TICKER_MAP_CACHE, _SEC_DIRECTORY_ENTRIES_CACHE
     _FEED_CACHE.clear()
     _TICKER_MAP_CACHE = None
+    _SEC_DIRECTORY_ENTRIES_CACHE = None
 
 
 def validate_and_normalize_ticker(ticker: str) -> str:
@@ -830,3 +975,308 @@ def get_live_regulatory_tape() -> dict[str, Any]:
             },
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Unified In-Website Company/Ticker Search & Direct File Resolution
+# ---------------------------------------------------------------------------
+
+_REGISTRY_ITEM_RE = re.compile(r"^registry:([a-z0-9_-]{1,32})$", re.IGNORECASE)
+_SEC_ITEM_RE = re.compile(r"^sec:([A-Za-z0-9.\-]{1,12})$")
+
+
+def _default_datasets_dir() -> Path:
+    env_ds = os.getenv("VERICALL_DATASETS_DIR", "").strip()
+    if env_ds:
+        return Path(env_ds)
+    repo_candidate = Path(__file__).resolve().parents[2] / "datasets"
+    if repo_candidate.exists():
+        return repo_candidate
+    return Path("/app/datasets")
+
+
+def _serialize_verified_bundle_item(
+    spec: VerifiedRegistryBundleSpec,
+    ds_root: Path,
+) -> dict[str, Any]:
+    item_id = f"registry:{spec.slug}"
+    pdf_file = ds_root / spec.pdf_rel_path
+    audio_file = ds_root / spec.audio_rel_path
+    has_pdf = pdf_file.is_file()
+    has_audio = audio_file.is_file()
+    return {
+        "item_id": item_id,
+        "source": "VERIFIED_BUNDLE",
+        "dataset_key": spec.dataset_key,
+        "ticker": spec.ticker,
+        "company_name": spec.company_name,
+        "identifier": spec.identifier,
+        "jurisdiction_label": spec.jurisdiction_label,
+        "fiscal_period": spec.fiscal_period,
+        "has_pdf": has_pdf,
+        "has_audio": has_audio,
+        "pdf_download_url": f"/api/feeds/files/pdf?item_id={item_id}" if has_pdf else None,
+        "pdf_filename": spec.pdf_filename if has_pdf else None,
+        "audio_download_url": f"/api/feeds/files/audio?item_id={item_id}" if has_audio else None,
+        "audio_filename": spec.audio_filename if has_audio else None,
+        "external_filing_url": spec.external_filing_url,
+    }
+
+
+def _serialize_sec_live_item(ticker: str, cik10: str, company_name: str) -> dict[str, Any]:
+    norm = ticker.strip().upper()
+    item_id = f"sec:{norm}"
+    return {
+        "item_id": item_id,
+        "source": "SEC_EDGAR_LIVE",
+        "dataset_key": "US_10Q",
+        "ticker": norm,
+        "company_name": company_name,
+        "identifier": f"CIK {cik10}",
+        "jurisdiction_label": "SEC EDGAR Live XBRL · US-GAAP",
+        "fiscal_period": "Latest 10-Q / 10-K",
+        "has_pdf": True,
+        "has_audio": False,
+        "pdf_download_url": f"/api/feeds/files/pdf?item_id={item_id}",
+        "pdf_filename": f"{norm}_SEC_EDGAR_Statutory_Filing.pdf",
+        "audio_download_url": None,
+        "audio_filename": None,
+        "external_filing_url": f"https://www.sec.gov/edgar/browse/?CIK={cik10}",
+    }
+
+
+async def _load_sec_directory_entries(
+    client: httpx.AsyncClient | None = None,
+) -> list[tuple[str, str, str]]:
+    """Return `(ticker, cik10, company_name)` across built-in and cached SEC `company_tickers.json`."""
+    global _SEC_DIRECTORY_ENTRIES_CACHE
+    now = time.monotonic()
+    if (
+        _SEC_DIRECTORY_ENTRIES_CACHE is not None
+        and (now - _SEC_DIRECTORY_ENTRIES_CACHE[0]) < FEED_CACHE_TTL_SECONDS
+    ):
+        return _SEC_DIRECTORY_ENTRIES_CACHE[1]
+
+    merged: dict[str, tuple[str, str]] = dict(BUILTIN_SEC_ISSUER_METADATA)
+
+    should_try_remote = client is not None or (
+        os.getenv("ADK_EVAL_MODE", "").strip().lower() not in {"1", "true", "yes", "on"}
+        and os.getenv("VERICALL_USE_MEMORY_STORE", "").strip().lower() not in {"1", "true", "yes", "on"}
+    )
+
+    if should_try_remote:
+        owns_client = client is None
+        active = client or httpx.AsyncClient(follow_redirects=True)
+        try:
+            resp = await active.get(
+                SEC_TICKERS_DIRECTORY_URL,
+                headers=_sec_headers(),
+                timeout=2.5,
+            )
+            if resp.status_code == 200:
+                raw_dir = resp.json()
+                if isinstance(raw_dir, dict):
+                    for entry in raw_dir.values():
+                        if not isinstance(entry, dict):
+                            continue
+                        sym = str(entry.get("ticker") or "").strip().upper()
+                        title = str(entry.get("title") or "").strip()
+                        raw_cik = entry.get("cik_str")
+                        if not sym or raw_cik is None:
+                            continue
+                        try:
+                            cik10 = f"{int(raw_cik):010d}"
+                        except (TypeError, ValueError):
+                            continue
+                        if sym not in merged:
+                            merged[sym] = (cik10, title or sym)
+                    if client is None:
+                        _SEC_DIRECTORY_ENTRIES_CACHE = (
+                            now,
+                            [(s, c, t) for s, (c, t) in merged.items()],
+                        )
+        except Exception:
+            pass
+        finally:
+            if owns_client:
+                await active.aclose()
+
+    return [(s, c, t) for s, (c, t) in merged.items()]
+
+
+def _match_score(
+    query_lower: str,
+    query_digits: str,
+    *,
+    ticker: str,
+    company_name: str,
+    identifier: str,
+    extra_haystack: str = "",
+) -> int:
+    t_low = ticker.lower()
+    c_low = company_name.lower()
+    id_low = identifier.lower()
+    id_digits = re.sub(r"\D+", "", identifier).lstrip("0")
+
+    if query_lower == t_low or query_lower == id_low:
+        return 100
+    if query_digits and len(query_digits) >= 4:
+        q_stripped = query_digits.lstrip("0")
+        if q_stripped and q_stripped == id_digits:
+            return 98
+        if query_digits in re.sub(r"\D+", "", identifier):
+            return 90
+    if t_low.startswith(query_lower):
+        return 85
+    if c_low.startswith(query_lower):
+        return 75
+    if query_lower in c_low:
+        return 65
+    if query_lower in id_low or (extra_haystack and query_lower in extra_haystack.lower()):
+        return 50
+    return 0
+
+
+async def search_regulatory_filings(
+    query: str = "",
+    *,
+    limit: int = 15,
+    datasets_dir: Path | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> dict[str, Any]:
+    """Search verified multi-jurisdiction filing/audio bundles and live SEC EDGAR issuers."""
+    clamped_limit = max(1, min(50, int(limit)))
+    ds_root = datasets_dir or _default_datasets_dir()
+    raw_q = query or ""
+    clean_q = raw_q.strip()
+
+    bundle_items = [_serialize_verified_bundle_item(spec, ds_root) for spec in VERIFIED_REGISTRY_BUNDLES]
+    bundle_items = [b for b in bundle_items if b["has_pdf"] or b["has_audio"]]
+
+    if not clean_q:
+        results: list[dict[str, Any]] = list(bundle_items)
+        bundle_tickers = {b["ticker"] for b in results}
+        for sym in _DEFAULT_FEATURED_SEC_TICKERS:
+            if len(results) >= clamped_limit:
+                break
+            if sym in bundle_tickers or sym not in BUILTIN_SEC_ISSUER_METADATA:
+                continue
+            cik10, title = BUILTIN_SEC_ISSUER_METADATA[sym]
+            results.append(_serialize_sec_live_item(sym, cik10, title))
+        sliced = results[:clamped_limit]
+        return {
+            "query": raw_q,
+            "total": len(sliced),
+            "results": sliced,
+        }
+
+    force_sec_only = clean_q.lower().startswith("sec:")
+    effective_q = clean_q[4:].strip() if force_sec_only else clean_q
+    q_low = effective_q.lower()
+    q_digits = re.sub(r"\D+", "", effective_q)
+
+    matched_bundles: list[tuple[int, dict[str, Any]]] = []
+    if not force_sec_only and q_low:
+        for b_item in bundle_items:
+            score = _match_score(
+                q_low,
+                q_digits,
+                ticker=str(b_item["ticker"]),
+                company_name=str(b_item["company_name"]),
+                identifier=str(b_item["identifier"]),
+                extra_haystack=(
+                    f"{b_item['item_id']} {b_item['dataset_key']} {b_item['jurisdiction_label']}"
+                ),
+            )
+            if score > 0:
+                matched_bundles.append((score, b_item))
+        matched_bundles.sort(key=lambda pair: (-pair[0], pair[1]["ticker"]))
+
+    ordered_bundles = [item for _, item in matched_bundles]
+    shown_tickers = set() if force_sec_only else {b["ticker"] for b in ordered_bundles}
+
+    sec_entries = await _load_sec_directory_entries(client=client)
+    matched_sec: list[tuple[int, str, str, str]] = []
+    if q_low:
+        for sym, cik10, title in sec_entries:
+            if sym in shown_tickers:
+                continue
+            score = _match_score(
+                q_low,
+                q_digits,
+                ticker=sym,
+                company_name=title,
+                identifier=f"CIK {cik10}",
+            )
+            if score > 0:
+                matched_sec.append((score, sym, cik10, title))
+    else:
+        for sym in _DEFAULT_FEATURED_SEC_TICKERS:
+            if sym in BUILTIN_SEC_ISSUER_METADATA:
+                c10, ttl = BUILTIN_SEC_ISSUER_METADATA[sym]
+                matched_sec.append((50, sym, c10, ttl))
+
+    matched_sec.sort(key=lambda row: (-row[0], len(row[1]), row[1]))
+    sec_serialized = [
+        _serialize_sec_live_item(sym, cik10, title)
+        for _, sym, cik10, title in matched_sec[:clamped_limit]
+    ]
+
+    combined = (ordered_bundles + sec_serialized)[:clamped_limit]
+    return {
+        "query": raw_q,
+        "total": len(combined),
+        "results": combined,
+    }
+
+
+def parse_feed_item_id(item_id: str) -> tuple[str, str]:
+    """Parse and validate `registry:<slug>` or `sec:<TICKER>` identifier."""
+    cleaned = (item_id or "").strip()
+    if not cleaned:
+        raise InvalidFeedItemIdError("Query parameter 'item_id' is required.")
+
+    reg_match = _REGISTRY_ITEM_RE.fullmatch(cleaned)
+    if reg_match:
+        return "registry", reg_match.group(1).lower()
+
+    sec_match = _SEC_ITEM_RE.fullmatch(cleaned)
+    if sec_match:
+        return "sec", validate_and_normalize_ticker(sec_match.group(1))
+
+    raise InvalidFeedItemIdError(
+        f"Invalid item_id {item_id!r}. Expected 'registry:<issuer>' or 'sec:<TICKER>'."
+    )
+
+
+def resolve_registry_bundle_download(
+    slug: str,
+    *,
+    kind: str,
+    datasets_dir: Path | None = None,
+) -> tuple[bytes, str, str]:
+    """Resolve raw bytes, MIME type, and download filename for a `registry:<slug>` item."""
+    spec = _REGISTRY_BUNDLES_BY_SLUG.get(slug.lower())
+    if spec is None:
+        raise FeedItemNotFoundError(f"Unknown verified registry bundle 'registry:{slug}'.")
+
+    ds_root = datasets_dir or _default_datasets_dir()
+    if kind == "pdf":
+        target = ds_root / spec.pdf_rel_path
+        if not target.is_file():
+            raise FeedItemNotFoundError(
+                f"Statutory PDF file for 'registry:{slug}' is not present on disk."
+            )
+        return target.read_bytes(), "application/pdf", spec.pdf_filename
+
+    if kind == "audio":
+        target = ds_root / spec.audio_rel_path
+        if not target.is_file():
+            raise FeedItemNotFoundError(
+                f"Call audio recording for 'registry:{slug}' is not present on disk."
+            )
+        data = target.read_bytes()
+        mime = "audio/mpeg" if target.name.lower().endswith(".mp3") else "audio/wav"
+        return data, mime, spec.audio_filename
+
+    raise InvalidFeedItemIdError(f"Unsupported download kind {kind!r}.")

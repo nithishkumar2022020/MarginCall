@@ -15,13 +15,15 @@
 
 ---
 
-## Real-Time Public Regulatory Data Feed (`data.sec.gov` · NSE/BSE · SEBI ICDR)
+## Real-Time Public Regulatory Data Feed & In-Website Filing Search (`data.sec.gov` · NSE/BSE · SEBI ICDR)
 
-MarginCall ingests live public corporate disclosures directly from official regulatory registries using exact Python `Decimal` (`ROUND_HALF_UP`) arithmetic:
+MarginCall ingests live public corporate disclosures directly from official regulatory registries using exact Python `Decimal` (`ROUND_HALF_UP`) arithmetic and provides in-browser search, direct download, and one-click audit attachment:
 
-1. **`GET /api/feeds/sec-edgar/lookup?ticker=HPQ`** — Queries SEC EDGAR Submissions (`data.sec.gov/submissions/CIK{cik10}.json`) and XBRL CompanyFacts (`data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json`) for any public US or ADR issuer (`HPQ`, `NVDA`, `AAPL`, `MSFT`, `INFY`, or full SEC ticker directory), returning latest periodic filing metadata (`10-Q`, `10-K`, `20-F`, `6-K`, CIK, Accession Number, official `sec.gov/Archives/edgar/...` URL) and `Decimal`-verified US-GAAP revenue, gross margin bps, operating income, inventory, and operating cash flow deltas.
-2. **`GET /api/feeds/live-tape`** — Exposes active statutory registry metadata across **SEC EDGAR XBRL** (`HP Inc.`, CIK `0000047217`), **NSE/BSE SEBI LODR Regulation 33** (`Infosys Limited`, CIN `L85110KA1981PLC013115`), and **SEBI ICDR Restated DRHP** (`Fractal Analytics Limited`, CIN `U72900MH2000PLC125369`).
-3. **`POST /api/audits/run` (`use_live_sec_feed=true`)** — Pulls the issuer's live SEC EDGAR XBRL filing on demand, synthesizes an indexed statutory filing document when no custom PDF is uploaded, and executes the full 7-stage ADK forensic audit pipeline with cryptographic `SHA-256` non-repudiation proofs.
+1. **`GET /api/feeds/search?q=<company_or_ticker>&limit=15`** — Unified typeahead search across verified multi-jurisdiction statutory bundles (`HPQ`, `INFY`, `FRACTAL`, `LSCC`, `DIXON`, `ATHER`) and all `10,000+` live SEC EDGAR public issuers (`NVDA`, `AAPL`, `MSFT`, `GOOGL`, `AMZN`, `META`, `TSLA`, `AMD`, `JPM`, and full `sec.gov` CIK/ticker directory), powering the in-website **Get Filings** modal.
+2. **`GET /api/feeds/files/pdf?item_id=...` & `GET /api/feeds/files/audio?item_id=...`** — Direct in-browser download (`Content-Disposition: attachment`) and one-click audit attachment of official statutory PDFs (both verified multi-jurisdiction bundles `registry:<slug>` and on-demand synthesized `sec:<TICKER>` SEC EDGAR XBRL filings) and executive earnings-call / roadshow recordings (`audio/mpeg` & `audio/wav`).
+3. **`GET /api/feeds/sec-edgar/lookup?ticker=HPQ`** — Queries SEC EDGAR Submissions (`data.sec.gov/submissions/CIK{cik10}.json`) and XBRL CompanyFacts (`data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json`) for any public US or ADR issuer (`HPQ`, `NVDA`, `AAPL`, `MSFT`, `INFY`, or full SEC ticker directory), returning latest periodic filing metadata (`10-Q`, `10-K`, `20-F`, `6-K`, CIK, Accession Number, official `sec.gov/Archives/edgar/...` URL) and `Decimal`-verified US-GAAP revenue, gross margin bps, operating income, inventory, and operating cash flow deltas.
+4. **`GET /api/feeds/live-tape`** — Exposes active statutory registry metadata across **SEC EDGAR XBRL** (`HP Inc.`, CIK `0000047217`), **NSE/BSE SEBI LODR Regulation 33** (`Infosys Limited`, CIN `L85110KA1981PLC013115`), and **SEBI ICDR Restated DRHP** (`Fractal Analytics Limited`, CIN `U72900MH2000PLC125369`).
+5. **`POST /api/audits/run` (`use_live_sec_feed=true`)** — Pulls the issuer's live SEC EDGAR XBRL filing on demand, synthesizes an indexed statutory filing document when no custom PDF is uploaded, and executes the full 7-stage ADK forensic audit pipeline with cryptographic `SHA-256` non-repudiation proofs.
 
 ---
 

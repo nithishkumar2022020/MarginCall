@@ -1320,3 +1320,259 @@ textarea {
   border-color: var(--ink-primary);
   background-color: var(--surface-primary);
 }
+
+/* ============================================================================
+   6. In-Website Regulatory Filing & Call Audio Search / Download Modal
+   ============================================================================ */
+.filing-vault-modal-sheet {
+  max-width: 720px;
+}
+
+.filing-vault-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.filing-vault-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.filing-vault-search-icon {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.filing-vault-search-input {
+  padding-left: 2rem;
+  padding-right: 2rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-spinner {
+  position: absolute;
+  right: 0.65rem;
+  color: var(--ink-muted);
+}
+
+.filing-vault-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.filing-vault-alert {
+  padding: 0.55rem 0.7rem;
+  border-radius: 3px;
+  border: 1px solid var(--sev-critical-border);
+  background-color: var(--sev-critical-bg);
+  color: var(--sev-critical-text);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: min(52vh, 430px);
+  overflow-y: auto;
+  min-width: 0;
+  padding-right: 0.15rem;
+}
+
+.filing-vault-empty {
+  padding: 1.35rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 3px;
+  background-color: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-card {
+  padding: 0.8rem 0.9rem;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.filing-vault-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.filing-ticker-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 3px;
+  background-color: var(--surface-primary);
+  border: 1px solid var(--border-strong);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.filing-company-title {
+  font-size: 0.88rem;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.filing-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filing-source-badge.is-bundle {
+  background-color: var(--verified-bg);
+  color: var(--verified-text);
+  border: 1px solid var(--verified-border);
+}
+
+.filing-source-badge.is-sec-live {
+  background-color: var(--sev-medium-bg);
+  color: var(--sev-medium-text);
+  border: 1px solid var(--sev-medium-border);
+}
+
+.filing-vault-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.48rem;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-attach-btn {
+  margin-left: auto;
+}
+
+.filing-vault-footer {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-hairline);
+  overflow-wrap: anywhere;
+}
+
+/* Confirmation Badges for Attached PDF & Call Audio in Run Audit Modal */
+.attached-files-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.attached-file-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 3px;
+  background-color: var(--verified-bg);
+  border: 1px solid var(--verified-border);
+  color: var(--verified-text);
+  font-size: 0.73rem;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.attached-file-clear-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--verified-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 0.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.attached-file-clear-btn:hover {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 560px) {
+  .modal-backdrop {
+    padding: 0.55rem;
+  }
+
+  .sheet-panel-header,
+  .sheet-panel-body {
+    padding: 0.85rem;
+  }
+
+  .filing-attach-btn {
+    margin-left: 0;
+  }
+
+  .filing-vault-actions .btn-editorial,
+  #open-search-from-audit-modal,
+  [data-testid='open-search-from-audit-modal'] {
+    white-space: normal;
+    max-width: 100%;
+  }
+}

@@ -57,7 +57,13 @@ function resolveFirebaseConfig(): ResolvedFirebaseConfig {
   const appId =
     import.meta.env.VITE_FIREBASE_APP_ID?.trim() || infraFallback.appId || '';
 
-  const isConfigured = Boolean(apiKey && projectId);
+  const isPortlessLocalStaticHost =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'http:' &&
+    window.location.hostname === 'localhost' &&
+    window.location.port === '';
+
+  const isConfigured = Boolean(apiKey && projectId && !isPortlessLocalStaticHost);
 
   return {
     apiKey,

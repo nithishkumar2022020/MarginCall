@@ -9,9 +9,14 @@ import {
   LogOut,
   Mic,
   Play,
+  Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import {
+  FilingVaultSearchModal,
+  type FilingAttachmentSelection,
+} from './FilingVaultSearchModal';
 import {
   lookupSecEdgarFiling,
   type LedgerSourceMode,
@@ -74,6 +79,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   authError,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [modalDataset, setModalDataset] = useState<DatasetKey>(selectedDataset);
   const [auditMode, setAuditMode] = useState<'fast' | 'thorough'>('thorough');
@@ -89,6 +95,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   const [isAuthBusy, setIsAuthBusy] = useState(false);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -118,6 +126,26 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   const openRunModal = () => {
     setModalDataset(selectedDataset);
     setSecFeedError(null);
+    setIsSearchModalOpen(false);
+    setIsModalOpen(true);
+  };
+
+  const openSearchModal = () => {
+    setIsModalOpen(false);
+    setIsMenuOpen(false);
+    setIsSearchModalOpen(true);
+  };
+
+  const handleAttachFromVault = (selection: FilingAttachmentSelection) => {
+    setModalDataset(selection.datasetKey);
+    setCompanyName(selection.companyName);
+    setTicker(selection.ticker);
+    setFiscalPeriod(selection.fiscalPeriod);
+    setPdfFile(selection.pdfFile);
+    setAudioFile(selection.audioFile);
+    setUseLiveSecFeed(selection.source === 'SEC_EDGAR_LIVE');
+    setSecFeedError(null);
+    setIsSearchModalOpen(false);
     setIsModalOpen(true);
   };
 
@@ -234,6 +262,16 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 Compact
               </button>
             </div>
+
+            <button
+              type="button"
+              data-testid="open-filing-search-modal"
+              className="btn-editorial"
+              onClick={openSearchModal}
+            >
+              <Search size={14} />
+              Get Filings
+            </button>
 
             <button
               type="button"
@@ -720,9 +758,77 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                   marginBottom: '1rem',
                 }}
               >
-                <div className="form-label" style={{ marginBottom: '0.45rem' }}>
-                  Statutory Filing &amp; Call Audio (Optional if using Live SEC EDGAR Feed or Verified Registry Filing)
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    marginBottom: '0.55rem',
+                  }}
+                >
+                  <div className="form-label" style={{ marginBottom: 0 }}>
+                    Statutory Filing &amp; Call Audio (Optional if using Live SEC EDGAR Feed or Verified Registry Filing)
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="open-search-from-audit-modal"
+                    className="btn-editorial"
+                    onClick={openSearchModal}
+                  >
+                    <Search size={13} />
+                    Browse &amp; Download Filings / Audio
+                  </button>
                 </div>
+
+                {(pdfFile || audioFile) && (
+                  <div className="attached-files-strip">
+                    {pdfFile && (
+                      <span
+                        data-testid="attached-pdf-badge"
+                        className="attached-file-badge tabular-mono"
+                      >
+                        <span>Attached: {pdfFile.name}</span>
+                        <button
+                          type="button"
+                          className="attached-file-clear-btn"
+                          aria-label="Detach attached PDF"
+                          onClick={() => {
+                            setPdfFile(null);
+                            if (pdfInputRef.current) {
+                              pdfInputRef.current.value = '';
+                            }
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    {audioFile && (
+                      <span
+                        data-testid="attached-audio-badge"
+                        className="attached-file-badge tabular-mono"
+                      >
+                        <span>Attached: {audioFile.name}</span>
+                        <button
+                          type="button"
+                          className="attached-file-clear-btn"
+                          aria-label="Detach attached audio"
+                          onClick={() => {
+                            setAudioFile(null);
+                            if (audioInputRef.current) {
+                              audioInputRef.current.value = '';
+                            }
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <div className="modal-two-col-grid">
                   <div>
                     <label
@@ -732,6 +838,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       Official Filing PDF
                     </label>
                     <input
+                      ref={pdfInputRef}
                       id="upload-pdf-input"
                       type="file"
                       accept=".pdf,application/pdf"
@@ -747,6 +854,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       Call Recording (MP3 / WAV)
                     </label>
                     <input
+                      ref={audioInputRef}
                       id="upload-audio-input"
                       type="file"
                       accept="audio/*,.wav,.mp3,.m4a"
@@ -778,6 +886,12 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
           </div>
         </div>
       )}
+
+      <FilingVaultSearchModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+        onAttachSelection={handleAttachFromVault}
+      />
     </>
   );
 };
