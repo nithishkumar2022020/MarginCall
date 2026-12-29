@@ -369,7 +369,7 @@ def load_audit_media_bytes(
                     mime = detect_audio_mime_type(cand.name, data)
                     return data, mime, f"{audit_id}-{cand.name}"
 
-    # 2. Check local showcase datasets if dataset_key is known or inferred from audit_id
+    # 2. Infer dataset key for showcase / preview IDs
     inferred_ds = dataset_key
     if inferred_ds is None:
         upper_id = audit_id.upper()
@@ -378,31 +378,27 @@ def load_audit_media_bytes(
                 inferred_ds = ds_candidate  # type: ignore[assignment]
                 break
 
-    if inferred_ds is not None:
-        bundle = resolve_showcase_dataset_bundle(inferred_ds, settings=cfg)
-        if kind == "pdf":
-            pdf_path: Path | None = bundle.get("pdf_resolved_path")
-            if pdf_path and pdf_path.is_file():
-                return pdf_path.read_bytes(), "application/pdf", f"{inferred_ds.lower()}-filing.pdf"
-        else:
-            audio_path: Path | None = bundle.get("audio_resolved_path")
-            if audio_path and audio_path.is_file():
-                data = audio_path.read_bytes()
-                mime = detect_audio_mime_type(audio_path.name, data)
-                return data, mime, f"{inferred_ds.lower()}-{audio_path.name}"
-
-    # 3. Fallback to Google Cloud Storage vault download (caching locally for subsequent Range seeks)
-    if not cfg.VERICALL_USE_MEMORY_STORE and cfg.GCS_VAULT_BUCKET:
+    # 3. Prefer Google Cloud Storage vault in production (full-duration TTS audio & sealed PDFs),
+    # caching locally for <1ms subsequent Range slices. Skipped in memory/eval offline modes.
+    if not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE and cfg.GCS_VAULT_BUCKET:
         try:
             storage: Any = importlib.import_module("google.cloud.storage")
 
             storage_client = storage.Client(project=cfg.GCP_PROJECT_ID)
             bucket = storage_client.bucket(cfg.GCS_VAULT_BUCKET)
-            candidates = (
-                [f"audits/{audit_id}/filing.pdf"]
-                if kind == "pdf"
-                else [f"audits/{audit_id}/audio.wav", f"audits/{audit_id}/audio.mp3"]
-            )
+            vault_ids = [audit_id]
+            if inferred_ds is not None and audit_id.lower().startswith(("showcase_", "showcase-")):
+                canonical_showcase_id = f"showcase_{inferred_ds.lower()}"
+                if canonical_showcase_id not in vault_ids:
+                    vault_ids.append(canonical_showcase_id)
+
+            candidates: list[str] = []
+            for vid in vault_ids:
+                if kind == "pdf":
+                    candidates.append(f"audits/{vid}/filing.pdf")
+                else:
+                    candidates.extend([f"audits/{vid}/audio.wav", f"audits/{vid}/audio.mp3"])
+
             for blob_name in candidates:
                 blob = bucket.blob(blob_name)
                 if blob.exists():
@@ -416,6 +412,20 @@ def load_audit_media_bytes(
                     return data, mime, f"{audit_id}-{Path(blob_name).name}"
         except Exception as exc:
             logger.warning("GCS media lookup failed for %s/%s: %s", audit_id, kind, exc)
+
+    # 4. Fallback to local showcase datasets (used in offline tests or if GCS object absent)
+    if inferred_ds is not None:
+        bundle = resolve_showcase_dataset_bundle(inferred_ds, settings=cfg)
+        if kind == "pdf":
+            pdf_path: Path | None = bundle.get("pdf_resolved_path")
+            if pdf_path and pdf_path.is_file():
+                return pdf_path.read_bytes(), "application/pdf", f"{inferred_ds.lower()}-filing.pdf"
+        else:
+            audio_path: Path | None = bundle.get("audio_resolved_path")
+            if audio_path and audio_path.is_file():
+                data = audio_path.read_bytes()
+                mime = detect_audio_mime_type(audio_path.name, data)
+                return data, mime, f"{inferred_ds.lower()}-{audio_path.name}"
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -435,7 +445,7 @@ def build_http_range_response(
     base_headers = {
         "Accept-Ranges": "bytes",
         "Content-Disposition": f'inline; filename="{filename}"',
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "private, no-store, no-transform",
         "Access-Control-Expose-Headers": "Accept-Ranges, Content-Range, Content-Length, Content-Type",
     }
 

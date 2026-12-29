@@ -31,6 +31,7 @@ from google.adk.agents.context import Context
 from google.genai import types
 
 from vericall_shared.hashing import compute_proof_hash
+from vericall_shared.otel import get_tracer
 from vericall_shared.schemas import MathVerificationBatchInput, VerifiedMathBatch
 
 from .prompts import (
@@ -397,36 +398,39 @@ async def run_math_verification_workflow(
         validated = MathVerificationBatchInput.model_validate(payload)
         prompt_text = validated.model_dump_json(indent=2)
 
-    runner = InMemoryRunner(app=app)
-    session = await runner.session_service.create_session(
-        app_name=app.name,
-        user_id=user_id,
-    )
+    tracer = get_tracer("vericall-math-verifier")
+    with tracer.start_as_current_span("math_verifier.verify_batch") as span:
+        span.set_attribute("service.name", "vericall-math-verifier")
+        runner = InMemoryRunner(app=app)
+        session = await runner.session_service.create_session(
+            app_name=app.name,
+            user_id=user_id,
+        )
 
-    final_output: Any = None
-    last_text: str = ""
+        final_output: Any = None
+        last_text: str = ""
 
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=session.id,
-        new_message=types.Content(
-            role="user",
-            parts=[types.Part.from_text(text=prompt_text)],
-        ),
-    ):
-        if event.output is not None:
-            final_output = event.output
-        if event.content and event.content.parts:
-            text_chunk = "".join(
-                p.text for p in event.content.parts if p.text and not getattr(p, "thought", False)
-            )
-            if text_chunk.strip():
-                last_text = text_chunk.strip()
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session.id,
+            new_message=types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=prompt_text)],
+            ),
+        ):
+            if event.output is not None:
+                final_output = event.output
+            if event.content and event.content.parts:
+                text_chunk = "".join(
+                    p.text for p in event.content.parts if p.text and not getattr(p, "thought", False)
+                )
+                if text_chunk.strip():
+                    last_text = text_chunk.strip()
 
-    if isinstance(final_output, VerifiedMathBatch):
-        return final_output
-    if isinstance(final_output, dict):
-        return VerifiedMathBatch.model_validate(final_output)
-    if last_text:
-        return VerifiedMathBatch.model_validate_json(last_text)
-    raise RuntimeError("Math verification workflow completed without producing VerifiedMathBatch")
+        if isinstance(final_output, VerifiedMathBatch):
+            return final_output
+        if isinstance(final_output, dict):
+            return VerifiedMathBatch.model_validate(final_output)
+        if last_text:
+            return VerifiedMathBatch.model_validate_json(last_text)
+        raise RuntimeError("Math verification workflow completed without producing VerifiedMathBatch")

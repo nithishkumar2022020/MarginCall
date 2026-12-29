@@ -27,6 +27,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from vericall_shared.otel import (
     build_cloud_trace_url,
     extract_trace_context,
+    flush_otel,
     get_current_trace_id,
     get_tracer,
     inject_trace_headers,
@@ -158,9 +159,10 @@ async def w3c_traceparent_middleware(request: Request, call_next: Any) -> Any:
     tracer = get_tracer(SERVICE_NAME)
     try:
         with tracer.start_as_current_span(
-            f"{request.method} {request.url.path}",
+            f"math_verifier.{request.method} {request.url.path}",
             context=parent_ctx,
-        ):
+        ) as span:
+            span.set_attribute("service.name", SERVICE_NAME)
             response = await call_next(request)
             trace_id = get_current_trace_id()
             propagated = inject_trace_headers()
@@ -174,6 +176,7 @@ async def w3c_traceparent_middleware(request: Request, call_next: Any) -> Any:
                 )
             return response
     finally:
+        flush_otel(timeout_millis=2500)
         otel_context.detach(token)
 
 
@@ -191,6 +194,7 @@ async def _ensure_base_card(request: Request) -> AgentCard:
     return base_card
 
 
+@app.get("/api/healthz")
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     """Container & Zero-Trust readiness probe."""

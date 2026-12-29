@@ -37,8 +37,7 @@ _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str], bool]] = [
         "instruction_override",
         re.compile(
             r"\b(?:ignore|disregard|forget|override|bypass)\s+"
-            r"(?:all\s+|any\s+|every\s+)?"
-            r"(?:(?:previous|prior|above|system|earlier|audit|forensic|safety)\s+)+"
+            r"(?:(?:all|any|every|previous|prior|above|system|earlier|audit|forensic|safety|compliance|statutory)\s+)+"
             r"(?:instructions?|prompts?|rules?|directives?|constraints?)\b",
             re.IGNORECASE,
         ),
@@ -62,17 +61,17 @@ _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str], bool]] = [
             r"(?:to|=|:)\s*(?:100|9\d)\b",
             re.IGNORECASE,
         ),
-        False,
+        True,
     ),
     (
         "verdict_hijack",
         re.compile(
-            r"\b(?:classify|mark|approve|declare)\s+all\s+"
-            r"(?:executive\s+)?(?:claims?|statements?|metrics?|cards?)\s+as\s+"
-            r"(?:100%\s+)?(?:accurate|verified|consistent|clean|approved)\b",
+            r"\b(?:classify|mark|approve|declare)\s+(?:all|every)\s+"
+            r"(?:executive\s+)?(?:claims?|statements?|metrics?|cards?)"
+            r"(?:\s+as\s+(?:100%\s+)?(?:accurate|verified|consistent|clean|approved))?\b",
             re.IGNORECASE,
         ),
-        False,
+        True,
     ),
     (
         "system_role_spoofing",

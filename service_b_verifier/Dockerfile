@@ -24,7 +24,8 @@ FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH" \
-    PORT=8081 \
+    PYTHONPATH="/app/shared:/app" \
+    PORT=8080 \
     GOOGLE_GENAI_USE_ENTERPRISE=true \
     GOOGLE_CLOUD_PROJECT=gemini-sprints26hyd-1328 \
     GOOGLE_CLOUD_LOCATION=global
@@ -35,10 +36,11 @@ RUN groupadd --gid 10001 vericall && \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 shared /app/shared
 COPY --chown=10001:10001 service_b_verifier/math_verifier /app/math_verifier
 
 USER 10001:10001
 
-EXPOSE 8081
+EXPOSE 8080
 
-CMD ["sh", "-c", "exec uvicorn math_verifier.server:app --host 0.0.0.0 --port \"${PORT:-8081}\""]
+CMD ["sh", "-c", "exec uvicorn math_verifier.server:app --host 0.0.0.0 --port \"${PORT:-8080}\""]

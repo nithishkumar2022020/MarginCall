@@ -89,6 +89,21 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  useEffect(() => {
+    if (!isModalOpen && !isMenuOpen) {
+      return undefined;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setIsModalOpen(false);
+        setIsMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isModalOpen, isMenuOpen]);
+
   const openRunModal = () => {
     setModalDataset(selectedDataset);
     setIsModalOpen(true);

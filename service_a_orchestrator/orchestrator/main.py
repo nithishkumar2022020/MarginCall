@@ -32,7 +32,7 @@ from orchestrator.auth import (
 from orchestrator.config import Settings, configure_genai_environment, get_settings
 from orchestrator.firestore_repo import AuditRepository, get_audit_repository
 from orchestrator.live_interrogator import handle_live_copilot_websocket
-from orchestrator.security import DlpRedactingLogFilter
+from orchestrator.security import DlpRedactingLogFilter, screen_audit_inputs
 from orchestrator.storage_and_cache import (
     build_http_range_response,
     detect_audio_mime_type,
@@ -313,12 +313,26 @@ def create_app() -> FastAPI:
             audio_filename = audio_path.name
 
         try:
-            extract_pdf_pages_and_forensics(uploaded_pdf_bytes)
-        except ValueError as exc:
+            pdf_forensics = extract_pdf_pages_and_forensics(uploaded_pdf_bytes)
+        except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(exc),
+                detail=f"Invalid or corrupted PDF payload: {exc}",
             ) from exc
+
+        if custom_prompt.strip():
+            pre_screen = await screen_audit_inputs(
+                pdf_forensics.combined_paginated_text,
+                custom_user_input=custom_prompt,
+                pdf_hidden_text_alerts=pdf_forensics.hidden_text_alerts,
+                settings=settings,
+            )
+            if pre_screen.status == "BLOCKED":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=pre_screen.blocked_reason
+                    or "Audit input blocked by Model Armor security policy.",
+                )
 
         audit_id = deterministic_id(f"audit_{dataset_key.lower()}")
 
@@ -464,7 +478,7 @@ def create_app() -> FastAPI:
         settings: Settings = Depends(get_settings),
     ) -> Response:
         report = await repo.get_audit_report(audit_id)
-        is_showcase_id = audit_id.lower().startswith("showcase_")
+        is_showcase_id = audit_id.lower().startswith(("showcase_", "showcase-"))
 
         if report is not None:
             if not report.is_showcase:
