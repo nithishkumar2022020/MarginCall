@@ -1,39 +1,42 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  History,
-  Play,
-  ThumbsUp,
-} from 'lucide-react';
+import { ArrowDown, CheckCircle2, Play } from 'lucide-react';
 import {
   DATASET_DESCRIPTORS,
-  FEEDBACK_TAGS_SEEDED,
   formatDecimalDisplay,
   formatSignedBps,
   formatSignedPct,
+  formatUnitDisplay,
   type AcousticMarker,
   type AuditReport,
+  type DensityMode,
   type DiscrepancyCard,
-  type DiscrepancyCategory,
-  type SeededFeedbackTag,
   type SeverityLevel,
 } from '../types/vericall';
+import { classifyFriendlyError, FriendlyAnimojiState } from './FriendlyAnimojiState';
 import { SandboxProofInspector } from './SandboxProofInspector';
 
-export type EvidenceDeskTab = 'pdf' | 'history' | 'proof';
-type LedgerFilter = 'ALL' | 'CRITICAL' | 'OTHER' | 'VERIFIED';
+export type EvidenceDeskTab = 'filing' | 'pdf' | 'history' | 'proof';
+type LedgerFilter = 'ALL' | 'CRITICAL' | 'VERIFIED';
 
 interface DiscrepancyCardListProps {
   report: AuditReport;
+  density: DensityMode;
+  onChangeDensity: (density: DensityMode) => void;
   focusedCardId: string | null;
-  onSelectCardEvidence: (card: DiscrepancyCard, targetTab?: EvidenceDeskTab) => void;
-  onPlayAudioAtSec: (seconds: number, cardId?: string) => void;
+  onSelectCardEvidence: (
+    card: DiscrepancyCard,
+    targetTab?: EvidenceDeskTab,
+    scrollToProof?: boolean,
+  ) => void;
+  onPlayAudioAtSec: (
+    seconds: number,
+    cardId?: string,
+    options?: { autoplay?: boolean; scrollToProof?: boolean },
+  ) => void;
   onJumpPdfPage: (page: number, citationLabel: string, cardId: string) => void;
   onOpenEvidenceTab: (tab: EvidenceDeskTab, card: DiscrepancyCard) => void;
-  onSubmitFeedbackTag: (tag: SeededFeedbackTag, cardId: string) => void;
-  votedKeys: Record<string, boolean>;
+  onScrollToProofSheet?: () => void;
+  onResetCleanPreview?: () => void;
 }
 
 const SEVERITY_RANK: Record<SeverityLevel, number> = {
@@ -42,49 +45,84 @@ const SEVERITY_RANK: Record<SeverityLevel, number> = {
   MEDIUM: 2,
 };
 
-function friendlyCategory(cat: DiscrepancyCategory): string {
-  switch (cat) {
-    case 'MARGIN_BRIDGE_SPIN':
-      return 'Profit Margin Spin';
-    case 'WORKING_CAPITAL_STRESS':
-      return 'Working Capital & Inventory';
-    case 'REPEATED_ONE_OFF_DRIFT':
-      return 'Repeated "One-Off" Excuse';
-    case 'FOOTNOTE_OMISSION':
-      return 'Omitted Footnote Risk';
-    case 'GUIDANCE_WALKBACK':
-      return 'Guidance Walkback';
-    case 'RESTATEMENT_GAP':
-      return 'Restated Numbers Gap';
-    default:
-      return String(cat).replace(/_/g, ' ');
-  }
-}
-
-function friendlyAcousticMarker(m: AcousticMarker): string {
+function friendlyAcousticMarker(m?: AcousticMarker): string {
   switch (m) {
     case 'hesitation_cluster':
       return 'frequent pauses';
     case 'qualifier_stacking':
-      return 'heavy qualifiers';
+      return 'lots of "sort of" qualifiers';
     case 'evasive_pivot':
-      return 'pivoted off GAAP';
+      return 'changed the subject';
     case 'pitch_shift':
-      return 'vocal stress shift';
+      return 'tense voice shift';
     default:
-      return String(m).replace(/_/g, ' ');
+      return m ? String(m).replace(/_/g, ' ') : '';
   }
+}
+
+function formatForensicDeltaStamp(card: DiscrepancyCard): string {
+  const ratios = card.verified_math.forensic_ratios || {};
+  const overstatementStr = ratios.bps_expansion_overstatement;
+  if (overstatementStr) {
+    const overNum = Number.parseFloat(String(overstatementStr));
+    if (Number.isFinite(overNum) && Math.abs(overNum) > 0) {
+      return `-${Math.abs(Math.round(overNum))} bps vs claim`;
+    }
+  }
+
+  const bpsRaw = Number.parseFloat(String(card.verified_math.computed_bps_delta ?? '0'));
+  const pctRaw = Number.parseFloat(String(card.verified_math.computed_pct_delta ?? '0'));
+  const unitLower = String(card.filing_reality.unit || '').toLowerCase();
+
+  const claimedBpsMatch = String(card.audio_claim.claimed_value_raw || '').match(
+    /([+-]?\s*\d+(?:\.\d+)?)\s*(?:bps|basis points)/i,
+  );
+  if (claimedBpsMatch && Number.isFinite(bpsRaw)) {
+    const claimedBps = Number.parseFloat(claimedBpsMatch[1].replace(/\s+/g, ''));
+    if (Number.isFinite(claimedBps) && Math.abs(bpsRaw - claimedBps) >= 10) {
+      const diffVsClaim = Math.round(bpsRaw - claimedBps);
+      return `${diffVsClaim > 0 ? '+' : ''}${diffVsClaim} bps vs claim`;
+    }
+  }
+
+  if (
+    Number.isFinite(bpsRaw) &&
+    Math.abs(bpsRaw) > 0 &&
+    (unitLower.includes('%') || unitLower.includes('pct') || Math.abs(bpsRaw) <= 2500)
+  ) {
+    if (bpsRaw < 0) {
+      return `${formatSignedBps(card.verified_math.computed_bps_delta)} YoY`;
+    }
+    return `Actual ${formatSignedBps(card.verified_math.computed_bps_delta)}`;
+  }
+  if (Number.isFinite(pctRaw) && Math.abs(pctRaw) > 0) {
+    return `${formatSignedPct(card.verified_math.computed_pct_delta)} YoY`;
+  }
+  return `Page ${card.filing_reality.page_number}`;
+}
+
+function computeBarWidths(card: DiscrepancyCard): { claimPct: number; filedPct: number } {
+  const numMatch = String(card.audio_claim.claimed_value_raw || '').match(/-?\d+(?:\.\d+)?/);
+  const claimedNum = numMatch ? Math.abs(Number.parseFloat(numMatch[0])) : 35;
+  const filedNum =
+    Math.abs(Number.parseFloat(String(card.filing_reality.current_period_value ?? '65'))) || 65;
+  const maxVal = Math.max(claimedNum, filedNum, 1);
+  const claimPct = Math.min(92, Math.max(22, Math.round((claimedNum / maxVal) * 86)));
+  const filedPct = Math.min(96, Math.max(30, Math.round((filedNum / maxVal) * 90)));
+  return { claimPct, filedPct };
 }
 
 export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
   report,
+  density,
+  onChangeDensity,
   focusedCardId,
   onSelectCardEvidence,
   onPlayAudioAtSec,
   onJumpPdfPage,
   onOpenEvidenceTab,
-  onSubmitFeedbackTag,
-  votedKeys,
+  onScrollToProofSheet,
+  onResetCleanPreview,
 }) => {
   const [filter, setFilter] = useState<LedgerFilter>('ALL');
 
@@ -103,9 +141,6 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
     if (filter === 'CRITICAL') {
       return allCards.filter((c) => c.severity === 'CRITICAL');
     }
-    if (filter === 'OTHER') {
-      return allCards.filter((c) => c.severity !== 'CRITICAL');
-    }
     return allCards;
   }, [allCards, filter]);
 
@@ -115,341 +150,313 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
 
   return (
     <section aria-label="Call vs Filing Findings">
-      {/* Step 1 Signpost Header — Tells Non-Tech Readers Exactly Where to Look */}
-      <div className="section-guide-bar">
-        <div className="section-step-title">
-          <span className="step-badge tabular-mono">1</span>
-          <span>Select a finding to hear the call &amp; view the filing page</span>
-        </div>
+      {/* Option E v2 Section Bar */}
+      <div className="ev2-section-bar">
+        <span style={{ fontWeight: 600, color: 'var(--ink-secondary)' }}>
+          What They Said on the Call vs. What&apos;s Actually in the Report
+        </span>
 
-        <div className="filter-links" role="tablist" aria-label="Filter Findings">
-          <button
-            type="button"
-            data-testid="filter-severity-ALL"
-            className={`filter-link ${filter === 'ALL' ? 'is-active' : ''}`}
-            onClick={() => setFilter('ALL')}
-          >
-            Contradictions ({allCards.length})
-          </button>
-          {criticalCount > 0 && otherCount > 0 && (
+        <div className="ev2-section-controls">
+          <div className="filter-links" role="tablist" aria-label="Filter Findings">
             <button
               type="button"
-              data-testid="filter-severity-CRITICAL"
-              className={`filter-link ${filter === 'CRITICAL' ? 'is-active' : ''}`}
-              onClick={() => setFilter('CRITICAL')}
+              data-testid="filter-severity-ALL"
+              className={`filter-link ${filter === 'ALL' ? 'is-active' : ''}`}
+              onClick={() => setFilter('ALL')}
             >
-              Major ({criticalCount})
+              {allCards.length} Red Flags Found ({descriptor.currencyHint})
             </button>
-          )}
-          {verifiedClaims.length > 0 && (
+            {criticalCount > 0 && otherCount > 0 && (
+              <button
+                type="button"
+                data-testid="filter-severity-CRITICAL"
+                className={`filter-link ${filter === 'CRITICAL' ? 'is-active' : ''}`}
+                onClick={() => setFilter('CRITICAL')}
+              >
+                Big Gaps ({criticalCount})
+              </button>
+            )}
+            {verifiedClaims.length > 0 && (
+              <button
+                type="button"
+                data-testid="filter-verified-claims"
+                className={`filter-link ${filter === 'VERIFIED' ? 'is-active' : ''}`}
+                onClick={() => setFilter('VERIFIED')}
+              >
+                Matched Report ({verifiedClaims.length})
+              </button>
+            )}
+          </div>
+
+          <div className="density-inline-switch" role="group" aria-label="Reading density">
             <button
               type="button"
-              data-testid="filter-verified-claims"
-              className={`filter-link ${filter === 'VERIFIED' ? 'is-active' : ''}`}
-              onClick={() => setFilter('VERIFIED')}
+              data-testid="density-comfortable"
+              className={`density-switch-btn ${density === 'comfortable' ? 'is-active' : ''}`}
+              onClick={() => onChangeDensity('comfortable')}
             >
-              Verified Accurate ({verifiedClaims.length})
+              Comfortable
             </button>
-          )}
+            <button
+              type="button"
+              data-testid="density-compact"
+              className={`density-switch-btn ${density === 'compact' ? 'is-active' : ''}`}
+              onClick={() => onChangeDensity('compact')}
+            >
+              Compact
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Verified Accurate Control Claims View (Shows Complete Call Coverage!) */}
-      {filter === 'VERIFIED' ? (
-        <div>
+      {/* Zero-Contradiction Celebration Memoji Screen */}
+      {allCards.length === 0 && filter !== 'VERIFIED' ? (
+        <FriendlyAnimojiState
+          info={classifyFriendlyError('', 'CLEAN_REPORT')}
+          primaryActionLabel={onResetCleanPreview ? 'Back to Flagged Example' : undefined}
+          onPrimaryAction={onResetCleanPreview}
+          secondaryActionLabel={
+            verifiedClaims.length > 0 ? `See ${verifiedClaims.length} Checked Numbers` : undefined
+          }
+          onSecondaryAction={
+            verifiedClaims.length > 0 ? () => setFilter('VERIFIED') : undefined
+          }
+        />
+      ) : filter === 'VERIFIED' ? (
+        /* Verified Accurate Control Claims 2-Column Grid */
+        <div className="ev2-cards-grid">
           {verifiedClaims.map((claim, idx) => (
-            <div key={claim.claim_id} className="finding-item">
-              <div className="finding-row-trigger" style={{ cursor: 'default' }}>
-                <span className="finding-num tabular-mono">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <h3 className="finding-headline">
-                    {claim.metric_target}: {claim.claimed_value_raw} ({claim.comparison_basis})
-                  </h3>
-                  <p
-                    className="spoken-quote"
-                    style={{ fontSize: '0.92rem', margin: '0.45rem 0 0.35rem' }}
+            <article
+              key={claim.claim_id}
+              className="ev2-card finding-item"
+              style={{ ['--stagger' as string]: idx, cursor: 'default' }}
+            >
+              <div>
+                <div className="ev2-card-head">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                    <span className="ev2-sev-badge sev-VERIFIED delta-VERIFIED">
+                      <CheckCircle2 size={11} style={{ marginRight: '3px' }} />
+                      MATCHES REPORT
+                    </span>
+                    <span className="ev2-metric-name">{claim.metric_target}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="ev2-time-pill tabular-mono"
+                    onClick={() => onPlayAudioAtSec(claim.audio_timestamp_sec)}
                   >
-                    &ldquo;{claim.verbatim_quote}&rdquo;
-                  </p>
-                  <div className="finding-submeta">
-                    <span>
-                      {claim.speaker_role} at {claim.timestamp_mm_ss}
-                    </span>
-                    <span>·</span>
-                    <span>
-                      Low voice hesitation ({Math.round(claim.vocal_hedging_score * 100)}%)
-                    </span>
-                    <span>·</span>
-                    <button
-                      type="button"
-                      className="citation-pill"
-                      onClick={() => onPlayAudioAtSec(claim.audio_timestamp_sec)}
+                    {claim.speaker_role} · {claim.timestamp_mm_ss}
+                  </button>
+                </div>
+
+                <h3 className="ev2-card-title finding-headline">
+                  Said {claim.claimed_value_raw} ({claim.comparison_basis}) on the call — matches the official report.
+                </h3>
+
+                <div className="ev2-bars-box">
+                  <div className="ev2-bar-row">
+                    <span className="ev2-bar-lbl">Said on Call</span>
+                    <div className="ev2-bar-track">
+                      <div className="ev2-bar-fill is-ok" style={{ width: '82%' }} />
+                    </div>
+                    <span className="ev2-bar-val tabular-mono">{claim.claimed_value_raw}</span>
+                  </div>
+                  <div className="ev2-bar-row">
+                    <span className="ev2-bar-lbl">In Report</span>
+                    <div className="ev2-bar-track">
+                      <div className="ev2-bar-fill is-ok" style={{ width: '82%' }} />
+                    </div>
+                    <span
+                      className="ev2-bar-val tabular-mono"
+                      style={{ color: 'var(--verified-text)' }}
                     >
-                      <Play size={11} />
-                      Listen ({claim.timestamp_mm_ss})
-                    </button>
+                      {claim.claimed_value_raw}
+                    </span>
                   </div>
                 </div>
-                <span className="delta-tag delta-VERIFIED">
-                  <CheckCircle2 size={12} style={{ marginRight: '4px' }} />
-                  Matches Filing
+              </div>
+
+              <div className="ev2-card-foot">
+                <span>
+                  Calm tone ({Math.round((claim.vocal_hedging_score || 0) * 100)}% hesitation)
+                </span>
+                <span style={{ color: 'var(--verified-text)', fontWeight: 600 }}>
+                  Verified Accurate
                 </span>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       ) : (
-        /* Option-A Clean Hairline Contradiction Rows */
-        <div>
+        /* Option E v2 2×2 Compact Finding Cards Grid */
+        <div className="ev2-cards-grid">
           {visibleCards.map((card, idx) => {
-            const isExpanded = focusedCardId === card.card_id;
+            const isSelected = focusedCardId === card.card_id;
             const claim = card.audio_claim;
             const reality = card.filing_reality;
             const math = card.verified_math;
-            const driftCount = (card.historical_drift || []).length;
             const fullCitationBanner = `${reality.statement_or_table} · Page ${reality.page_number}`;
+            const { claimPct, filedPct } = computeBarWidths(card);
 
-            const shortBadgeText =
+            const badgeLabel =
               card.severity === 'CRITICAL'
-                ? 'Major Mismatch'
+                ? 'BIG GAP'
                 : card.severity === 'HIGH'
-                  ? 'Material Gap'
-                  : 'Watch Item';
+                  ? 'HEADS UP'
+                  : 'WORTH NOTING';
 
             const hesitationPct = Math.round((claim.vocal_hedging_score || 0) * 100);
-            const markerNotes = (claim.acoustic_markers || [])
-              .map(friendlyAcousticMarker)
-              .join(', ');
+            const firstMarker = friendlyAcousticMarker(claim.acoustic_markers?.[0]);
 
             return (
               <article
                 key={card.card_id}
                 data-testid={`discrepancy-card-${idx}`}
-                className="finding-item"
+                className={`ev2-card finding-item ${isSelected ? 'is-selected' : ''}`}
+                style={{ ['--stagger' as string]: idx }}
+                onClick={() => onSelectCardEvidence(card)}
               >
-                {/* Clean Hairline Summary Row (Pure Button — Zero Nested Buttons) */}
-                <button
-                  type="button"
-                  className="finding-row-trigger"
-                  onClick={() => onSelectCardEvidence(card)}
-                  aria-expanded={isExpanded}
-                >
-                  <span className="finding-num tabular-mono">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
+                <div>
+                  {/* Card Head: Badge + Metric Name + Timestamp Audio Seek Pill */}
+                  <div className="ev2-card-head">
+                    <button
+                      type="button"
+                      className="finding-row-trigger"
+                      aria-expanded={isSelected}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectCardEvidence(card);
+                      }}
+                    >
+                      <span
+                        className={`ev2-sev-badge delta-tag sev-${card.severity} delta-${card.severity}`}
+                      >
+                        {badgeLabel}
+                      </span>
+                      <span className="ev2-delta-stamp tabular-mono">
+                        {formatForensicDeltaStamp(card)}
+                      </span>
+                      <span className="ev2-metric-name">
+                        {String(idx + 1).padStart(2, '0')} · {card.metric_name}
+                      </span>
+                    </button>
 
-                  <div style={{ minWidth: 0 }}>
-                    <h3 className="finding-headline">{card.headline}</h3>
+                    <button
+                      type="button"
+                      data-testid={`seek-audio-pill-${card.card_id}`}
+                      title={`Jump call audio to ${claim.timestamp_mm_ss} (${claim.audio_timestamp_sec}s)`}
+                      className="ev2-time-pill tabular-mono"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id, {
+                          autoplay: true,
+                          scrollToProof: true,
+                        });
+                      }}
+                    >
+                      <Play size={10} />
+                      <span>
+                        {claim.speaker_role} · {claim.timestamp_mm_ss}
+                      </span>
+                    </button>
                   </div>
 
-                  <span className={`delta-tag delta-${card.severity} tabular-mono`}>
-                    {shortBadgeText}
-                  </span>
-                </button>
+                  {/* Card Headline */}
+                  <h3 className="ev2-card-title finding-headline">{card.headline}</h3>
 
-                {/* Calm Inline Citation Strip (Direct Audio Seek, PDF Page Jump, & Math Proof) */}
-                <div className="finding-submeta-bar">
-                  <span>{friendlyCategory(card.category)}</span>
-                  <span aria-hidden="true">·</span>
+                  {/* Said on Call vs Page N Horizontal Comparison Bars */}
+                  <div className="ev2-bars-box">
+                    <div className="ev2-bar-row">
+                      <span className="ev2-bar-lbl">Said on Call</span>
+                      <div className="ev2-bar-track">
+                        <div
+                          className="ev2-bar-fill is-claim"
+                          style={{ ['--target-w' as string]: `${claimPct}%` }}
+                        />
+                      </div>
+                      <span
+                        className="ev2-bar-val tabular-mono"
+                        title={claim.claimed_value_raw}
+                      >
+                        {claim.claimed_value_raw}
+                      </span>
+                    </div>
 
-                  <button
-                    type="button"
-                    data-testid={`seek-audio-pill-${card.card_id}`}
-                    title={`Jump call audio to ${claim.timestamp_mm_ss} (${claim.audio_timestamp_sec}s)`}
-                    className="inline-meta-link tabular-mono"
-                    onClick={() => onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id)}
-                  >
-                    <Play size={10} />
-                    <span>
-                      {claim.speaker_role} {claim.timestamp_mm_ss}
-                    </span>
-                  </button>
-
-                  <span aria-hidden="true">·</span>
-
-                  <button
-                    type="button"
-                    data-testid={`jump-pdf-pill-${card.card_id}`}
-                    title={`Jump statutory PDF viewer to #page=${reality.page_number}`}
-                    className="inline-meta-link"
-                    onClick={() => {
-                      onJumpPdfPage(reality.page_number, fullCitationBanner, card.card_id);
-                      onOpenEvidenceTab('pdf', card);
-                    }}
-                  >
-                    <BookOpen size={11} />
-                    <span>
-                      {descriptor.filingTitle} p. {reality.page_number}
-                    </span>
-                  </button>
-
-                  <span aria-hidden="true">·</span>
-
-                  <SandboxProofInspector
-                    verifiedMath={math}
-                    compactInline
-                    onOpenDeskProof={() => onOpenEvidenceTab('proof', card)}
-                  />
+                    <div className="ev2-bar-row">
+                      <span className="ev2-bar-lbl">Page {reality.page_number}</span>
+                      <div className="ev2-bar-track">
+                        <div
+                          className="ev2-bar-fill is-actual"
+                          style={{ ['--target-w' as string]: `${filedPct}%` }}
+                        />
+                      </div>
+                      <span className="ev2-bar-val is-actual tabular-mono">
+                        {formatDecimalDisplay(reality.current_period_value)} (
+                        {formatUnitDisplay(reality.unit)})
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Focused Expanded Comparison Sheet (Only Open for Selected Row!) */}
-                {isExpanded && (
-                  <div className="finding-detail-sheet">
-                    <div className="said-vs-filed-grid">
-                      {/* Left: What Was Said on the Call */}
-                      <div style={{ minWidth: 0 }}>
-                        <div className="evidence-col-label">
-                          <span>What the {claim.speaker_role} Said on the Call</span>
-                          <span className="tabular-mono">{claim.claimed_value_raw}</span>
-                        </div>
-
-                        <blockquote className="spoken-quote">
-                          &ldquo;{claim.verbatim_quote}&rdquo;
-                        </blockquote>
-
-                        <div className="hesitation-note">
-                          Voice hesitation:{' '}
-                          <strong className="tabular-mono">{hesitationPct}%</strong>
-                          {markerNotes ? ` (${markerNotes})` : ''}
-                        </div>
-
-                        <button
-                          type="button"
-                          className="btn-editorial"
-                          style={{ padding: '0.32rem 0.68rem', fontSize: '0.75rem' }}
-                          onClick={() => onPlayAudioAtSec(claim.audio_timestamp_sec, card.card_id)}
+                {/* Card Footer: Hesitation + Inline Math Proof Toggle + See Page Proof Cue */}
+                <div>
+                  <div className="ev2-card-foot">
+                    <div className="ev2-card-foot-left">
+                      <span>
+                        Sounded unsure:{' '}
+                        <strong
+                          className="tabular-mono"
+                          style={{ color: 'var(--ink-primary)' }}
                         >
-                          <Play size={12} />
-                          Jump to Call Timestamp ({claim.timestamp_mm_ss})
-                        </button>
-                      </div>
+                          {hesitationPct}%
+                        </strong>
+                        {firstMarker ? ` (${firstMarker})` : ''}
+                      </span>
 
-                      {/* Right: What the Official Filing Shows */}
-                      <div style={{ minWidth: 0 }}>
-                        <div className="evidence-col-label">
-                          <span>What the Filing Shows ({reality.accounting_standard})</span>
-                          <span
-                            className="tabular-mono"
-                            style={{ color: 'var(--sev-critical-text)' }}
-                          >
-                            Page {reality.page_number}
-                          </span>
-                        </div>
-
-                        <table className="clean-kv-table statutory-table">
-                          <tbody>
-                            <tr>
-                              <th>Line Item</th>
-                              <td className="num">{reality.metric_name}</td>
-                            </tr>
-                            <tr>
-                              <th>Current ({reality.unit})</th>
-                              <td className="tabular-mono num">
-                                {formatDecimalDisplay(reality.current_period_value)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Prior ({reality.comparison_basis})</th>
-                              <td className="tabular-mono num">
-                                {formatDecimalDisplay(reality.prior_period_value)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Actual Change</th>
-                              <td
-                                className="tabular-mono num"
-                                style={{ color: 'var(--sev-critical-text)' }}
-                              >
-                                {formatSignedBps(math.computed_bps_delta)} (
-                                {formatSignedPct(math.computed_pct_delta)})
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-
-                        {(reality.footnote_ref || reality.footnote_disclosure_risk) && (
-                          <div
-                            style={{
-                              marginTop: '0.55rem',
-                              fontSize: '0.74rem',
-                              color: 'var(--ink-secondary)',
-                              lineHeight: 1.45,
-                            }}
-                          >
-                            {reality.footnote_ref && (
-                              <strong style={{ color: 'var(--ink-primary)' }}>
-                                {reality.footnote_ref}:{' '}
-                              </strong>
-                            )}
-                            {reality.footnote_disclosure_risk}
-                          </div>
-                        )}
-                      </div>
+                      <span
+                        className="ev2-proof-inline-slot"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <SandboxProofInspector
+                          verifiedMath={math}
+                          compactInline
+                          onOpenDeskProof={() => onOpenEvidenceTab('proof', card)}
+                        />
+                      </span>
                     </div>
 
-                    {/* Plain-English Why It Matters */}
-                    <p className="plain-explanation">{card.forensic_analysis}</p>
-
-                    {/* Direct Evidence Desk Jump Links + Subtle Feedback Row */}
-                    <div className="finding-actions-footer">
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                        <button
-                          type="button"
-                          className="citation-pill"
-                          onClick={() => {
-                            onJumpPdfPage(reality.page_number, fullCitationBanner, card.card_id);
-                            onOpenEvidenceTab('pdf', card);
-                          }}
-                        >
-                          <BookOpen size={12} />
-                          View Filing Page {reality.page_number}
-                          <ArrowRight size={11} />
-                        </button>
-
-                        {driftCount > 0 && (
-                          <button
-                            type="button"
-                            className="citation-pill"
-                            onClick={() => onOpenEvidenceTab('history', card)}
-                          >
-                            <History size={12} />
-                            Past Quarters ({driftCount})
-                          </button>
-                        )}
-                      </div>
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                        {FEEDBACK_TAGS_SEEDED.map((tag) => {
-                          const count = report.feedback_counts?.[tag] ?? 0;
-                          const voteKey = `${report.audit_id}:${card.card_id}:${tag}`;
-                          const hasVoted = Boolean(votedKeys[voteKey]);
-                          const tagSlug = tag.toLowerCase().replace(/\s+/g, '-');
-
-                          return (
-                            <button
-                              key={tag}
-                              type="button"
-                              data-testid={`feedback-tag-${idx}-${tagSlug}`}
-                              className={`feedback-tag-btn ${hasVoted ? 'is-voted' : ''}`}
-                              onClick={() => onSubmitFeedbackTag(tag, card.card_id)}
-                              title="Rate the clarity of this finding"
-                            >
-                              <ThumbsUp size={10} />
-                              <span>{tag}</span>
-                              {count > 0 && (
-                                <span className="tabular-mono" style={{ fontWeight: 600 }}>
-                                  {count}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      data-testid={`jump-pdf-pill-${card.card_id}`}
+                      title={`Jump statutory PDF viewer to #page=${reality.page_number}`}
+                      className="ev2-inspect-cue"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectCardEvidence(card);
+                        onJumpPdfPage(reality.page_number, fullCitationBanner, card.card_id);
+                      }}
+                    >
+                      See Page {reality.page_number} Proof →
+                    </button>
                   </div>
-                )}
+
+                  {isSelected && (
+                    <button
+                      type="button"
+                      className="finding-detail-sheet ev2-selected-cue"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onScrollToProofSheet?.();
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        Inspect in Side-by-Side Proof below
+                        <ArrowDown size={11} />
+                      </span>
+                      <span className="tabular-mono">Page {reality.page_number}</span>
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}
