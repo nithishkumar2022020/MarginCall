@@ -105,6 +105,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   isDark = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<RegionsPlugin | null>(null);
   const pendingSeekRef = useRef<AudioSeekRequest | null>(null);
@@ -114,6 +115,16 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+
+  // Live mutable refs so the 60fps canvas loop reads state with zero React re-renders
+  const liveStateRef = useRef({
+    isPlaying: false,
+    currentTime: 0,
+    totalDuration: 110,
+    playbackRate: 1,
+    isDark: false,
+    hesitationSpans: [] as Array<{ startRatio: number; endRatio: number; isFocused: boolean }>,
+  });
 
   const activeCard = useMemo(() => {
     const cards = report.discrepancy_cards || [];
@@ -134,6 +145,239 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     ];
     return Math.max(95, ...(ends.length > 0 ? ends : [95])) + 12;
   }, [report.all_audio_claims, report.discrepancy_cards]);
+
+  const effectiveTotalDuration = duration || estimatedDuration;
+
+  useEffect(() => {
+    const safeDur = Math.max(effectiveTotalDuration, 1);
+    const spans = (report.discrepancy_cards || []).map((card) => {
+      const s = Math.max(0, Math.min(card.audio_claim.audio_timestamp_sec, safeDur - 1));
+      const e = Math.min(
+        safeDur,
+        Math.max(s + 5, card.audio_claim.audio_end_sec || s + 11),
+      );
+      return {
+        startRatio: s / safeDur,
+        endRatio: e / safeDur,
+        isFocused: card.card_id === focusedCardId,
+      };
+    });
+    liveStateRef.current = {
+      isPlaying,
+      currentTime,
+      totalDuration: safeDur,
+      playbackRate,
+      isDark,
+      hesitationSpans: spans,
+    };
+  }, [
+    currentTime,
+    effectiveTotalDuration,
+    focusedCardId,
+    isDark,
+    isPlaying,
+    playbackRate,
+    report.discrepancy_cards,
+  ]);
+
+  // 60fps Undulating Multi-Harmonic Wavy Visualizer (Idle gentle wave + Active speech surge)
+  useEffect(() => {
+    const canvas = waveCanvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+    let phase = 0;
+    let smoothEnergy = 0.38;
+    let lastTs = performance.now();
+
+    const drawFrame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const st = liveStateRef.current;
+      const targetEnergy = st.isPlaying ? 0.92 : 0.42;
+      smoothEnergy += (targetEnergy - smoothEnergy) * Math.min(1, dt * 6);
+      const phaseSpeed = (st.isPlaying ? 4.4 : 1.55) * st.playbackRate;
+      if (!reducedMotion) {
+        phase += dt * phaseSpeed;
+      }
+
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(120, Math.floor(rect.width));
+      const h = Math.max(28, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const midY = h * 0.5;
+      const progressRatio = Math.max(
+        0,
+        Math.min(1, st.currentTime / Math.max(1, st.totalDuration)),
+      );
+      const playheadX = progressRatio * w;
+
+      // 1. Subtle crimson/rose hesitation highlight bands behind contradicted claims
+      for (const sp of st.hesitationSpans) {
+        const sx = sp.startRatio * w;
+        const sw = Math.max(8, (sp.endRatio - sp.startRatio) * w);
+        ctx.fillStyle = sp.isFocused
+          ? st.isDark
+            ? 'rgba(244, 63, 94, 0.20)'
+            : 'rgba(225, 29, 72, 0.12)'
+          : st.isDark
+            ? 'rgba(244, 63, 94, 0.10)'
+            : 'rgba(225, 29, 72, 0.06)';
+        ctx.beginPath();
+        ctx.roundRect(sx, 3, sw, h - 6, 4);
+        ctx.fill();
+      }
+
+      // 2. Three Undulating Liquid-Light Sine Ribbons (Gemini / Siri fluid wave)
+      const ribbons = [
+        {
+          freq: 0.022,
+          freq2: 0.049,
+          speedMul: 1.0,
+          amp: h * 0.3 * smoothEnergy,
+          stroke: st.isDark ? 'rgba(96, 165, 250, 0.55)' : 'rgba(37, 99, 235, 0.42)',
+          fill: st.isDark ? 'rgba(59, 130, 246, 0.14)' : 'rgba(66, 133, 244, 0.11)',
+          lineW: 1.6,
+        },
+        {
+          freq: 0.031,
+          freq2: 0.017,
+          speedMul: -1.28,
+          amp: h * 0.25 * smoothEnergy,
+          stroke: st.isDark ? 'rgba(167, 139, 250, 0.52)' : 'rgba(155, 114, 203, 0.42)',
+          fill: st.isDark ? 'rgba(139, 92, 246, 0.12)' : 'rgba(155, 114, 203, 0.09)',
+          lineW: 1.45,
+        },
+        {
+          freq: 0.018,
+          freq2: 0.041,
+          speedMul: 1.65,
+          amp: h * 0.21 * smoothEnergy,
+          stroke: st.isDark ? 'rgba(56, 189, 248, 0.5)' : 'rgba(6, 182, 212, 0.42)',
+          fill: st.isDark ? 'rgba(6, 182, 212, 0.1)' : 'rgba(6, 182, 212, 0.08)',
+          lineW: 1.35,
+        },
+      ];
+
+      const stepPx = 4;
+      for (const rb of ribbons) {
+        // Upper + lower mirrored fluid envelope
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += stepPx) {
+          const edgeTaper = Math.sin((x / w) * Math.PI);
+          const yOff =
+            (Math.sin(x * rb.freq + phase * rb.speedMul) * 0.62 +
+              Math.cos(x * rb.freq2 - phase * rb.speedMul * 0.7) * 0.38) *
+            rb.amp *
+            (0.28 + 0.72 * edgeTaper);
+          const y = midY + yOff;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = rb.stroke;
+        ctx.lineWidth = rb.lineW;
+        ctx.stroke();
+
+        ctx.lineTo(w, midY);
+        ctx.lineTo(0, midY);
+        ctx.closePath();
+        ctx.fillStyle = rb.fill;
+        ctx.fill();
+      }
+
+      // 3. Undulating Wavy Acoustic Bars (combines real call cadence + live traveling wave)
+      const barCount = Math.max(36, Math.min(84, Math.floor(w / 7)));
+      const slotW = w / barCount;
+      const barW = Math.max(2, Math.min(3.2, slotW * 0.46));
+
+      for (let i = 0; i < barCount; i += 1) {
+        const ratio = (i + 0.5) / barCount;
+        const cx = ratio * w;
+        const edgeEnv = 0.35 + 0.65 * Math.sin(ratio * Math.PI);
+        const speechContour =
+          0.35 +
+          0.42 * Math.abs(Math.sin(i * 0.43 + 0.8)) +
+          0.23 * Math.abs(Math.cos(i * 0.19));
+        const liveWave =
+          0.55 +
+          0.45 *
+            Math.sin(i * 0.32 - phase * 1.85) *
+            Math.cos(i * 0.14 + phase * 0.95);
+
+        const barAmp = Math.max(
+          0.16,
+          Math.min(0.92, speechContour * liveWave * edgeEnv * (0.58 + 0.55 * smoothEnergy)),
+        );
+        const barH = Math.max(4, barAmp * (h - 6));
+        const by = midY - barH * 0.5;
+
+        const inHesitation = st.hesitationSpans.some(
+          (sp) => ratio >= sp.startRatio && ratio <= sp.endRatio,
+        );
+        const isPlayed = cx <= playheadX;
+
+        if (inHesitation) {
+          ctx.fillStyle = isPlayed
+            ? st.isDark
+              ? '#fb7185'
+              : '#e11d48'
+            : st.isDark
+              ? 'rgba(251, 113, 133, 0.72)'
+              : 'rgba(225, 29, 72, 0.68)';
+        } else if (isPlayed) {
+          ctx.fillStyle = st.isDark ? '#60a5fa' : '#0f172a';
+        } else {
+          ctx.fillStyle = st.isDark
+            ? 'rgba(148, 163, 184, 0.46)'
+            : 'rgba(37, 99, 235, 0.34)';
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(cx - barW * 0.5, by, barW, barH, barW * 0.5);
+        ctx.fill();
+      }
+
+      // 4. Crisp Playhead Cursor Line + Glowing Bead
+      const clampedHeadX = Math.max(2, Math.min(w - 2, playheadX));
+      ctx.strokeStyle = st.isDark ? '#fb7185' : '#e11d48';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(clampedHeadX, 2);
+      ctx.lineTo(clampedHeadX, h - 2);
+      ctx.stroke();
+
+      ctx.fillStyle = st.isDark ? '#fb7185' : '#e11d48';
+      ctx.beginPath();
+      ctx.arc(clampedHeadX, midY, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(drawFrame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   const populateRegions = useCallback(
     (regions: RegionsPlugin, totalDuration: number) => {
@@ -176,7 +420,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
 
     const ws = WaveSurfer.create({
       container: el,
-      height: 34,
+      height: 38,
       waveColor: isDark ? '#64748b' : '#94a3b8',
       progressColor: isDark ? '#60a5fa' : '#0f172a',
       cursorColor: isDark ? '#fb7185' : '#e11d48',
@@ -293,16 +537,6 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   }, [resolvedAudioUrl, report.audit_id]);
 
   useEffect(() => {
-    if (wsRef.current) {
-      wsRef.current.setOptions({
-        waveColor: isDark ? '#64748b' : '#94a3b8',
-        progressColor: isDark ? '#60a5fa' : '#0f172a',
-        cursorColor: isDark ? '#fb7185' : '#e11d48',
-      });
-    }
-  }, [isDark]);
-
-  useEffect(() => {
     if (isReady && regionsRef.current && duration > 0) {
       populateRegions(regionsRef.current, duration);
     }
@@ -375,7 +609,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
               className="ev2-track-sub tabular-mono"
               data-testid="waveform-timestamp-readout"
             >
-              {formatMmSs(currentTime)} / {formatMmSs(duration || estimatedDuration)}
+              {formatMmSs(currentTime)} / {formatMmSs(effectiveTotalDuration)}
               {activeCard ? ` · ${hesitationPct}% unsure tone` : ''}
             </div>
           </div>
@@ -385,7 +619,12 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
           className="ev2-waveform-strip"
           title="Click anywhere on the audio wave to jump there"
         >
-          <div ref={containerRef} data-testid="wavesurfer-container" />
+          <canvas className="ev2-live-wave-canvas" ref={waveCanvasRef} aria-hidden="true" />
+          <div
+            ref={containerRef}
+            className="ev2-ws-interact-layer"
+            data-testid="wavesurfer-container"
+          />
         </div>
 
         <div className="ev2-deck-right">
