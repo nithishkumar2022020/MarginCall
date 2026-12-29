@@ -3,6 +3,8 @@ import { CheckCircle2 } from 'lucide-react';
 import {
   DATASET_DESCRIPTORS,
   formatDecimalDisplay,
+  formatSignedBps,
+  formatSignedPct,
   type AcousticMarker,
   type AuditReport,
   type DensityMode,
@@ -46,6 +48,23 @@ function friendlyAcousticMarker(m?: AcousticMarker): string {
     default:
       return m ? String(m).replace(/_/g, ' ') : '';
   }
+}
+
+function formatForensicDeltaStamp(card: DiscrepancyCard): string {
+  const bpsRaw = Number.parseFloat(String(card.verified_math.computed_bps_delta ?? '0'));
+  const pctRaw = Number.parseFloat(String(card.verified_math.computed_pct_delta ?? '0'));
+  const unitLower = String(card.filing_reality.unit || '').toLowerCase();
+  if (
+    Number.isFinite(bpsRaw) &&
+    Math.abs(bpsRaw) > 0 &&
+    (unitLower.includes('%') || unitLower.includes('pct') || Math.abs(bpsRaw) <= 2500)
+  ) {
+    return `${formatSignedBps(card.verified_math.computed_bps_delta)} gap`;
+  }
+  if (Number.isFinite(pctRaw) && Math.abs(pctRaw) > 0) {
+    return `${formatSignedPct(card.verified_math.computed_pct_delta)} YoY`;
+  }
+  return `Page ${card.filing_reality.page_number}`;
 }
 
 function computeBarWidths(card: DiscrepancyCard): { claimPct: number; filedPct: number } {
@@ -279,6 +298,9 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       >
                         {badgeLabel}
                       </span>
+                      <span className="ev2-delta-stamp tabular-mono">
+                        {formatForensicDeltaStamp(card)}
+                      </span>
                       <span className="ev2-metric-name">
                         {String(idx + 1).padStart(2, '0')} · {card.metric_name}
                       </span>
@@ -308,7 +330,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       <div className="ev2-bar-track">
                         <div
                           className="ev2-bar-fill is-claim"
-                          style={{ width: `${claimPct}%` }}
+                          style={{ ['--target-w' as string]: `${claimPct}%` }}
                         />
                       </div>
                       <span
@@ -324,7 +346,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       <div className="ev2-bar-track">
                         <div
                           className="ev2-bar-fill is-actual"
-                          style={{ width: `${filedPct}%` }}
+                          style={{ ['--target-w' as string]: `${filedPct}%` }}
                         />
                       </div>
                       <span className="ev2-bar-val is-actual tabular-mono">

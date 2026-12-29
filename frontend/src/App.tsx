@@ -103,6 +103,7 @@ export const App: React.FC = () => {
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [seekRequest, setSeekRequest] = useState<AudioSeekRequest | null>(null);
   const [isTransientSeeking, setIsTransientSeeking] = useState<boolean>(false);
+  const [isProofLockedPulse, setIsProofLockedPulse] = useState<boolean>(false);
   const [isHeaderScrolled, setIsHeaderScrolled] = useState<boolean>(false);
   const [previewState, setPreviewState] = useState<FriendlyStateKind | null>(
     detectInitialPreviewState,
@@ -193,7 +194,10 @@ export const App: React.FC = () => {
 
   const pulseTransientLoader = useCallback(() => {
     setIsTransientSeeking(true);
-    window.setTimeout(() => setIsTransientSeeking(false), 240);
+    setIsProofLockedPulse(false);
+    window.requestAnimationFrame(() => setIsProofLockedPulse(true));
+    window.setTimeout(() => setIsTransientSeeking(false), 260);
+    window.setTimeout(() => setIsProofLockedPulse(false), 620);
   }, []);
 
   const sortedCards = useMemo(() => {
@@ -401,12 +405,19 @@ export const App: React.FC = () => {
         >
           <defs>
             <linearGradient id="ev2-orbit-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.08" />
-              <stop offset="26%" stopColor="#4285f4" stopOpacity="0.48" />
-              <stop offset="52%" stopColor="#9b72cb" stopOpacity="0.52" />
-              <stop offset="76%" stopColor="#06b6d4" stopOpacity="0.48" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.08" />
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.1" />
+              <stop offset="24%" stopColor="#4285f4" stopOpacity="0.65" />
+              <stop offset="50%" stopColor="#9b72cb" stopOpacity="0.72" />
+              <stop offset="76%" stopColor="#06b6d4" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.1" />
             </linearGradient>
+            <filter id="ev2-horizon-glow" x="-10%" y="-20%" width="120%" height="140%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           <ellipse
             cx="720"
@@ -414,7 +425,8 @@ export const App: React.FC = () => {
             rx="780"
             ry="290"
             stroke="url(#ev2-orbit-grad)"
-            strokeWidth="1.75"
+            strokeWidth="2"
+            filter="url(#ev2-horizon-glow)"
           />
           <ellipse
             cx="720"
@@ -422,14 +434,15 @@ export const App: React.FC = () => {
             rx="560"
             ry="245"
             stroke="#4285f4"
-            strokeOpacity="0.38"
+            strokeOpacity="0.45"
             strokeWidth="1.5"
             strokeDasharray="6 8"
           />
-          <circle className="ev2-mote m1" cx="230" cy="175" r="3" fill="#2563eb" />
-          <circle className="ev2-mote m2" cx="495" cy="138" r="2.8" fill="#9b72cb" />
-          <circle className="ev2-mote m3" cx="945" cy="168" r="3.1" fill="#06b6d4" />
-          <circle className="ev2-mote m2" cx="1210" cy="142" r="2.6" fill="#ec4899" />
+          <circle className="ev2-mote m1" cx="195" cy="182" r="3.4" fill="#2563eb" filter="url(#ev2-horizon-glow)" />
+          <circle className="ev2-mote m2" cx="465" cy="136" r="3.1" fill="#9b72cb" filter="url(#ev2-horizon-glow)" />
+          <circle className="ev2-mote m3" cx="720" cy="198" r="2.5" fill="#ec4899" />
+          <circle className="ev2-mote m3" cx="955" cy="164" r="3.5" fill="#06b6d4" filter="url(#ev2-horizon-glow)" />
+          <circle className="ev2-mote m1" cx="1235" cy="144" r="3" fill="#ec4899" filter="url(#ev2-horizon-glow)" />
         </svg>
       </div>
 
@@ -528,7 +541,9 @@ export const App: React.FC = () => {
           {activeCard && (
             <section
               ref={proofSheetRef}
-              className="ev2-evidence-sheet evidence-desk-pane"
+              className={`ev2-evidence-sheet evidence-desk-pane ${
+                isProofLockedPulse ? 'is-locked-pulse' : ''
+              }`}
               aria-label="Side-by-Side Proof"
             >
               <div className="ev2-sheet-head desk-top-header">

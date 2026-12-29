@@ -345,13 +345,16 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     : 0;
 
   return (
-    <aside className="ev2-transport-deck" aria-label="Call Audio Player">
+    <aside
+      className={`ev2-transport-deck ${isPlaying ? 'is-playing' : ''}`}
+      aria-label="Call Audio Player"
+    >
       <div className="ev2-deck-inner">
         <div className="ev2-deck-left">
           <button
             type="button"
             data-testid="waveform-play-pause"
-            className="ev2-play-btn"
+            className={`ev2-play-btn ${isPlaying ? 'is-live-audio' : ''}`}
             onClick={handleTogglePlay}
             disabled={!isReady}
             aria-label={isPlaying ? 'Pause call audio' : 'Play call audio'}

@@ -10,20 +10,44 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
 }) => {
   const [expanded, setExpanded] = React.useState(false);
   const score = Math.max(0, Math.min(100, Math.round(report.executive_credibility_index)));
+  const [displayScore, setDisplayScore] = React.useState(score);
+  const [ringAnimatedScore, setRingAnimatedScore] = React.useState(0);
   const cards = report.discrepancy_cards || [];
+  const criticalCount = cards.filter((c) => c.severity === 'CRITICAL').length;
   const descriptor = DATASET_DESCRIPTORS[report.dataset_key] ?? DATASET_DESCRIPTORS.US_10Q;
+
+  React.useEffect(() => {
+    let rafId = 0;
+    const startVal = 0;
+    const durationMs = 560;
+    const t0 = performance.now();
+    setRingAnimatedScore(0);
+    const frame = window.requestAnimationFrame(() => setRingAnimatedScore(score));
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(1, (now - t0) / durationMs);
+      const eased = 1 - Math.pow(1 - elapsed, 4);
+      setDisplayScore(Math.round(startVal + (score - startVal) * eased));
+      if (elapsed < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [report.audit_id, score]);
 
   const claimsPool =
     report.all_audio_claims && report.all_audio_claims.length > 0
       ? report.all_audio_claims
       : cards.map((c) => c.audio_claim);
 
-  const avgHedgingPct =
+  const peakHedgingPct =
     claimsPool.length > 0
       ? Math.round(
-          (claimsPool.reduce((acc, c) => acc + (c.vocal_hedging_score || 0), 0) /
-            claimsPool.length) *
-            100,
+          Math.max(...claimsPool.map((c) => c.vocal_hedging_score || 0)) * 100,
         )
       : 0;
 
@@ -45,7 +69,8 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
 
   const radius = 28;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - score / 100);
+  const dashOffset = circumference * (1 - ringAnimatedScore / 100);
+  const severityState = score < 55 ? 'is-danger' : score < 75 ? 'is-caution' : 'is-clean';
 
   return (
     <section
@@ -103,7 +128,7 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
       </div>
 
       <div className="ev2-meter-block">
-        <div className="ev2-ring-wrap">
+        <div className={`ev2-ring-wrap ${severityState}`}>
           <svg
             className="ev2-ring-svg"
             viewBox="0 0 68 68"
@@ -123,16 +148,17 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
               }}
             />
           </svg>
-          <span className="ev2-ring-num tabular-mono">{score}</span>
+          <span className="ev2-ring-num tabular-mono">{displayScore}</span>
         </div>
 
         <div className="ev2-meter-meta">
-          <span className="ev2-meter-label">Trust Score</span>
+          <span className="ev2-meter-label">Trust Score · /100</span>
           <span className="ev2-meter-risk" style={{ color: trustToneColor }}>
             {trustLabel}
           </span>
-          <span className="ev2-meter-sub">
-            Speaker hesitation: {avgHedgingPct}% avg
+          <span className="ev2-meter-sub tabular-mono">
+            {criticalCount > 0 ? `${criticalCount} critical · ` : ''}
+            {peakHedgingPct}% peak hesitation
           </span>
         </div>
       </div>

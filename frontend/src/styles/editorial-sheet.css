@@ -872,6 +872,15 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.ev2-ring-wrap.is-danger .ev2-ring-svg {
+  filter: drop-shadow(0 0 9px rgba(225, 29, 72, 0.42));
+}
+
+.ev2-ring-wrap.is-clean .ev2-ring-svg {
+  filter: drop-shadow(0 0 9px rgba(16, 185, 129, 0.38));
 }
 
 .ev2-ring-svg {
@@ -883,15 +892,15 @@ textarea:focus-visible {
 .ev2-ring-track {
   fill: none;
   stroke: var(--surface-3);
-  stroke-width: 5;
+  stroke-width: 5.5;
 }
 
 .ev2-ring-progress {
   fill: none;
   stroke: var(--accent-actual);
-  stroke-width: 5;
-  stroke-linecap: butt;
-  transition: stroke-dashoffset 520ms var(--ease-out-expo), stroke 300ms ease;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 680ms var(--ease-out-expo), stroke 300ms ease;
 }
 
 .ev2-ring-num {
@@ -1050,7 +1059,7 @@ textarea:focus-visible {
   border-color: var(--border-2);
 }
 
-/* Signature Orbiting Gemini 4-Stop Conic Halo Border on Selected Card */
+/* Signature Orbiting Gemini 4-Stop Conic Halo Border + Soft Spotlight Bloom on Selected Card */
 .ev2-card.is-selected {
   border: 2px solid transparent;
   background-color: var(--surface-primary);
@@ -1066,8 +1075,22 @@ textarea:focus-visible {
     );
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow: var(--card-shadow-active);
-  animation: ev2HaloSpin 6.5s linear infinite;
+  box-shadow:
+    0 0 0 4px rgba(66, 133, 244, 0.1),
+    0 14px 36px -6px rgba(66, 133, 244, 0.3),
+    0 22px 48px -12px rgba(155, 114, 203, 0.26);
+  animation: ev2HaloSpin 6s linear infinite;
+}
+
+.ev2-delta-stamp {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--sev-critical-text);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-1);
+  flex-shrink: 0;
 }
 
 .ev2-card-head {
@@ -1202,18 +1225,32 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
+@keyframes ev2BarGrow {
+  from {
+    width: 0%;
+  }
+  to {
+    width: var(--target-w, 50%);
+  }
+}
+
 .ev2-bar-fill {
   height: 100%;
   border-radius: 3px;
+  width: var(--target-w, 50%);
+  animation: ev2BarGrow 520ms var(--ease-out-expo) backwards;
   transition: width 460ms var(--ease-out-expo);
 }
 
 .ev2-bar-fill.is-claim {
-  background-color: var(--accent-claim);
+  background: linear-gradient(90deg, var(--accent-claim), #38bdf8);
+  animation-delay: calc(var(--stagger, 0) * 55ms + 40ms);
 }
 
 .ev2-bar-fill.is-actual {
-  background-color: var(--accent-actual);
+  background: linear-gradient(90deg, var(--accent-actual), #fb7185);
+  box-shadow: 0 0 8px rgba(225, 29, 72, 0.35);
+  animation-delay: calc(var(--stagger, 0) * 55ms + 130ms);
 }
 
 .ev2-bar-fill.is-ok {
@@ -1323,6 +1360,19 @@ textarea:focus-visible {
 /* ============================================================================
    6. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid (.ev2-evidence-sheet)
    ============================================================================ */
+@keyframes ev2ProofLockFlash {
+  0% {
+    box-shadow:
+      0 0 0 3px rgba(66, 133, 244, 0.45),
+      0 18px 44px -8px rgba(155, 114, 203, 0.35);
+    border-color: var(--accent-brand);
+  }
+  100% {
+    box-shadow: var(--card-shadow);
+    border-color: var(--border-1);
+  }
+}
+
 .ev2-evidence-sheet {
   margin-top: 18px;
   background-color: var(--surface-elevated);
@@ -1330,6 +1380,11 @@ textarea:focus-visible {
   border-radius: 12px;
   box-shadow: var(--card-shadow);
   overflow: hidden;
+  transition: border-color 220ms ease, box-shadow 260ms ease;
+}
+
+.ev2-evidence-sheet.is-locked-pulse {
+  animation: ev2ProofLockFlash 580ms var(--ease-out-expo);
 }
 
 .ev2-sheet-head {
@@ -1657,6 +1712,30 @@ textarea:focus-visible {
     0 12px 34px -8px rgba(37, 99, 235, 0.26),
     0 4px 16px -4px rgba(155, 114, 203, 0.2);
   animation: ev2HaloSpin 9s linear infinite;
+}
+
+@keyframes ev2LiveAudioPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
+  }
+}
+
+.ev2-transport-deck.is-playing {
+  animation: ev2HaloSpin 3.8s linear infinite;
+  box-shadow:
+    0 0 0 3px rgba(66, 133, 244, 0.2),
+    0 16px 42px -6px rgba(66, 133, 244, 0.38);
+}
+
+.ev2-play-btn.is-live-audio {
+  background-color: var(--accent-actual);
+  border-color: var(--accent-actual);
+  color: #ffffff;
+  animation: ev2LiveAudioPulse 1.6s ease-out infinite;
 }
 
 .ev2-deck-inner {
@@ -2407,7 +2486,10 @@ textarea:focus-visible {
   .ev2-mote,
   .ev2-card,
   .ev2-card.is-selected,
-  .ev2-transport-deck {
+  .ev2-bar-fill,
+  .ev2-evidence-sheet.is-locked-pulse,
+  .ev2-transport-deck,
+  .ev2-play-btn.is-live-audio {
     animation: none !important;
     transition: none !important;
   }
