@@ -33,12 +33,17 @@ from orchestrator.config import Settings, configure_genai_environment, get_setti
 from orchestrator.firestore_repo import AuditRepository, get_audit_repository
 from orchestrator.live_interrogator import handle_live_copilot_websocket
 from orchestrator.live_regulatory_feed import (
+    FeedItemNotFoundError,
+    InvalidFeedItemIdError,
     InvalidSecTickerError,
     SecTickerNotFoundError,
     SecUpstreamUnavailableError,
     build_statutory_pdf_from_sec_feed,
     fetch_sec_edgar_company_feed,
     get_live_regulatory_tape,
+    parse_feed_item_id,
+    resolve_registry_bundle_download,
+    search_regulatory_filings,
 )
 from orchestrator.security import DlpRedactingLogFilter, screen_audit_inputs
 from orchestrator.storage_and_cache import (
@@ -121,6 +126,7 @@ def create_app() -> FastAPI:
             "Content-Range",
             "Content-Length",
             "Content-Type",
+            "Content-Disposition",
             "traceparent",
         ],
     )
@@ -164,6 +170,127 @@ def create_app() -> FastAPI:
     @fastapi_app.get("/api/feeds/live-tape")
     async def live_regulatory_tape() -> dict[str, Any]:
         return get_live_regulatory_tape()
+
+    @fastapi_app.get("/api/feeds/search")
+    async def search_filings_feed(
+        q: str = "",
+        limit: int = 15,
+        settings: Settings = Depends(get_settings),
+    ) -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        return await search_regulatory_filings(
+            q,
+            limit=limit,
+            datasets_dir=settings.datasets_dir,
+            client=sec_client,
+        )
+
+    @fastapi_app.get("/api/feeds/files/pdf")
+    async def download_feed_pdf(
+        item_id: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> Response:
+        try:
+            kind_prefix, target_key = parse_feed_item_id(item_id)
+        except (InvalidFeedItemIdError, InvalidSecTickerError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if kind_prefix == "registry":
+            try:
+                pdf_bytes, mime_type, filename = resolve_registry_bundle_download(
+                    target_key,
+                    kind="pdf",
+                    datasets_dir=settings.datasets_dir,
+                )
+            except FeedItemNotFoundError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=str(exc),
+                ) from exc
+            return Response(
+                content=pdf_bytes,
+                media_type=mime_type,
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store",
+                },
+            )
+
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            sec_feed = await fetch_sec_edgar_company_feed(target_key, client=sec_client)
+        except InvalidSecTickerError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except SecTickerNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except SecUpstreamUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+        pdf_bytes = build_statutory_pdf_from_sec_feed(sec_feed)
+        safe_ticker = str(sec_feed.get("ticker") or target_key).strip().upper()
+        safe_filename = f"{safe_ticker}_SEC_EDGAR_Statutory_Filing.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @fastapi_app.get("/api/feeds/files/audio")
+    async def download_feed_audio(
+        item_id: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> Response:
+        try:
+            kind_prefix, target_key = parse_feed_item_id(item_id)
+        except (InvalidFeedItemIdError, InvalidSecTickerError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        if kind_prefix == "sec":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=(
+                    f"No bundled earnings-call audio exists for live SEC EDGAR item 'sec:{target_key}'."
+                ),
+            )
+
+        try:
+            audio_bytes, mime_type, filename = resolve_registry_bundle_download(
+                target_key,
+                kind="audio",
+                datasets_dir=settings.datasets_dir,
+            )
+        except FeedItemNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+        return Response(
+            content=audio_bytes,
+            media_type=mime_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     @fastapi_app.get("/api/feeds/sec-edgar/lookup")
     async def lookup_sec_edgar_feed(ticker: str = "") -> dict[str, Any]:

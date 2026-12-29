@@ -44,6 +44,91 @@ export interface SecEdgarLookupResult {
   operatingIncomeSummary: string;
 }
 
+export interface FilingSearchItem {
+  item_id: string;
+  source: 'VERIFIED_BUNDLE' | 'SEC_EDGAR_LIVE';
+  dataset_key: DatasetKey;
+  ticker: string;
+  company_name: string;
+  identifier: string;
+  jurisdiction_label: string;
+  fiscal_period: string;
+  has_pdf: boolean;
+  has_audio: boolean;
+  pdf_download_url: string;
+  pdf_filename: string;
+  audio_download_url: string | null;
+  audio_filename: string | null;
+  external_filing_url: string;
+}
+
+function resolveFeedUrl(relativeOrFullUrl: string): string {
+  const trimmed = relativeOrFullUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const apiBase = resolveApiBaseUrl();
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${apiBase}${normalizedPath}`;
+}
+
+export async function searchRegulatoryFilings(
+  query: string,
+  limit = 15,
+): Promise<FilingSearchItem[]> {
+  const apiBase = resolveApiBaseUrl();
+  const res = await fetch(
+    `${apiBase}/api/feeds/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    { headers: { Accept: 'application/json' } },
+  );
+
+  if (!res.ok) {
+    let detail = `Regulatory filing search returned HTTP ${res.status}`;
+    try {
+      const errBody = (await res.json()) as Record<string, unknown>;
+      if (typeof errBody.detail === 'string' && errBody.detail.trim()) {
+        detail = errBody.detail.trim();
+      }
+    } catch {
+      // Keep HTTP status fallback
+    }
+    throw new Error(detail);
+  }
+
+  const raw = (await res.json()) as unknown;
+  if (Array.isArray(raw)) {
+    return raw as FilingSearchItem[];
+  }
+  if (raw && typeof raw === 'object') {
+    const results = (raw as { results?: unknown }).results;
+    if (Array.isArray(results)) {
+      return results as FilingSearchItem[];
+    }
+  }
+  return [];
+}
+
+export async function fetchFilingBlobAsFile(
+  relativeOrFullUrl: string,
+  filename: string,
+  fallbackMime: string,
+): Promise<File> {
+  const targetUrl = resolveFeedUrl(relativeOrFullUrl);
+  const res = await fetch(targetUrl);
+  if (!res.ok) {
+    throw new Error(`Unable to download ${filename} (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const headerMime = res.headers.get('content-type')?.split(';')[0]?.trim() || '';
+  const resolvedMime =
+    blob.type && blob.type !== 'application/octet-stream'
+      ? blob.type
+      : headerMime && headerMime !== 'application/octet-stream'
+        ? headerMime
+        : fallbackMime;
+  return new File([blob], filename, { type: resolvedMime });
+}
+
 function formatEdgarFactValue(rawVal: unknown, rawUnit: unknown): string {
   if (rawVal === null || rawVal === undefined || rawVal === '') {
     return '—';

@@ -536,3 +536,173 @@ def test_showcase_media_mp3_and_range_streaming(
         assert range_resp.headers["content-type"].startswith("audio/mpeg")
         assert int(range_resp.headers["content-length"]) == 1024
         assert range_resp.content == raw_mp3[:1024]
+
+
+def test_in_website_filing_search_verified_bundles_and_sec_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_sec_feed_cache()
+    monkeypatch.setenv("ADK_EVAL_MODE", "true")
+    monkeypatch.setenv("VERICALL_USE_MEMORY_STORE", "true")
+    monkeypatch.setenv("VERICALL_SKIP_GCS_UPLOAD", "true")
+    get_settings.cache_clear()
+    reset_audit_repository(get_settings())
+
+    asgi_app = create_app()
+    asgi_app.state.sec_feed_http_client = httpx.AsyncClient(transport=_make_sec_mock_transport())
+
+    with TestClient(asgi_app) as client:
+        # 1. Default featured catalog (empty query)
+        default_resp = client.get("/api/feeds/search")
+        assert default_resp.status_code == 200
+        default_body = default_resp.json()
+        assert default_body["query"] == ""
+        assert default_body["total"] == 15
+        results = default_body["results"]
+        assert len(results) == 15
+
+        verified_items = [r for r in results if r["source"] == "VERIFIED_BUNDLE"]
+        sec_live_items = [r for r in results if r["source"] == "SEC_EDGAR_LIVE"]
+        assert [r["item_id"] for r in verified_items] == [
+            "registry:hpq",
+            "registry:infy",
+            "registry:fractal",
+            "registry:lscc",
+            "registry:dixon",
+            "registry:ather",
+        ]
+        assert all(r["has_pdf"] is True and r["has_audio"] is True for r in verified_items)
+        assert len(sec_live_items) == 9
+        assert all(
+            r["has_pdf"] is True
+            and r["has_audio"] is False
+            and r["audio_download_url"] is None
+            and r["audio_filename"] is None
+            for r in sec_live_items
+        )
+
+        # Ensure zero prohibited placeholder words in user-facing search payload
+        raw_catalog_text = json.dumps(default_body).lower()
+        for banned_word in ("sample", "demo", "mock", "simulated"):
+            assert banned_word not in raw_catalog_text
+
+        # 2. Search by company name ("infosys") -> verified SEBI bundle deduplicates sec:INFY
+        infy_resp = client.get("/api/feeds/search?q=infosys")
+        assert infy_resp.status_code == 200
+        infy_results = infy_resp.json()["results"]
+        assert infy_results[0]["item_id"] == "registry:infy"
+        assert infy_results[0]["dataset_key"] == "SEBI_LODR"
+        assert infy_results[0]["audio_filename"] == "INFY_Q3_FY26_Earnings_Call.mp3"
+        assert "sec:INFY" not in {r["item_id"] for r in infy_results}
+
+        # 3. Explicit "sec:" prefix forces live SEC EDGAR entry even for bundled tickers
+        sec_hpq_resp = client.get("/api/feeds/search?q=sec:HPQ")
+        assert sec_hpq_resp.status_code == 200
+        sec_hpq_results = sec_hpq_resp.json()["results"]
+        assert sec_hpq_results[0]["item_id"] == "sec:HPQ"
+        assert sec_hpq_results[0]["source"] == "SEC_EDGAR_LIVE"
+
+        # 4. Search built-in SEC issuer ("NVDA") and SEC company_tickers.json issuer ("Broadcom")
+        nvda_resp = client.get("/api/feeds/search?q=NVDA")
+        assert nvda_resp.status_code == 200
+        assert nvda_resp.json()["results"][0]["item_id"] == "sec:NVDA"
+        assert nvda_resp.json()["results"][0]["identifier"] == "CIK 0001045810"
+
+        avgo_resp = client.get("/api/feeds/search?q=Broadcom")
+        assert avgo_resp.status_code == 200
+        avgo_top = avgo_resp.json()["results"][0]
+        assert avgo_top["item_id"] == "sec:AVGO"
+        assert avgo_top["company_name"] == "Broadcom Inc."
+        assert avgo_top["identifier"] == "CIK 0001730168"
+
+        # 5. Search by SEC CIK digits and Indian CIN
+        cik_resp = client.get("/api/feeds/search?q=0000047217")
+        assert cik_resp.status_code == 200
+        assert cik_resp.json()["results"][0]["item_id"] == "registry:hpq"
+
+        cin_resp = client.get("/api/feeds/search?q=L32101UP1993PLC066581")
+        assert cin_resp.status_code == 200
+        assert cin_resp.json()["results"][0]["item_id"] == "registry:dixon"
+
+
+def test_direct_pdf_and_audio_file_downloads_and_error_boundaries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_sec_feed_cache()
+    monkeypatch.setenv("ADK_EVAL_MODE", "true")
+    monkeypatch.setenv("VERICALL_USE_MEMORY_STORE", "true")
+    monkeypatch.setenv("VERICALL_SKIP_GCS_UPLOAD", "true")
+    get_settings.cache_clear()
+    reset_audit_repository(get_settings())
+
+    asgi_app = create_app()
+    asgi_app.state.sec_feed_http_client = httpx.AsyncClient(transport=_make_sec_mock_transport())
+
+    with TestClient(asgi_app) as client:
+        # 1. Verified bundle PDF download (registry:hpq)
+        reg_pdf = client.get("/api/feeds/files/pdf?item_id=registry:hpq")
+        assert reg_pdf.status_code == 200
+        assert reg_pdf.headers["content-type"].startswith("application/pdf")
+        assert (
+            reg_pdf.headers["content-disposition"] == 'attachment; filename="HPQ_Q3_FY26_Form_10Q.pdf"'
+        )
+        assert reg_pdf.headers["cache-control"] == "no-store"
+        assert reg_pdf.content.startswith(b"%PDF-")
+
+        # 2. Verified bundle MP3 audio download (registry:infy)
+        reg_mp3 = client.get("/api/feeds/files/audio?item_id=registry:infy")
+        assert reg_mp3.status_code == 200
+        assert reg_mp3.headers["content-type"].startswith("audio/mpeg")
+        assert (
+            reg_mp3.headers["content-disposition"]
+            == 'attachment; filename="INFY_Q3_FY26_Earnings_Call.mp3"'
+        )
+        assert reg_mp3.headers["cache-control"] == "no-store"
+        assert len(reg_mp3.content) > 1024
+
+        # 3. Verified bundle WAV audio download (registry:lscc)
+        reg_wav = client.get("/api/feeds/files/audio?item_id=registry:lscc")
+        assert reg_wav.status_code == 200
+        assert reg_wav.headers["content-type"].startswith("audio/wav")
+        assert (
+            reg_wav.headers["content-disposition"]
+            == 'attachment; filename="LSCC_Q3_FY25_Earnings_Call.wav"'
+        )
+        assert reg_wav.content.startswith(b"RIFF")
+
+        # 4. On-the-fly synthesized live SEC EDGAR PDF download (sec:HPQ)
+        sec_pdf = client.get("/api/feeds/files/pdf?item_id=sec:HPQ")
+        assert sec_pdf.status_code == 200
+        assert sec_pdf.headers["content-type"].startswith("application/pdf")
+        assert (
+            sec_pdf.headers["content-disposition"]
+            == 'attachment; filename="HPQ_SEC_EDGAR_Statutory_Filing.pdf"'
+        )
+        assert sec_pdf.headers["cache-control"] == "no-store"
+        assert sec_pdf.content.startswith(b"%PDF-1.4")
+        sec_forensics = extract_pdf_pages_and_forensics(sec_pdf.content)
+        assert sec_forensics.page_count == 3
+        assert "0000047217" in sec_forensics.combined_paginated_text
+        assert "15677000000" in sec_forensics.combined_paginated_text
+
+        # 5. Boundary errors: 400 on missing/malformed item_id
+        for bad_id in ("", "unknown:hpq", "registry:", "sec:", "sec:BAD$SYM!"):
+            assert client.get(f"/api/feeds/files/pdf?item_id={bad_id}").status_code == 400
+            assert client.get(f"/api/feeds/files/audio?item_id={bad_id}").status_code == 400
+
+        # 6. Boundary errors: 404 on sec:* audio, unknown registry slug, or unknown SEC ticker
+        sec_audio_404 = client.get("/api/feeds/files/audio?item_id=sec:HPQ")
+        assert sec_audio_404.status_code == 404
+        assert "sec:HPQ" in sec_audio_404.json()["detail"]
+
+        assert client.get("/api/feeds/files/pdf?item_id=registry:unknown_issuer").status_code == 404
+        assert client.get("/api/feeds/files/audio?item_id=registry:unknown_issuer").status_code == 404
+        assert client.get("/api/feeds/files/pdf?item_id=sec:ZZZZZZ").status_code == 404
+
+        # 7. Boundary error: 502 on SEC EDGAR upstream outage during PDF download
+        clear_sec_feed_cache()
+        asgi_app.state.sec_feed_http_client = httpx.AsyncClient(
+            transport=_make_sec_mock_transport(fail_upstream=True)
+        )
+        sec_outage = client.get("/api/feeds/files/pdf?item_id=sec:HPQ")
+        assert sec_outage.status_code == 502
