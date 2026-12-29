@@ -15,6 +15,7 @@ import {
   FriendlyAnimojiState,
   type FriendlyStateKind,
 } from './components/FriendlyAnimojiState';
+import { GrillMeIntakeWizard } from './components/GrillMeIntakeWizard';
 import { HistoricalDriftTimeline } from './components/HistoricalDriftTimeline';
 import { InstitutionalHeader } from './components/InstitutionalHeader';
 import { LiveFilingsFeedLanding } from './components/LiveFilingsFeedLanding';
@@ -26,7 +27,12 @@ import {
   WaveformAcousticPane,
   type AudioSeekRequest,
 } from './components/WaveformAcousticPane';
-import { useAuditPipeline } from './hooks/useAuditPipeline';
+import {
+  fetchAutoPreparePlan,
+  fetchFilingBlobAsFile,
+  triggerBrowserFileDownload,
+  useAuditPipeline,
+} from './hooks/useAuditPipeline';
 import {
   ensureAuthenticatedIdToken,
   firebaseConfig,
@@ -43,6 +49,7 @@ import {
   formatSignedBps,
   formatSignedPct,
   formatUnitDisplay,
+  type AutoPreparePlan,
   type DatasetKey,
   type DensityMode,
   type DiscrepancyCard,
@@ -123,6 +130,18 @@ export const App: React.FC = () => {
   const [activeFilingBriefQuery, setActiveFilingBriefQuery] = useState<string | null>(
     null,
   );
+  const [isAutoPreparingCompany, setIsAutoPreparingCompany] = useState<string | null>(
+    null,
+  );
+  const [grillWizardState, setGrillWizardState] = useState<{
+    isOpen: boolean;
+    initialQuery: string;
+    preloadedPlan: AutoPreparePlan | null;
+  }>({
+    isOpen: false,
+    initialQuery: '',
+    preloadedPlan: null,
+  });
   const [addCompanyRequest, setAddCompanyRequest] =
     useState<PrefilledAddCompanyRequest | null>(null);
   const [pdfJumpTarget, setPdfJumpTarget] = useState<PdfJumpTarget>({
@@ -429,6 +448,94 @@ export const App: React.FC = () => {
     ],
   );
 
+  const handleAutoAnalyzeCompany = useCallback(
+    async (queryOrTicker: string) => {
+      const cleaned = queryOrTicker.trim();
+      if (!cleaned) return;
+      setPreviewState(null);
+      clearPipelineError();
+      setIsAutoPreparingCompany(
+        `Auto-downloading ${cleaned.toUpperCase()} PDF + Call Audio & starting analysis…`,
+      );
+
+      try {
+        const plan = await fetchAutoPreparePlan(cleaned);
+
+        if (
+          plan.ready_for_zero_touch &&
+          !plan.needs_user_input &&
+          plan.pdf_download_url &&
+          plan.audio_download_url
+        ) {
+          const pdfFilename =
+            plan.pdf_filename || `${plan.ticker}_Statutory_Filing.pdf`;
+          const audioFilename =
+            plan.audio_filename || `${plan.ticker}_Earnings_Call_Clip.wav`;
+          const lowerAudio = audioFilename.toLowerCase();
+          const audioMime = lowerAudio.endsWith('.wav')
+            ? 'audio/wav'
+            : lowerAudio.endsWith('.m4a')
+              ? 'audio/mp4'
+              : 'audio/mpeg';
+
+          setIsAutoPreparingCompany(
+            `Auto-downloading ${plan.ticker} PDF + Call Audio & starting analysis…`,
+          );
+
+          const [pdfFile, audioFile] = await Promise.all([
+            fetchFilingBlobAsFile(
+              plan.pdf_download_url,
+              pdfFilename,
+              'application/pdf',
+            ),
+            fetchFilingBlobAsFile(
+              plan.audio_download_url,
+              audioFilename,
+              audioMime,
+            ),
+          ]);
+
+          triggerBrowserFileDownload(pdfFile, pdfFile.name);
+          triggerBrowserFileDownload(audioFile, audioFile.name);
+
+          setIsAutoPreparingCompany(null);
+          setActiveFilingBriefQuery(null);
+          scrollToAuditReportAnchor();
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => scrollToAuditReportAnchor(), 75);
+          }
+
+          await runLiveAudit({
+            datasetKey: plan.dataset_key,
+            mode: plan.recommended_mode,
+            companyName: plan.company_name,
+            ticker: plan.ticker,
+            fiscalPeriod: plan.fiscal_period,
+            pdfFile,
+            audioFile,
+            useLiveSecFeed: false,
+          });
+          return;
+        }
+
+        setIsAutoPreparingCompany(null);
+        setGrillWizardState({
+          isOpen: true,
+          initialQuery: cleaned,
+          preloadedPlan: plan,
+        });
+      } catch {
+        setIsAutoPreparingCompany(null);
+        setGrillWizardState({
+          isOpen: true,
+          initialQuery: cleaned,
+          preloadedPlan: null,
+        });
+      }
+    },
+    [clearPipelineError, runLiveAudit, scrollToAuditReportAnchor],
+  );
+
   const driftCount = activeCard?.historical_drift?.length ?? 0;
   const totalReportDriftCount = useMemo(
     () =>
@@ -439,7 +546,11 @@ export const App: React.FC = () => {
     [effectiveReport.discrepancy_cards],
   );
   const displayedDriftBadge = driftCount > 0 ? driftCount : totalReportDriftCount;
-  const isKineticActive = isRunningAudit || isLoadingInitial || isTransientSeeking;
+  const isKineticActive =
+    isRunningAudit ||
+    isLoadingInitial ||
+    isTransientSeeking ||
+    Boolean(isAutoPreparingCompany);
 
   const fullScreenFriendlyError = useMemo(() => {
     if (previewState === 'NOT_FOUND') {
@@ -642,6 +753,7 @@ export const App: React.FC = () => {
               scrollToAuditReportAnchor();
             }}
             onInspectCompanyFiling={handleInspectCompanyFiling}
+            onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
             onOpenAddCompanyModal={(prefill) =>
               setAddCompanyRequest({
                 nonce: Date.now(),
@@ -656,11 +768,33 @@ export const App: React.FC = () => {
             }
           />
 
+          {isAutoPreparingCompany && (
+            <div
+              className="ev2-auto-prepare-pill"
+              role="status"
+              aria-live="polite"
+              data-testid="auto-prepare-progress-pill"
+            >
+              <div className="ev2-auto-prepare-pill-left">
+                <span className="e2-spinner" aria-hidden="true" />
+                <span>{isAutoPreparingCompany}</span>
+              </div>
+              <span
+                className="tabular-mono"
+                style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}
+              >
+                PDF + Audio Auto-Fetch
+              </span>
+            </div>
+          )}
+
           {activeFilingBriefQuery ? (
             <CompanyFilingBriefView
               queryOrTicker={activeFilingBriefQuery}
               onBackToFeed={() => setActiveFilingBriefQuery(null)}
               onOpenCompletedAudit={handleOpenAuditedDataset}
+              onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
+              isAutoAnalyzing={Boolean(isAutoPreparingCompany)}
               onStartAuditWithFiling={(prefill) =>
                 setAddCompanyRequest({
                   nonce: Date.now(),
@@ -679,6 +813,7 @@ export const App: React.FC = () => {
                 activeDataset={selectedDataset}
                 onInspectCompanyFiling={handleInspectCompanyFiling}
                 onOpenAuditedDataset={(ds) => handleOpenAuditedDataset(ds)}
+                onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
               />
 
               {/* Anchor & Section Divider for Full Call-vs-Filing Audit Reports */}
@@ -1059,6 +1194,25 @@ export const App: React.FC = () => {
         onSelectCard={(card) => handleSelectCardEvidence(card)}
         onOpenCopilot={() => setIsCopilotOpen(true)}
         isDark={haloTheme === 'G3'}
+      />
+
+      {/* Grill-Me One-Question-at-a-Time Intake Wizard */}
+      <GrillMeIntakeWizard
+        isOpen={grillWizardState.isOpen}
+        initialQuery={grillWizardState.initialQuery}
+        preloadedPlan={grillWizardState.preloadedPlan}
+        onClose={() =>
+          setGrillWizardState((prev) => ({ ...prev, isOpen: false }))
+        }
+        onCompleteAndAnalyze={async (payload) => {
+          setGrillWizardState((prev) => ({ ...prev, isOpen: false }));
+          setActiveFilingBriefQuery(null);
+          scrollToAuditReportAnchor();
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => scrollToAuditReportAnchor(), 75);
+          }
+          await runLiveAudit(payload);
+        }}
       />
 
       {/* Slide-Over Voice & Text Assistant Drawer */}

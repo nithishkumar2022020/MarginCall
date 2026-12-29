@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
+  Download,
   FileText,
   Loader2,
   Paperclip,
@@ -39,6 +40,7 @@ interface CompanySearchOmnibarProps {
   onSelectExistingReport: (report: AuditReport) => void;
   onOpenAddCompanyModal: (prefill?: Omit<PrefilledAddCompanyRequest, 'nonce'>) => void;
   onInspectCompanyFiling?: (queryOrTicker: string) => void;
+  onAutoAnalyzeCompany?: (queryOrTicker: string) => void;
 }
 
 function inferAudioMimeType(filename: string | null | undefined): string {
@@ -116,6 +118,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
   onSelectExistingReport,
   onOpenAddCompanyModal,
   onInspectCompanyFiling,
+  onAutoAnalyzeCompany,
 }) => {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -283,6 +286,14 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
     onInspectCompanyFiling(cleaned);
   };
 
+  const handleAutoAnalyzeTarget = (rawTarget: string) => {
+    const cleaned = rawTarget.trim();
+    if (!cleaned || !onAutoAnalyzeCompany) return;
+    setIsOpen(false);
+    setQuery('');
+    onAutoAnalyzeCompany(cleaned);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
@@ -361,6 +372,33 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           aria-label="Company search suggestions"
           data-testid="company-search-dropdown"
         >
+          {/* 1-Click Auto-Download Audio + PDF & Analyze for typed query */}
+          {query.trim() && onAutoAnalyzeCompany && (
+            <button
+              type="button"
+              data-testid="omnibar-auto-analyze-query"
+              className="ev2-omnibar-add-row"
+              onClick={() => handleAutoAnalyzeTarget(query.trim())}
+            >
+              <div className="ev2-omnibar-add-left">
+                <span className="ev2-omnibar-plus-badge">
+                  <Download size={13} aria-hidden="true" />
+                </span>
+                <div>
+                  <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
+                    Auto-Download Audio + PDF &amp; Analyze &ldquo;{query.trim()}&rdquo;
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}>
+                    Fetch latest official filing PDF + call audio clip automatically &amp; run analysis
+                  </div>
+                </div>
+              </div>
+              <span className="ev2-omnibar-go">
+                Auto-Analyze <ArrowRight size={12} />
+              </span>
+            </button>
+          )}
+
           {/* If user typed ANY company/ticker, offer 1-click Latest Filing Brief + Audit New Call */}
           {query.trim() && onInspectCompanyFiling && (
             <button
@@ -447,6 +485,19 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
                     </button>
 
                     <div className="ev2-omnibar-filing-actions">
+                      {onAutoAnalyzeCompany && (
+                        <button
+                          type="button"
+                          data-testid={`auto-analyze-${item.item_id}`}
+                          title="Automatically download PDF + call audio clip and run analysis"
+                          className="btn-editorial btn-editorial-primary"
+                          style={{ height: '28px', padding: '0 9px', fontSize: '11.5px' }}
+                          onClick={() => handleAutoAnalyzeTarget(item.ticker || item.company_name)}
+                        >
+                          <Download size={11} aria-hidden="true" />
+                          <span>Auto-Analyze</span>
+                        </button>
+                      )}
                       {onInspectCompanyFiling && (
                         <button
                           type="button"
@@ -486,7 +537,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
                       <button
                         type="button"
                         data-testid={`attach-item-${item.item_id}`}
-                        className="btn-editorial btn-editorial-primary"
+                        className="btn-editorial"
                         style={{ height: '28px', padding: '0 9px', fontSize: '11.5px' }}
                         onClick={() => void handleAttachFilingItem(item)}
                         disabled={attachingItemId !== null}

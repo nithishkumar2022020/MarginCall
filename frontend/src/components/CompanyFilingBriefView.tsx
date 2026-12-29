@@ -35,6 +35,8 @@ export interface CompanyFilingBriefViewProps {
     fiscalPeriod: string;
     source: 'VERIFIED_BUNDLE' | 'SEC_EDGAR_LIVE';
   }) => void;
+  onAutoAnalyzeCompany?: (queryOrTicker: string) => void;
+  isAutoAnalyzing?: boolean;
 }
 
 const VERIFIED_BUNDLE_TICKERS = new Set([
@@ -272,6 +274,8 @@ export const CompanyFilingBriefView: React.FC<CompanyFilingBriefViewProps> = ({
   onBackToFeed,
   onOpenCompletedAudit,
   onStartAuditWithFiling,
+  onAutoAnalyzeCompany,
+  isAutoAnalyzing = false,
 }) => {
   const [brief, setBrief] = useState<CompanyFilingBrief | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -330,6 +334,18 @@ export const CompanyFilingBriefView: React.FC<CompanyFilingBriefViewProps> = ({
       source: isVerifiedBundle ? 'VERIFIED_BUNDLE' : 'SEC_EDGAR_LIVE',
     });
   }, [brief, onStartAuditWithFiling]);
+
+  const handleAutoAnalyze = useCallback(() => {
+    if (!onAutoAnalyzeCompany) {
+      handleStartAudit();
+      return;
+    }
+    const target = (brief?.ticker || queryOrTicker || '').trim();
+    if (!target) {
+      return;
+    }
+    onAutoAnalyzeCompany(target);
+  }, [brief, handleStartAudit, onAutoAnalyzeCompany, queryOrTicker]);
 
   const metricEntries = useMemo(() => {
     if (!brief?.key_metrics) {
@@ -414,14 +430,45 @@ export const CompanyFilingBriefView: React.FC<CompanyFilingBriefViewProps> = ({
               </button>
             )}
 
+            {onAutoAnalyzeCompany && (
+              <button
+                type="button"
+                data-testid="brief-top-auto-analyze-btn"
+                onClick={handleAutoAnalyze}
+                disabled={isAutoAnalyzing}
+                className="btn-editorial btn-editorial-primary ev2-auto-analyze-cta"
+                title="Automatically download PDF + call audio clip and run analysis"
+              >
+                {isAutoAnalyzing ? (
+                  <>
+                    <span className="e2-spinner" aria-hidden="true" />
+                    <span>Downloading Audio + PDF…</span>
+                  </>
+                ) : (
+                  <>
+                    <Download size={14} aria-hidden="true" />
+                    <span>Download Audio + PDF &amp; Analyze</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="brief-start-audit-btn"
               onClick={handleStartAudit}
-              className="btn-editorial btn-editorial-primary"
+              className={
+                onAutoAnalyzeCompany
+                  ? 'btn-editorial'
+                  : 'btn-editorial btn-editorial-primary'
+              }
             >
               <ShieldCheck size={14} aria-hidden="true" />
-              <span>Audit Call Audio vs. This Filing</span>
+              <span>
+                {onAutoAnalyzeCompany
+                  ? 'Custom Upload / Options'
+                  : 'Audit Call Audio vs. This Filing'}
+              </span>
             </button>
           </div>
         )}
@@ -734,11 +781,38 @@ export const CompanyFilingBriefView: React.FC<CompanyFilingBriefViewProps> = ({
                 paddingTop: '4px',
               }}
             >
+              {onAutoAnalyzeCompany && (
+                <button
+                  type="button"
+                  data-testid="brief-auto-analyze-btn"
+                  onClick={handleAutoAnalyze}
+                  disabled={isAutoAnalyzing}
+                  className="btn-editorial btn-editorial-primary ev2-auto-analyze-cta"
+                  title="Automatically download PDF + call audio clip and run analysis"
+                >
+                  {isAutoAnalyzing ? (
+                    <>
+                      <span className="e2-spinner" aria-hidden="true" />
+                      <span>Downloading Audio + PDF…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download size={14} aria-hidden="true" />
+                      <span>Download Audio + PDF &amp; Analyze</span>
+                    </>
+                  )}
+                </button>
+              )}
+
               <a
                 data-testid="brief-download-pdf"
                 href={resolvedPdfHref}
                 download={brief.latest_filing.pdf_filename}
-                className="btn-editorial btn-editorial-primary"
+                className={
+                  onAutoAnalyzeCompany
+                    ? 'btn-editorial'
+                    : 'btn-editorial btn-editorial-primary'
+                }
               >
                 <Download size={14} aria-hidden="true" />
                 <span>Download Latest Filing PDF</span>
