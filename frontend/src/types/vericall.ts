@@ -476,3 +476,45 @@ export interface CompanyFilingBrief {
   fetched_at_iso: string;
 }
 
+export interface GrillQuestionOption {
+  label: string;
+  value: string;
+  description?: string;
+  recommended?: boolean;
+}
+
+export interface GrillQuestionSpec {
+  id: string;
+  kind?: string;
+  question: string;
+  options: GrillQuestionOption[];
+  allow_other?: boolean;
+  other_placeholder?: string;
+  requires_pdf_upload?: boolean;
+  requires_audio_upload?: boolean;
+}
+
+export interface AutoPreparePlan {
+  query: string;
+  resolved: boolean;
+  ready_for_zero_touch: boolean;
+  needs_user_input: boolean;
+  company_name: string;
+  ticker: string;
+  dataset_key: DatasetKey;
+  fiscal_period: string;
+  filing_form: string;
+  filing_date: string;
+  pdf_ready: boolean;
+  pdf_download_url: string | null;
+  pdf_filename: string | null;
+  audio_ready: boolean;
+  audio_source_kind: string;
+  audio_download_url: string | null;
+  audio_filename: string | null;
+  recommended_mode: 'fast' | 'thorough';
+  status_headline: string;
+  questions: GrillQuestionSpec[];
+}
+
+
