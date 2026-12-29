@@ -388,40 +388,48 @@ export const App: React.FC = () => {
       data-halo-theme={haloTheme}
       data-testid="editorial-sheet-root"
     >
-      {/* Porcelain / Nebula Base Tint + Top-Horizon Antigravity × Gemini Crown Glow */}
+      {/* Porcelain / Nebula Base Tint + Crisp Full-Viewport Grid + Bright Antigravity × Gemini Aurora */}
       <div className="ev2-canvas-tint" aria-hidden="true" />
+      <div className="ev2-bg-grid-layer" aria-hidden="true" />
       <div className="ev2-backdrop" aria-hidden="true">
         <div className="ev2-bg-orbs" />
-        <div className="ev2-bg-grid" />
         <svg
           className="ev2-ag-orbit"
-          viewBox="0 0 1440 360"
+          viewBox="0 0 1440 440"
           fill="none"
           preserveAspectRatio="none"
         >
+          <defs>
+            <linearGradient id="ev2-orbit-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.08" />
+              <stop offset="26%" stopColor="#4285f4" stopOpacity="0.48" />
+              <stop offset="52%" stopColor="#9b72cb" stopOpacity="0.52" />
+              <stop offset="76%" stopColor="#06b6d4" stopOpacity="0.48" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.08" />
+            </linearGradient>
+          </defs>
           <ellipse
             cx="720"
-            cy="-70"
-            rx="760"
-            ry="250"
-            stroke="currentColor"
-            strokeOpacity="0.08"
-            strokeWidth="1.2"
+            cy="-45"
+            rx="780"
+            ry="290"
+            stroke="url(#ev2-orbit-grad)"
+            strokeWidth="1.75"
           />
           <ellipse
             cx="720"
-            cy="-105"
-            rx="540"
-            ry="210"
+            cy="-80"
+            rx="560"
+            ry="245"
             stroke="#4285f4"
-            strokeOpacity="0.24"
-            strokeWidth="1.4"
-            strokeDasharray="5 8"
+            strokeOpacity="0.38"
+            strokeWidth="1.5"
+            strokeDasharray="6 8"
           />
-          <circle className="ev2-mote m1" cx="260" cy="140" r="2.4" fill="#4285f4" />
-          <circle className="ev2-mote m2" cx="510" cy="110" r="2.1" fill="#9b72cb" />
-          <circle className="ev2-mote m3" cx="920" cy="135" r="2.5" fill="#38bdf8" />
-          <circle className="ev2-mote m2" cx="1180" cy="118" r="2" fill="#4285f4" />
+          <circle className="ev2-mote m1" cx="230" cy="175" r="3" fill="#2563eb" />
+          <circle className="ev2-mote m2" cx="495" cy="138" r="2.8" fill="#9b72cb" />
+          <circle className="ev2-mote m3" cx="945" cy="168" r="3.1" fill="#06b6d4" />
+          <circle className="ev2-mote m2" cx="1210" cy="142" r="2.6" fill="#ec4899" />
         </svg>
       </div>
 
