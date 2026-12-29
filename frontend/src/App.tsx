@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, ThumbsUp } from 'lucide-react';
+import { CompanyFilingBriefView } from './components/CompanyFilingBriefView';
 import {
   CompanySearchOmnibar,
   type PrefilledAddCompanyRequest,
@@ -16,6 +17,7 @@ import {
 } from './components/FriendlyAnimojiState';
 import { HistoricalDriftTimeline } from './components/HistoricalDriftTimeline';
 import { InstitutionalHeader } from './components/InstitutionalHeader';
+import { LiveFilingsFeedLanding } from './components/LiveFilingsFeedLanding';
 import { LiveVoiceCopilotDrawer } from './components/LiveVoiceCopilotDrawer';
 import { PdfDeepViewer, type PdfJumpTarget } from './components/PdfDeepViewer';
 import { PipelineGraphStepper } from './components/PipelineGraphStepper';
@@ -41,6 +43,7 @@ import {
   formatSignedBps,
   formatSignedPct,
   formatUnitDisplay,
+  type DatasetKey,
   type DensityMode,
   type DiscrepancyCard,
 } from './types/vericall';
@@ -116,6 +119,9 @@ export const App: React.FC = () => {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState<boolean>(false);
   const [previewState, setPreviewState] = useState<FriendlyStateKind | null>(
     detectInitialPreviewState,
+  );
+  const [activeFilingBriefQuery, setActiveFilingBriefQuery] = useState<string | null>(
+    null,
   );
   const [addCompanyRequest, setAddCompanyRequest] =
     useState<PrefilledAddCompanyRequest | null>(null);
@@ -360,6 +366,7 @@ export const App: React.FC = () => {
 
   const resetToHomeSummary = useCallback(() => {
     setPreviewState(null);
+    setActiveFilingBriefQuery(null);
     clearPipelineError();
     setAuthError(null);
     if (
@@ -370,6 +377,57 @@ export const App: React.FC = () => {
       window.history.pushState({}, '', '/');
     }
   }, [clearPipelineError]);
+
+  const scrollToAuditReportAnchor = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const anchor = document.getElementById('audit-report-anchor');
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const targetTop = Math.max(0, window.scrollY + rect.top - 68);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    });
+  }, []);
+
+  const handleInspectCompanyFiling = useCallback(
+    (queryOrTicker: string) => {
+      const cleaned = queryOrTicker.trim();
+      if (!cleaned) return;
+      setPreviewState(null);
+      pulseTransientLoader();
+      setActiveFilingBriefQuery(cleaned);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [pulseTransientLoader],
+  );
+
+  const handleOpenAuditedDataset = useCallback(
+    (ds: DatasetKey, auditId?: string | null) => {
+      setPreviewState(null);
+      setActiveFilingBriefQuery(null);
+      pulseTransientLoader();
+      if (auditId) {
+        const matched = availableReports.find((r) => r.audit_id === auditId);
+        if (matched) {
+          selectExistingReport(matched);
+        } else {
+          selectDataset(ds);
+        }
+      } else {
+        selectDataset(ds);
+      }
+      scrollToAuditReportAnchor();
+    },
+    [
+      availableReports,
+      pulseTransientLoader,
+      scrollToAuditReportAnchor,
+      selectDataset,
+      selectExistingReport,
+    ],
+  );
 
   const driftCount = activeCard?.historical_drift?.length ?? 0;
   const totalReportDriftCount = useMemo(
@@ -513,6 +571,7 @@ export const App: React.FC = () => {
         selectedDataset={selectedDataset}
         onSelectDataset={(ds) => {
           setPreviewState(null);
+          setActiveFilingBriefQuery(null);
           pulseTransientLoader();
           selectDataset(ds);
         }}
@@ -523,7 +582,10 @@ export const App: React.FC = () => {
         sourceMode={sourceMode}
         isRunningAudit={isRunningAudit}
         isScrolled={isHeaderScrolled}
-        onRunAudit={runLiveAudit}
+        onRunAudit={async (params) => {
+          setActiveFilingBriefQuery(null);
+          return runLiveAudit(params);
+        }}
         onOpenCopilot={() => setIsCopilotOpen(true)}
         onTogglePipelineDrawer={() => setIsPipelineDrawerOpen((prev) => !prev)}
         isPipelineDrawerOpen={isPipelineDrawerOpen}
@@ -574,9 +636,12 @@ export const App: React.FC = () => {
             availableReports={availableReports}
             onSelectExistingReport={(rep) => {
               setPreviewState(null);
+              setActiveFilingBriefQuery(null);
               pulseTransientLoader();
               selectExistingReport(rep);
+              scrollToAuditReportAnchor();
             }}
+            onInspectCompanyFiling={handleInspectCompanyFiling}
             onOpenAddCompanyModal={(prefill) =>
               setAddCompanyRequest({
                 nonce: Date.now(),
@@ -591,38 +656,111 @@ export const App: React.FC = () => {
             }
           />
 
-          {/* 1. Full-Width Frosted Hero Scorecard */}
-          <ExecutiveCredibilityDial report={effectiveReport} />
+          {activeFilingBriefQuery ? (
+            <CompanyFilingBriefView
+              queryOrTicker={activeFilingBriefQuery}
+              onBackToFeed={() => setActiveFilingBriefQuery(null)}
+              onOpenCompletedAudit={handleOpenAuditedDataset}
+              onStartAuditWithFiling={(prefill) =>
+                setAddCompanyRequest({
+                  nonce: Date.now(),
+                  companyName: prefill.companyName,
+                  ticker: prefill.ticker,
+                  datasetKey: prefill.datasetKey,
+                  fiscalPeriod: prefill.fiscalPeriod,
+                  source: prefill.source,
+                })
+              }
+            />
+          ) : (
+            <>
+              {/* 0.5 Prominent Above-the-Fold Live IPO / Quarterly / Annual Filings & News Feed */}
+              <LiveFilingsFeedLanding
+                activeDataset={selectedDataset}
+                onInspectCompanyFiling={handleInspectCompanyFiling}
+                onOpenAuditedDataset={(ds) => handleOpenAuditedDataset(ds)}
+              />
 
-          {/* 2. 2×2 Compact Finding Cards Grid */}
-          <DiscrepancyCardList
-            report={effectiveReport}
-            density={density}
-            onChangeDensity={setDensity}
-            focusedCardId={focusedCardId}
-            onSelectCardEvidence={handleSelectCardEvidence}
-            onPlayAudioAtSec={handlePlayAudioAtSec}
-            onJumpPdfPage={(page, label, cardId) => {
-              handleJumpPdfPage(page, label, cardId);
-              setDeskTab('pdf');
-              scrollToProofSheet();
-            }}
-            onOpenEvidenceTab={handleOpenEvidenceTab}
-            onScrollToProofSheet={scrollToProofSheet}
-            onResetCleanPreview={
-              previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
-            }
-          />
+              {/* Anchor & Section Divider for Full Call-vs-Filing Audit Reports */}
+              <div id="audit-report-anchor" className="ev2-audit-anchor-wrap">
+                <div className="ev2-audit-divider-bar">
+                  <div className="ev2-audit-divider-left">
+                    <span className="ev2-audit-divider-kicker">
+                      Featured Call-vs-Filing Audit Reports
+                    </span>
+                    <span className="ev2-audit-divider-sub">
+                      Spoken executive claims cross-checked against statutory filings
+                    </span>
+                  </div>
 
-          {/* 3. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid */}
-          {activeCard && (
-            <section
-              ref={proofSheetRef}
-              className={`ev2-evidence-sheet evidence-desk-pane ${
-                isProofLockedPulse ? 'is-locked-pulse' : ''
-              }`}
-              aria-label="Side-by-Side Proof"
-            >
+                  <div
+                    className="ev2-audit-switcher"
+                    role="group"
+                    aria-label="Featured audited company switcher"
+                  >
+                    {(
+                      [
+                        { key: 'US_10Q' as DatasetKey, label: 'HP Inc.', ticker: 'HPQ' },
+                        { key: 'SEBI_LODR' as DatasetKey, label: 'Infosys', ticker: 'INFY' },
+                        { key: 'IPO_DRHP' as DatasetKey, label: 'Fractal', ticker: 'FRAC' },
+                      ] as const
+                    ).map((item) => {
+                      const isSelected = selectedDataset === item.key && !previewState;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          className={`ev2-audit-switch-pill ${
+                            isSelected ? 'is-active' : ''
+                          }`}
+                          onClick={() => {
+                            setPreviewState(null);
+                            pulseTransientLoader();
+                            selectDataset(item.key);
+                          }}
+                        >
+                          <span>{item.label}</span>
+                          <span className="tabular-mono ev2-audit-switch-ticker">
+                            {item.ticker}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 1. Full-Width Frosted Hero Scorecard */}
+                <ExecutiveCredibilityDial report={effectiveReport} />
+
+                {/* 2. 2×2 Compact Finding Cards Grid */}
+                <DiscrepancyCardList
+                  report={effectiveReport}
+                  density={density}
+                  onChangeDensity={setDensity}
+                  focusedCardId={focusedCardId}
+                  onSelectCardEvidence={handleSelectCardEvidence}
+                  onPlayAudioAtSec={handlePlayAudioAtSec}
+                  onJumpPdfPage={(page, label, cardId) => {
+                    handleJumpPdfPage(page, label, cardId);
+                    setDeskTab('pdf');
+                    scrollToProofSheet();
+                  }}
+                  onOpenEvidenceTab={handleOpenEvidenceTab}
+                  onScrollToProofSheet={scrollToProofSheet}
+                  onResetCleanPreview={
+                    previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
+                  }
+                />
+
+                {/* 3. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid */}
+                {activeCard && (
+                  <section
+                    ref={proofSheetRef}
+                    className={`ev2-evidence-sheet evidence-desk-pane ${
+                      isProofLockedPulse ? 'is-locked-pulse' : ''
+                    }`}
+                    aria-label="Side-by-Side Proof"
+                  >
               <div className="ev2-sheet-head desk-top-header">
                 <div>
                   <div className="ev2-sheet-kicker">
@@ -894,17 +1032,20 @@ export const App: React.FC = () => {
               </div>
             </section>
           )}
+              </div>
 
-          <footer className="ev2-scroll-end-seal">
-            <span>
-              MarginCall · Every number double-checked directly against the official company report
-            </span>
-            {activeCard?.verified_math?.sha256_proof_hash && (
-              <span className="tabular-mono">
-                Verified Receipt #{activeCard.verified_math.sha256_proof_hash.slice(0, 10).toUpperCase()}
-              </span>
-            )}
-          </footer>
+              <footer className="ev2-scroll-end-seal">
+                <span>
+                  MarginCall · Every number double-checked directly against the official company report
+                </span>
+                {activeCard?.verified_math?.sha256_proof_hash && (
+                  <span className="tabular-mono">
+                    Verified Receipt #{activeCard.verified_math.sha256_proof_hash.slice(0, 10).toUpperCase()}
+                  </span>
+                )}
+              </footer>
+            </>
+          )}
         </main>
       )}
 

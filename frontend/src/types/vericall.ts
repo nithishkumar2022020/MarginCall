@@ -386,3 +386,93 @@ export function formatUnitDisplay(unit?: string | null): string {
       return raw.replace(/_/g, ' ');
   }
 }
+
+export type FeedCategoryFilter = 'ALL' | 'QUARTERLY' | 'ANNUAL' | 'IPO' | 'SURROUNDING_NEWS';
+
+export interface LiveFeedNewsItem {
+  id: string;
+  category: 'QUARTERLY' | 'ANNUAL' | 'IPO' | 'SURROUNDING_NEWS';
+  form_or_tag: string;
+  ticker: string | null;
+  company_name: string;
+  headline: string;
+  summary: string;
+  source: string;
+  published_at: string;
+  url: string;
+  has_completed_audit: boolean;
+  dataset_key: DatasetKey | null;
+  inspect_query: string;
+}
+
+export interface LiveFeedResponse {
+  status: string;
+  category: FeedCategoryFilter;
+  query: string;
+  total: number;
+  counts_by_category: Record<string, number>;
+  updated_at_iso: string;
+  items: LiveFeedNewsItem[];
+}
+
+export interface CompanyLatestFilingInfo {
+  form: string;
+  category: string;
+  fiscal_period: string;
+  filing_date: string;
+  report_date: string;
+  accession_number: string;
+  official_filing_url: string;
+  pdf_download_url: string;
+  pdf_filename: string;
+  audio_download_url: string | null;
+  audio_filename: string | null;
+}
+
+export interface CompanyFilingMetricItem {
+  concept?: string;
+  label: string;
+  unit: string;
+  period_type?: string;
+  current_value: string;
+  prior_value: string;
+  current_period_end?: string;
+  prior_period_end?: string;
+  delta_pct: string;
+  delta_bps: number;
+}
+
+export interface CompanyRecentFilingRow {
+  form: string;
+  category: string;
+  filing_date: string;
+  report_date: string;
+  accession_number: string;
+  official_url: string;
+}
+
+export interface CompanySurroundingNewsItem {
+  id: string;
+  headline: string;
+  source: string;
+  published_at: string;
+  category: string;
+  url: string;
+  summary: string;
+}
+
+export interface CompanyFilingBrief {
+  ticker: string;
+  company_name: string;
+  identifier: string;
+  jurisdiction: string;
+  dataset_key: DatasetKey;
+  has_completed_audit: boolean;
+  completed_audit_id: string | null;
+  latest_filing: CompanyLatestFilingInfo;
+  key_metrics: Record<string, CompanyFilingMetricItem>;
+  recent_filings: CompanyRecentFilingRow[];
+  surrounding_news: CompanySurroundingNewsItem[];
+  fetched_at_iso: string;
+}
+
