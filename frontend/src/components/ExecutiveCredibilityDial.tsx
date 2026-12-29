@@ -89,7 +89,7 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ringAnimatedScore / 100);
   const severityState = score < 55 ? 'is-danger' : score < 75 ? 'is-caution' : 'is-clean';
-  const isLongSummary = Boolean(report.executive_summary && report.executive_summary.length > 240);
+  const isLongSummary = Boolean(report.executive_summary && report.executive_summary.length > 160);
 
   return (
     <section
@@ -98,7 +98,6 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
     >
       <div style={{ minWidth: 0 }}>
         <div className="ev2-hero-eyebrow hero-eyebrow">
-          <span className="ev2-status-chip">FACT-CHECKED REPORT</span>
           <span className="tabular-mono">{report.ticker}</span>
           <span>·</span>
           <span>{report.fiscal_period}</span>
@@ -117,7 +116,7 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
             isLongSummary && !expanded ? 'is-clamped' : ''
           }`}
           style={{
-            maxHeight: isLongSummary ? (expanded ? `${measuredHeight}px` : '64px') : undefined,
+            maxHeight: isLongSummary ? (expanded ? `${measuredHeight}px` : '48px') : undefined,
           }}
         >
           <p ref={proseRef} className="ev2-hero-verdict">

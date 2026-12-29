@@ -613,58 +613,11 @@ export const App: React.FC = () => {
       data-halo-theme={haloTheme}
       data-testid="editorial-sheet-root"
     >
-      {/* Porcelain / Nebula Base Tint + Crisp Full-Viewport Grid + Bright Antigravity × Gemini Aurora */}
+      {/* Porcelain / Nebula Base Tint + Quiet Architectural Grid + Soft Crown Aura */}
       <div className="ev2-canvas-tint" aria-hidden="true" />
       <div className="ev2-bg-grid-layer" aria-hidden="true" />
       <div className="ev2-backdrop" aria-hidden="true">
         <div className="ev2-bg-orbs" />
-        <svg
-          className="ev2-ag-orbit"
-          viewBox="0 0 1440 440"
-          fill="none"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="ev2-orbit-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.1" />
-              <stop offset="24%" stopColor="#4285f4" stopOpacity="0.65" />
-              <stop offset="50%" stopColor="#9b72cb" stopOpacity="0.72" />
-              <stop offset="76%" stopColor="#06b6d4" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.1" />
-            </linearGradient>
-            <filter id="ev2-horizon-glow" x="-10%" y="-20%" width="120%" height="140%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <ellipse
-            cx="720"
-            cy="-45"
-            rx="780"
-            ry="290"
-            stroke="url(#ev2-orbit-grad)"
-            strokeWidth="2"
-            filter="url(#ev2-horizon-glow)"
-          />
-          <ellipse
-            cx="720"
-            cy="-80"
-            rx="560"
-            ry="245"
-            stroke="#4285f4"
-            strokeOpacity="0.45"
-            strokeWidth="1.5"
-            strokeDasharray="6 8"
-          />
-          <circle className="ev2-mote m1" cx="195" cy="182" r="3.4" fill="#2563eb" filter="url(#ev2-horizon-glow)" />
-          <circle className="ev2-mote m2" cx="465" cy="136" r="3.1" fill="#9b72cb" filter="url(#ev2-horizon-glow)" />
-          <circle className="ev2-mote m3" cx="720" cy="198" r="2.5" fill="#ec4899" />
-          <circle className="ev2-mote m3" cx="955" cy="164" r="3.5" fill="#06b6d4" filter="url(#ev2-horizon-glow)" />
-          <circle className="ev2-mote m1" cx="1235" cy="144" r="3" fill="#ec4899" filter="url(#ev2-horizon-glow)" />
-        </svg>
       </div>
 
       {/* Top Kinetic Activity Line & Scroll Progress */}
@@ -808,63 +761,9 @@ export const App: React.FC = () => {
             />
           ) : (
             <>
-              {/* 0.5 Prominent Above-the-Fold Live IPO / Quarterly / Annual Filings & News Feed */}
-              <LiveFilingsFeedLanding
-                activeDataset={selectedDataset}
-                onInspectCompanyFiling={handleInspectCompanyFiling}
-                onOpenAuditedDataset={(ds) => handleOpenAuditedDataset(ds)}
-                onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
-              />
-
-              {/* Anchor & Section Divider for Full Call-vs-Filing Audit Reports */}
+              {/* 1. Primary Above-the-Fold Call-vs-Filing Audit Report */}
               <div id="audit-report-anchor" className="ev2-audit-anchor-wrap">
-                <div className="ev2-audit-divider-bar">
-                  <div className="ev2-audit-divider-left">
-                    <span className="ev2-audit-divider-kicker">
-                      Featured Call-vs-Filing Audit Reports
-                    </span>
-                    <span className="ev2-audit-divider-sub">
-                      Spoken executive claims cross-checked against statutory filings
-                    </span>
-                  </div>
-
-                  <div
-                    className="ev2-audit-switcher"
-                    role="group"
-                    aria-label="Featured audited company switcher"
-                  >
-                    {(
-                      [
-                        { key: 'US_10Q' as DatasetKey, label: 'HP Inc.', ticker: 'HPQ' },
-                        { key: 'SEBI_LODR' as DatasetKey, label: 'Infosys', ticker: 'INFY' },
-                        { key: 'IPO_DRHP' as DatasetKey, label: 'Fractal', ticker: 'FRAC' },
-                      ] as const
-                    ).map((item) => {
-                      const isSelected = selectedDataset === item.key && !previewState;
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          className={`ev2-audit-switch-pill ${
-                            isSelected ? 'is-active' : ''
-                          }`}
-                          onClick={() => {
-                            setPreviewState(null);
-                            pulseTransientLoader();
-                            selectDataset(item.key);
-                          }}
-                        >
-                          <span>{item.label}</span>
-                          <span className="tabular-mono ev2-audit-switch-ticker">
-                            {item.ticker}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 1. Full-Width Frosted Hero Scorecard */}
+                {/* 1a. Full-Width Frosted Hero Scorecard */}
                 <ExecutiveCredibilityDial report={effectiveReport} />
 
                 {/* 2. 2×2 Compact Finding Cards Grid */}
@@ -1168,6 +1067,14 @@ export const App: React.FC = () => {
             </section>
           )}
               </div>
+
+              {/* 4. Calm Market Wire & Regulatory Radar Below Proof Sheet */}
+              <LiveFilingsFeedLanding
+                activeDataset={selectedDataset}
+                onInspectCompanyFiling={handleInspectCompanyFiling}
+                onOpenAuditedDataset={(ds) => handleOpenAuditedDataset(ds)}
+                onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
+              />
 
               <footer className="ev2-scroll-end-seal">
                 <span>
