@@ -797,7 +797,7 @@ export const GrillMeIntakeWizard: React.FC<GrillMeIntakeWizardProps> = ({
               >
                 <CheckCircle2 size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
                 <span>
-                  ✔ Official {plan.filing_form || 'Form 10-Q'} PDF ready ({plan.ticker}
+                  Official {plan.filing_form || 'Form 10-Q'} PDF ready ({plan.ticker}
                   {plan.filing_date ? ` · ${plan.filing_date}` : ''})
                 </span>
               </span>
@@ -1387,7 +1387,7 @@ export const GrillMeIntakeWizard: React.FC<GrillMeIntakeWizardProps> = ({
                   style={{ minHeight: '38px' }}
                 >
                   <ArrowLeft size={14} aria-hidden="true" />
-                  <span>← Back</span>
+                  <span>Back</span>
                 </button>
               ) : (
                 <button
