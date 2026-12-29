@@ -71,10 +71,6 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
-    return null;
-  }
-
   const quickPrompts = React.useMemo(() => {
     const cards = report.discrepancy_cards || [];
     if (!report.is_showcase && cards.length > 0) {
@@ -90,6 +86,10 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
     }
     return QUICK_PROMPTS_BY_DATASET[report.dataset_key] ?? QUICK_PROMPTS_BY_DATASET.US_10Q;
   }, [report.company_name, report.dataset_key, report.discrepancy_cards, report.is_showcase]);
+
+  if (!isOpen) {
+    return null;
+  }
 
   const handleTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

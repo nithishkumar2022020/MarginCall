@@ -239,6 +239,7 @@ textarea:focus-visible {
   overflow-x: clip;
   display: flex;
   flex-direction: column;
+  padding-bottom: 112px;
   /* Preserves Gatekeeper computed backgroundColor === rgb(246, 244, 239) on load */
   background-color: var(--bg-canvas);
 }
@@ -794,7 +795,7 @@ textarea:focus-visible {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: var(--main-pad-y) 28px 140px;
+  padding: var(--main-pad-y) 28px 28px;
 }
 
 /* First-Glance Company Search & Add Omnibar */
@@ -2788,8 +2789,12 @@ textarea:focus-visible {
 }
 
 @media (max-width: 860px) {
+  .editorial-shell {
+    padding-bottom: 148px;
+  }
+
   .ev2-main {
-    padding-bottom: 168px;
+    padding-bottom: 24px;
   }
 
   .ev2-hero-panel {
@@ -2860,8 +2865,12 @@ textarea:focus-visible {
     margin-left: auto;
   }
 
+  .editorial-shell {
+    padding-bottom: 156px;
+  }
+
   .ev2-main {
-    padding: 16px 12px 176px;
+    padding: 16px 12px 24px;
   }
 
   .ev2-hero-panel,
