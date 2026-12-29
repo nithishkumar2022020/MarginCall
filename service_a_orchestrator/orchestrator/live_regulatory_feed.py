@@ -330,17 +330,117 @@ def _duration_bucket(start_iso: str | None, end_iso: str | None) -> str:
     return "flow_other"
 
 
+def _safe_iso_to_date(iso_str: str) -> date | None:
+    try:
+        return date.fromisoformat(iso_str)
+    except ValueError:
+        return None
+
+
+def _build_pair_from_bucket_entries(
+    *,
+    concept: str,
+    taxonomy: str,
+    unit: str,
+    chosen_bucket: str,
+    bucket_items: list[dict[str, Any]],
+    target_curr_end: str | None = None,
+    target_prior_end: str | None = None,
+) -> dict[str, Any] | None:
+    dedup_by_end: dict[str, dict[str, Any]] = {}
+    for entry in bucket_items:
+        end_key = entry["end"]
+        prev = dedup_by_end.get(end_key)
+        if prev is None or entry["filed"] >= prev["filed"]:
+            dedup_by_end[end_key] = entry
+
+    ordered = sorted(dedup_by_end.values(), key=lambda x: x["end"])
+    if not ordered:
+        return None
+
+    if target_curr_end is not None:
+        current_rec = dedup_by_end.get(target_curr_end)
+        if current_rec is None:
+            return None
+        if target_prior_end is not None and target_prior_end in dedup_by_end:
+            prior_rec = dedup_by_end[target_prior_end]
+        else:
+            earlier = [r for r in ordered if r["end"] < target_curr_end]
+            prior_rec = earlier[-1] if earlier else current_rec
+    else:
+        current_rec = ordered[-1]
+        prior_rec = ordered[-2] if len(ordered) >= 2 else ordered[-1]
+
+        # Prefer exact YoY same-quarter match (~1 year prior) when available
+        curr_dt = _safe_iso_to_date(current_rec["end"])
+        if len(ordered) >= 3 and current_rec["fp"] in {"Q1", "Q2", "Q3", "Q4"}:
+            same_fp_priors = [
+                r for r in ordered[:-1] if r["fp"] == current_rec["fp"] and r["end"] < current_rec["end"]
+            ]
+            if same_fp_priors:
+                cand_prior = same_fp_priors[-1]
+                prior_dt = _safe_iso_to_date(cand_prior["end"])
+                if curr_dt is None or prior_dt is None or 300 <= (curr_dt - prior_dt).days <= 430:
+                    prior_rec = cand_prior
+
+    curr_val: Decimal = current_rec["val"]
+    prior_val: Decimal = prior_rec["val"]
+    if prior_val != Decimal(0):
+        delta_pct = (((curr_val - prior_val) / abs(prior_val)) * Decimal(100)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    else:
+        delta_pct = Decimal("0.00")
+
+    delta_bps = int((delta_pct * Decimal(100)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    curr_dt_obj = _safe_iso_to_date(current_rec["end"])
+    end_ordinal = curr_dt_obj.toordinal() if curr_dt_obj is not None else 0
+
+    return {
+        "concept": concept,
+        "taxonomy": taxonomy,
+        "unit": unit,
+        "period_type": chosen_bucket,
+        "current_decimal": curr_val,
+        "prior_decimal": prior_val,
+        "current_value": _format_decimal_plain(curr_val),
+        "prior_value": _format_decimal_plain(prior_val),
+        "current_period_start": current_rec["start"],
+        "prior_period_start": prior_rec["start"],
+        "current_period_end": current_rec["end"],
+        "prior_period_end": prior_rec["end"],
+        "delta_pct": _format_decimal_2dp(delta_pct),
+        "delta_bps": delta_bps,
+        "_has_pair": len(ordered) >= 2 and prior_rec["end"] != current_rec["end"],
+        "_end_ordinal": end_ordinal,
+    }
+
+
 def _extract_comparable_fact_pair(
     facts_root: dict[str, Any],
     concept_candidates: tuple[str, ...],
     is_duration_flow: bool,
+    *,
+    anchor_period: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     taxonomies = ("us-gaap", "ifrs-full")
+    bucket_rank_map = {
+        "quarterly": 0,
+        "annual": 1,
+        "nine_month": 2,
+        "semiannual": 3,
+        "flow_other": 4,
+        "instant": 0,
+    }
+
+    collected_buckets: list[tuple[int, str, str, str, str, list[dict[str, Any]]]] = []
+    concept_rank = 0
     for taxonomy in taxonomies:
         tax_dict = facts_root.get(taxonomy)
         if not isinstance(tax_dict, dict):
             continue
         for concept in concept_candidates:
+            concept_rank += 1
             concept_obj = tax_dict.get(concept)
             if not isinstance(concept_obj, dict):
                 continue
@@ -385,68 +485,74 @@ def _extract_comparable_fact_pair(
             if not valid_entries:
                 continue
 
-            # Group by comparable duration bucket (preferring quarterly, then annual, then latest)
             by_bucket: dict[str, list[dict[str, Any]]] = {}
             for entry in valid_entries:
                 by_bucket.setdefault(entry["bucket"], []).append(entry)
 
-            chosen_bucket = "instant"
-            if is_duration_flow:
-                for candidate_b in ("quarterly", "annual", "nine_month", "semiannual", "flow_other"):
-                    if len(by_bucket.get(candidate_b, [])) >= 2:
-                        chosen_bucket = candidate_b
-                        break
-                else:
-                    chosen_bucket = max(by_bucket.keys(), key=lambda k: by_bucket[k][-1]["end"])
-
-            bucket_items = by_bucket.get(chosen_bucket, valid_entries)
-            # Deduplicate by period `end` keeping the most recently filed restatement/figure
-            dedup_by_end: dict[str, dict[str, Any]] = {}
-            for entry in bucket_items:
-                end_key = entry["end"]
-                prev = dedup_by_end.get(end_key)
-                if prev is None or entry["filed"] >= prev["filed"]:
-                    dedup_by_end[end_key] = entry
-
-            ordered = sorted(dedup_by_end.values(), key=lambda x: x["end"])
-            current_rec = ordered[-1]
-            prior_rec = ordered[-2] if len(ordered) >= 2 else ordered[-1]
-
-            # Prefer exact YoY same-quarter match when available (e.g. Q3 vs prior-year Q3)
-            if len(ordered) >= 3 and current_rec["fp"] in {"Q1", "Q2", "Q3", "Q4"}:
-                same_fp_priors = [
-                    r
-                    for r in ordered[:-1]
-                    if r["fp"] == current_rec["fp"] and r["end"] < current_rec["end"]
-                ]
-                if same_fp_priors:
-                    prior_rec = same_fp_priors[-1]
-
-            curr_val: Decimal = current_rec["val"]
-            prior_val: Decimal = prior_rec["val"]
-            if prior_val != Decimal(0):
-                delta_pct = (((curr_val - prior_val) / abs(prior_val)) * Decimal(100)).quantize(
-                    Decimal("0.01"), rounding=ROUND_HALF_UP
+            for b_name, b_items in by_bucket.items():
+                collected_buckets.append(
+                    (concept_rank, taxonomy, concept, preferred_unit, b_name, b_items)
                 )
-            else:
-                delta_pct = Decimal("0.00")
 
-            delta_bps = int((delta_pct * Decimal(100)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-            return {
-                "concept": concept,
-                "taxonomy": taxonomy,
-                "unit": preferred_unit,
-                "period_type": chosen_bucket,
-                "current_decimal": curr_val,
-                "prior_decimal": prior_val,
-                "current_value": _format_decimal_plain(curr_val),
-                "prior_value": _format_decimal_plain(prior_val),
-                "current_period_end": current_rec["end"],
-                "prior_period_end": prior_rec["end"],
-                "delta_pct": _format_decimal_2dp(delta_pct),
-                "delta_bps": delta_bps,
-            }
-    return None
+    if not collected_buckets:
+        return None
+
+    # 1. If anchored to revenue's exact duration bucket & period end, lock to that exact period first!
+    if anchor_period is not None and is_duration_flow:
+        target_bucket = str(anchor_period.get("period_type") or "")
+        target_curr_end = str(anchor_period.get("current_period_end") or "")
+        target_prior_end = str(anchor_period.get("prior_period_end") or "")
+        if target_bucket and target_curr_end:
+            for _, taxonomy, concept, pref_unit, b_name, b_items in collected_buckets:
+                if b_name != target_bucket:
+                    continue
+                aligned = _build_pair_from_bucket_entries(
+                    concept=concept,
+                    taxonomy=taxonomy,
+                    unit=pref_unit,
+                    chosen_bucket=b_name,
+                    bucket_items=b_items,
+                    target_curr_end=target_curr_end,
+                    target_prior_end=target_prior_end or None,
+                )
+                if aligned is not None:
+                    return aligned
+
+    # 2. Build candidate pairs across all concepts & buckets, discarding stale deprecated XBRL tags
+    candidates: list[tuple[int, dict[str, Any]]] = []
+    for c_rank, taxonomy, concept, pref_unit, b_name, b_items in collected_buckets:
+        pair = _build_pair_from_bucket_entries(
+            concept=concept,
+            taxonomy=taxonomy,
+            unit=pref_unit,
+            chosen_bucket=b_name,
+            bucket_items=b_items,
+        )
+        if pair is not None:
+            candidates.append((c_rank, pair))
+
+    if not candidates:
+        return None
+
+    max_end_ordinal = max(p["_end_ordinal"] for _, p in candidates)
+    if max_end_ordinal > 0:
+        fresh_candidates = [
+            (c_rank, p)
+            for c_rank, p in candidates
+            if p["_end_ordinal"] > 0 and (max_end_ordinal - p["_end_ordinal"]) <= 220
+        ]
+        if fresh_candidates:
+            candidates = fresh_candidates
+
+    candidates.sort(
+        key=lambda item: (
+            0 if item[1]["_has_pair"] else 1,
+            bucket_rank_map.get(item[1]["period_type"], 9),
+            -item[1]["_end_ordinal"],
+            item[0],
+        )
+    )
+    return candidates[0][1]
 
 
 def _compute_derived_margin_metric(
@@ -455,14 +561,23 @@ def _compute_derived_margin_metric(
     label: str,
     numerator_metric: dict[str, Any] | None,
     revenue_metric: dict[str, Any] | None,
+    min_valid_pct: Decimal = Decimal("-200"),
+    max_valid_pct: Decimal = Decimal("100"),
 ) -> dict[str, Any] | None:
     if numerator_metric is None or revenue_metric is None:
         return None
+    if numerator_metric.get("period_type") != revenue_metric.get("period_type"):
+        return None
+    if numerator_metric.get("current_period_end") != revenue_metric.get("current_period_end"):
+        return None
+    if numerator_metric.get("prior_period_end") != revenue_metric.get("prior_period_end"):
+        return None
+
     rev_curr: Decimal = revenue_metric["current_decimal"]
     rev_prior: Decimal = revenue_metric["prior_decimal"]
     num_curr: Decimal = numerator_metric["current_decimal"]
     num_prior: Decimal = numerator_metric["prior_decimal"]
-    if rev_curr == Decimal(0) or rev_prior == Decimal(0):
+    if rev_curr <= Decimal(0) or rev_prior <= Decimal(0):
         return None
 
     curr_margin = ((num_curr / rev_curr) * Decimal(100)).quantize(
@@ -473,6 +588,11 @@ def _compute_derived_margin_metric(
         Decimal("0.01"),
         rounding=ROUND_HALF_UP,
     )
+    if not (min_valid_pct <= curr_margin <= max_valid_pct):
+        return None
+    if not (min_valid_pct <= prior_margin <= max_valid_pct):
+        return None
+
     delta_bps = int(
         ((curr_margin - prior_margin) * Decimal(100)).quantize(Decimal(1), rounding=ROUND_HALF_UP)
     )
@@ -650,8 +770,15 @@ async def fetch_sec_edgar_company_feed(
     raw_extracted: dict[str, dict[str, Any]] = {}
     public_metrics: dict[str, dict[str, Any]] = {}
 
+    income_statement_aligned_keys = {"gross_profit", "operating_income", "net_income"}
     for key, label, concepts, is_flow in _XBRL_METRIC_SPECS:
-        extracted = _extract_comparable_fact_pair(facts_dict, concepts, is_flow)
+        anchor = raw_extracted.get("revenue") if key in income_statement_aligned_keys else None
+        extracted = _extract_comparable_fact_pair(
+            facts_dict,
+            concepts,
+            is_flow,
+            anchor_period=anchor,
+        )
         if extracted is not None:
             raw_extracted[key] = extracted
             public_metrics[key] = {
@@ -674,6 +801,8 @@ async def fetch_sec_edgar_company_feed(
         label="US-GAAP Gross Margin %",
         numerator_metric=raw_extracted.get("gross_profit"),
         revenue_metric=rev_raw,
+        min_valid_pct=Decimal("0.01"),
+        max_valid_pct=Decimal("100.00"),
     )
     if gp_margin is not None:
         public_metrics["gross_margin_pct"] = gp_margin

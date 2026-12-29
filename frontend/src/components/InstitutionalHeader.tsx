@@ -231,6 +231,23 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
       setCompanyName(fetched.companyName);
       setFiscalPeriod(fetched.fiscalPeriodLabel);
       setUseLiveSecFeed(true);
+
+      // Clear any stale attached PDF/Audio from a previous company so files never cross-contaminate
+      setPdfFile(null);
+      if (pdfInputRef.current) {
+        pdfInputRef.current.value = '';
+      }
+      const upperFetched = fetched.ticker.trim().toUpperCase();
+      setAudioFile((prevAudio) => {
+        if (!prevAudio) return null;
+        if (upperFetched && prevAudio.name.toUpperCase().startsWith(`${upperFetched}_`)) {
+          return prevAudio;
+        }
+        if (audioInputRef.current) {
+          audioInputRef.current.value = '';
+        }
+        return null;
+      });
     } catch (err) {
       setSecFeedError(
         (err as Error).message || 'Unable to fetch SEC EDGAR submission feed.',
@@ -630,7 +647,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               </button>
             </div>
 
-            <form onSubmit={(e) => void handleModalSubmit(e)} className="sheet-panel-body">
+            <form onSubmit={(e) => void handleModalSubmit(e)} className="modal-form-flex">
+              <div className="sheet-panel-body">
               <div className="form-field">
                 <label className="form-label">Report Type</label>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -697,7 +715,16 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       type="checkbox"
                       data-testid="use-live-sec-feed-toggle"
                       checked={useLiveSecFeed}
-                      onChange={(e) => setUseLiveSecFeed(e.target.checked)}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setUseLiveSecFeed(next);
+                        if (next) {
+                          setPdfFile(null);
+                          if (pdfInputRef.current) {
+                            pdfInputRef.current.value = '';
+                          }
+                        }
+                      }}
                     />
                     <span>Pull live SEC EDGAR filing on run</span>
                   </label>
@@ -1003,8 +1030,9 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                   </div>
                 </div>
               </div>
+              </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <div className="modal-footer-bar">
                 <button
                   type="button"
                   className="btn-editorial"

@@ -131,7 +131,7 @@ body[data-halo-theme='G3'],
   --ink-muted: #8b9bb4;
 
   --accent-brand: #60a5fa;
-  --accent-claim: #64748b;
+  --accent-claim: #7cb4ff;
   --accent-filed: #cbd5e1;
   --accent-actual: #ef4444;
   --accent-ok: #34d399;
@@ -984,8 +984,8 @@ textarea:focus-visible {
 .ev2-omnibar-viewing {
   font-size: 10px;
   font-weight: 600;
-  color: var(--accent-claim);
-  background-color: rgba(37, 99, 235, 0.1);
+  color: var(--accent-brand);
+  background-color: rgba(37, 99, 235, 0.12);
   padding: 1px 6px;
   border-radius: 4px;
 }
@@ -1075,7 +1075,7 @@ textarea:focus-visible {
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent-claim);
+  color: var(--accent-brand);
   flex-shrink: 0;
 }
 
@@ -2556,7 +2556,7 @@ textarea:focus-visible {
 .modal-sheet {
   width: 100%;
   max-width: 580px;
-  max-height: calc(100vh - 32px);
+  max-height: min(88vh, 840px);
   display: flex;
   flex-direction: column;
   background-color: var(--surface-elevated);
@@ -2567,9 +2567,29 @@ textarea:focus-visible {
   animation: e2PanelGlide 180ms var(--ease-out-expo);
 }
 
+.modal-form-flex {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .modal-sheet .sheet-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   min-width: 0;
+}
+
+.modal-footer-bar {
+  flex-shrink: 0;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-1);
+  background-color: var(--surface-elevated);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .modal-two-col-grid {
