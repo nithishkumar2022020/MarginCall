@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Mic, Pause, Play } from 'lucide-react';
 import WaveSurfer from 'wavesurfer.js';
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.js';
-import TimelinePlugin from 'wavesurfer.js/dist/plugins/timeline.js';
 import { resolveAuditMediaUrl } from '../lib/firebase';
 import {
   formatMmSs,
@@ -23,6 +22,7 @@ interface WaveformAcousticPaneProps {
   seekRequest: AudioSeekRequest | null;
   focusedCardId: string | null;
   onSelectCard: (card: DiscrepancyCard) => void;
+  onOpenCopilot: () => void;
   isDark?: boolean;
 }
 
@@ -83,19 +83,16 @@ function getRegionBandColor(
   hedgingScore = 0.5,
 ): string {
   if (isFocused) {
-    return 'rgba(225, 29, 72, 0.2)';
+    return 'rgba(225, 29, 72, 0.24)';
   }
   if (severity === 'CRITICAL') {
-    return 'rgba(225, 29, 72, 0.11)';
+    return 'rgba(225, 29, 72, 0.14)';
   }
   if (severity === 'HIGH') {
-    return 'rgba(217, 119, 6, 0.12)';
-  }
-  if (severity === 'MEDIUM') {
-    return 'rgba(13, 148, 136, 0.12)';
+    return 'rgba(217, 119, 6, 0.14)';
   }
   return hedgingScore >= 0.7
-    ? 'rgba(217, 119, 6, 0.08)'
+    ? 'rgba(244, 63, 94, 0.12)'
     : 'rgba(5, 150, 105, 0.08)';
 }
 
@@ -104,6 +101,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   seekRequest,
   focusedCardId,
   onSelectCard,
+  onOpenCopilot,
   isDark = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -116,6 +114,11 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
+
+  const activeCard = useMemo(() => {
+    const cards = report.discrepancy_cards || [];
+    return cards.find((c) => c.card_id === focusedCardId) ?? cards[0] ?? null;
+  }, [focusedCardId, report.discrepancy_cards]);
 
   const resolvedAudioUrl = useMemo(
     () => resolveAuditMediaUrl(report.audit_id, report.audio_url, 'audio'),
@@ -136,49 +139,15 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     (regions: RegionsPlugin, totalDuration: number) => {
       regions.clearRegions();
       const safeDur = Math.max(totalDuration, 1);
-      const plottedClaimIds = new Set<string>();
 
-      (report.discrepancy_cards || []).forEach((card, idx) => {
+      (report.discrepancy_cards || []).forEach((card) => {
         const claim = card.audio_claim;
-        plottedClaimIds.add(claim.claim_id);
         const start = Math.max(0, Math.min(claim.audio_timestamp_sec, safeDur - 1));
         const end = Math.min(
           safeDur,
           Math.max(start + 3.5, claim.audio_end_sec || start + 10),
         );
         const isFocused = card.card_id === focusedCardId;
-
-        const pinEl = document.createElement('div');
-        pinEl.style.fontFamily = "'JetBrains Mono', monospace";
-        pinEl.style.fontSize = '9.5px';
-        pinEl.style.fontWeight = '600';
-        pinEl.style.padding = '1px 5px';
-        pinEl.style.borderRadius = '4px';
-        pinEl.style.display = 'inline-block';
-        pinEl.style.margin = '2px';
-        pinEl.style.pointerEvents = 'none';
-        pinEl.style.backgroundColor = isFocused
-          ? isDark
-            ? '#2563eb'
-            : '#0f172a'
-          : isDark
-            ? 'rgba(244, 63, 94, 0.22)'
-            : '#fff1f2';
-        pinEl.style.color = isFocused
-          ? '#ffffff'
-          : isDark
-            ? '#fda4af'
-            : '#be123c';
-        pinEl.style.border = `1px solid ${
-          isFocused
-            ? isDark
-              ? '#60a5fa'
-              : '#0f172a'
-            : isDark
-              ? 'rgba(244, 63, 94, 0.4)'
-              : '#fecdd3'
-        }`;
-        pinEl.textContent = `#${idx + 1} · ${claim.timestamp_mm_ss}`;
 
         regions.addRegion({
           id: `card-region-${card.card_id}`,
@@ -187,30 +156,10 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
           color: getRegionBandColor(card.severity, isFocused, claim.vocal_hedging_score),
           drag: false,
           resize: false,
-          content: pinEl,
         });
       });
-
-      for (const claim of report.all_audio_claims || []) {
-        if (plottedClaimIds.has(claim.claim_id)) {
-          continue;
-        }
-        const start = Math.max(0, Math.min(claim.audio_timestamp_sec, safeDur - 1));
-        const end = Math.min(
-          safeDur,
-          Math.max(start + 3, claim.audio_end_sec || start + 8),
-        );
-        regions.addRegion({
-          id: `claim-region-${claim.claim_id}`,
-          start,
-          end,
-          color: getRegionBandColor(undefined, false, claim.vocal_hedging_score),
-          drag: false,
-          resize: false,
-        });
-      }
     },
-    [focusedCardId, isDark, report.all_audio_claims, report.discrepancy_cards],
+    [focusedCardId, report.discrepancy_cards],
   );
 
   useEffect(() => {
@@ -224,30 +173,21 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     setCurrentTime(0);
 
     const regions = RegionsPlugin.create();
-    const timeline = TimelinePlugin.create({
-      height: 18,
-      timeInterval: 15,
-      primaryLabelInterval: 30,
-      style: {
-        fontSize: '10px',
-        fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-        color: '#64748b',
-      },
-    });
 
     const ws = WaveSurfer.create({
       container: el,
-      height: 54,
+      height: 34,
       waveColor: isDark ? '#64748b' : '#94a3b8',
       progressColor: isDark ? '#60a5fa' : '#0f172a',
       cursorColor: isDark ? '#fb7185' : '#e11d48',
       cursorWidth: 2,
-      barWidth: 2,
-      barGap: 1.5,
+      barWidth: 2.5,
+      barGap: 2,
       barRadius: 1.5,
+      barHeight: 0.9,
       normalize: true,
       interact: true,
-      plugins: [regions, timeline],
+      plugins: [regions],
     });
 
     wsRef.current = ws;
@@ -257,9 +197,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     let fallbackAttempted = false;
 
     const isAbortError = (err: unknown): boolean => {
-      if (!err) {
-        return false;
-      }
+      if (!err) return false;
       const errName =
         typeof err === 'object' && 'name' in err
           ? String((err as { name?: unknown }).name ?? '')
@@ -275,9 +213,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     };
 
     ws.on('ready', (dur) => {
-      if (isDisposed) {
-        return;
-      }
+      if (isDisposed) return;
       setDuration(dur);
       setIsReady(true);
       ws.setPlaybackRate(playbackRate);
@@ -296,30 +232,20 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     });
 
     ws.on('timeupdate', (time) => {
-      if (!isDisposed) {
-        setCurrentTime(time);
-      }
+      if (!isDisposed) setCurrentTime(time);
     });
     ws.on('play', () => {
-      if (!isDisposed) {
-        setIsPlaying(true);
-      }
+      if (!isDisposed) setIsPlaying(true);
     });
     ws.on('pause', () => {
-      if (!isDisposed) {
-        setIsPlaying(false);
-      }
+      if (!isDisposed) setIsPlaying(false);
     });
     ws.on('finish', () => {
-      if (!isDisposed) {
-        setIsPlaying(false);
-      }
+      if (!isDisposed) setIsPlaying(false);
     });
 
     ws.on('error', (err) => {
-      if (isDisposed || isAbortError(err)) {
-        return;
-      }
+      if (isDisposed || isAbortError(err)) return;
       if (!fallbackAttempted) {
         fallbackAttempted = true;
         const synthetic = buildSilentWavDataUrl(estimatedDuration);
@@ -330,9 +256,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     });
 
     regions.on('region-clicked', (region, e) => {
-      if (isDisposed) {
-        return;
-      }
+      if (isDisposed) return;
       e.stopPropagation();
       ws.setTime(region.start);
       setCurrentTime(region.start);
@@ -357,12 +281,12 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
       try {
         ws.unAll();
       } catch {
-        // Ignore listener teardown errors
+        // ignore
       }
       try {
         ws.destroy();
       } catch {
-        // Ignore WaveSurfer abort errors on rapid tab switching
+        // ignore
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -385,9 +309,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   }, [duration, isReady, populateRegions]);
 
   useEffect(() => {
-    if (!seekRequest) {
-      return;
-    }
+    if (!seekRequest) return;
     const ws = wsRef.current;
     if (!ws || !isReady) {
       pendingSeekRef.current = seekRequest;
@@ -415,48 +337,55 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     }
   };
 
-  return (
-    <div
-      className={`desk-audio-strip ${isPlaying ? 'is-playing' : ''}`}
-      aria-label="Earnings Call Studio Audio Console"
-    >
-      <div className={`waveform-canvas-box ${!isReady ? 'is-loading' : ''}`}>
-        <div ref={containerRef} data-testid="wavesurfer-container" />
-      </div>
+  const trackTitle = activeCard
+    ? `${activeCard.audio_claim.speaker_role} · ${activeCard.metric_name}`
+    : `${report.company_name} Earnings Call`;
+  const hesitationPct = activeCard
+    ? Math.round((activeCard.audio_claim.vocal_hedging_score || 0) * 100)
+    : 0;
 
-      <div className="waveform-controls-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+  return (
+    <aside className="ev2-transport-deck" aria-label="Call Audio Player">
+      <div className="ev2-deck-inner">
+        <div className="ev2-deck-left">
           <button
             type="button"
             data-testid="waveform-play-pause"
-            className="btn-editorial btn-editorial-primary"
-            style={{ height: '30px', padding: '0 0.72rem', fontSize: '0.75rem' }}
+            className="ev2-play-btn"
             onClick={handleTogglePlay}
             disabled={!isReady}
+            aria-label={isPlaying ? 'Pause call audio' : 'Play call audio'}
+            title={isPlaying ? 'Pause call audio' : 'Play call audio'}
           >
             {!isReady ? (
-              <span className="e2-spinner" style={{ width: '13px', height: '13px' }} />
+              <span className="e2-spinner" style={{ width: '14px', height: '14px' }} />
             ) : isPlaying ? (
-              <Pause size={12} />
+              <Pause size={14} />
             ) : (
-              <Play size={12} />
+              <Play size={14} />
             )}
-            <span>{!isReady ? 'Loading Audio…' : isPlaying ? 'Pause Call' : 'Play Call Audio'}</span>
           </button>
 
-          <span
-            className="tabular-mono"
-            data-testid="waveform-timestamp-readout"
-            style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)' }}
-          >
-            {formatMmSs(currentTime)} / {formatMmSs(duration || estimatedDuration)}
-          </span>
+          <div className="ev2-track-meta">
+            <div className="ev2-track-title">{trackTitle}</div>
+            <div
+              className="ev2-track-sub tabular-mono"
+              data-testid="waveform-timestamp-readout"
+            >
+              {formatMmSs(currentTime)} / {formatMmSs(duration || estimatedDuration)}
+              {activeCard ? ` · ${hesitationPct}% unsure tone` : ''}
+            </div>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
-          <span style={{ fontSize: '0.71rem', color: 'var(--ink-muted)', marginRight: '0.2rem' }}>
-            Highlighted = unsure tone · Speed:
-          </span>
+        <div
+          className="ev2-waveform-strip"
+          title="Click anywhere on the audio wave to jump there"
+        >
+          <div ref={containerRef} data-testid="wavesurfer-container" />
+        </div>
+
+        <div className="ev2-deck-right">
           {PLAYBACK_RATES.map((rate) => (
             <button
               key={rate}
@@ -468,8 +397,17 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
               {rate}x
             </button>
           ))}
+
+          <button
+            type="button"
+            className="ev2-copilot-trigger"
+            onClick={onOpenCopilot}
+          >
+            <Mic size={13} />
+            <span>Talk or Ask</span>
+          </button>
         </div>
       </div>
-    </div>
+    </aside>
   );
 };

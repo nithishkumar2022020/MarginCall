@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Play, ThumbsUp } from 'lucide-react';
 import {
   DiscrepancyCardList,
   type EvidenceDeskTab,
@@ -21,6 +22,7 @@ import {
 } from './components/WaveformAcousticPane';
 import { useAuditPipeline } from './hooks/useAuditPipeline';
 import {
+  resolveAuditMediaUrl,
   signInInstitutionalGoogle,
   signInTerminalGuest,
   signOutTerminalSession,
@@ -28,30 +30,29 @@ import {
   type TerminalSessionState,
 } from './lib/firebase';
 import {
+  FEEDBACK_TAGS_SEEDED,
   formatDecimalDisplay,
+  formatSignedBps,
+  formatSignedPct,
   type DensityMode,
   type DiscrepancyCard,
 } from './types/vericall';
 
-export type HaloTheme = 'G1xG2' | 'G1' | 'G2' | 'G3';
+export type HaloTheme = 'G1' | 'G2' | 'G3';
 
 function detectInitialHaloTheme(): HaloTheme {
   if (typeof window === 'undefined') {
-    return 'G1xG2';
+    return 'G1';
   }
   const params = new URLSearchParams(window.location.search);
-  const raw = (params.get('halo') || '').trim();
-  if (raw === 'G1xG2' || raw === 'G1' || raw === 'G2' || raw === 'G3') {
-    return raw;
+  const raw = (params.get('halo') || params.get('v') || '').trim().toUpperCase();
+  if (raw === 'G1' || raw === 'G2' || raw === 'G3') {
+    return raw as HaloTheme;
   }
-  const upper = raw.toUpperCase();
-  if (upper === 'G1' || upper === 'G2' || upper === 'G3') {
-    return upper as HaloTheme;
-  }
-  if (upper === 'DARK') {
+  if (raw === 'DARK') {
     return 'G3';
   }
-  return 'G1xG2';
+  return 'G1';
 }
 
 function detectInitialPreviewState(): FriendlyStateKind | null {
@@ -98,7 +99,7 @@ export const App: React.FC = () => {
   const [haloTheme, setHaloTheme] = useState<HaloTheme>(detectInitialHaloTheme);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isPipelineDrawerOpen, setIsPipelineDrawerOpen] = useState<boolean>(false);
-  const [deskTab, setDeskTab] = useState<EvidenceDeskTab>('pdf');
+  const [deskTab, setDeskTab] = useState<EvidenceDeskTab>('filing');
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [seekRequest, setSeekRequest] = useState<AudioSeekRequest | null>(null);
   const [isTransientSeeking, setIsTransientSeeking] = useState<boolean>(false);
@@ -112,6 +113,7 @@ export const App: React.FC = () => {
   });
 
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const proofSheetRef = useRef<HTMLElement | null>(null);
 
   const [authSession, setAuthSession] = useState<TerminalSessionState>({
     uid: null,
@@ -137,7 +139,6 @@ export const App: React.FC = () => {
     };
   }, [haloTheme]);
 
-  // Option E2 smooth scroll parallax & top progress bar
   useEffect(() => {
     let rafPending = false;
     const onScroll = () => {
@@ -162,12 +163,23 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const effectiveReport = useMemo(() => {
+    if (previewState === 'CLEAN_REPORT') {
+      return {
+        ...report,
+        executive_credibility_index: 96,
+        discrepancy_cards: [],
+      };
+    }
+    return report;
+  }, [previewState, report]);
+
   // Sync first contradiction & filing page when switching company reports
   useEffect(() => {
-    const firstCard = report.discrepancy_cards?.[0] ?? null;
+    const firstCard = effectiveReport.discrepancy_cards?.[0] ?? null;
     if (firstCard) {
       setFocusedCardId(firstCard.card_id);
-      setDeskTab('pdf');
+      setDeskTab('filing');
       setPdfJumpTarget({
         page: firstCard.filing_reality.page_number || 1,
         citationLabel: `${firstCard.filing_reality.statement_or_table} · Page ${firstCard.filing_reality.page_number}`,
@@ -177,17 +189,27 @@ export const App: React.FC = () => {
       setFocusedCardId(null);
       setPdfJumpTarget({ page: 1, nonce: Date.now() });
     }
-  }, [report.audit_id]);
+  }, [effectiveReport.audit_id, previewState]);
 
   const pulseTransientLoader = useCallback(() => {
     setIsTransientSeeking(true);
     window.setTimeout(() => setIsTransientSeeking(false), 240);
   }, []);
 
-  const activeCard = useMemo(() => {
-    const list = report.discrepancy_cards || [];
-    return list.find((c) => c.card_id === focusedCardId) ?? list[0] ?? null;
-  }, [focusedCardId, report.discrepancy_cards]);
+  const sortedCards = useMemo(() => {
+    const rank: Record<string, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
+    const raw = [...(effectiveReport.discrepancy_cards || [])];
+    raw.sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9));
+    return raw;
+  }, [effectiveReport.discrepancy_cards]);
+
+  const { activeCard, activeCardIndex } = useMemo(() => {
+    const idx = sortedCards.findIndex((c) => c.card_id === focusedCardId);
+    if (idx >= 0) {
+      return { activeCard: sortedCards[idx], activeCardIndex: idx };
+    }
+    return { activeCard: sortedCards[0] ?? null, activeCardIndex: 0 };
+  }, [focusedCardId, sortedCards]);
 
   const handleSelectCardEvidence = useCallback(
     (card: DiscrepancyCard, targetTab?: EvidenceDeskTab) => {
@@ -232,7 +254,6 @@ export const App: React.FC = () => {
       if (cardId) {
         setFocusedCardId(cardId);
       }
-      setDeskTab('pdf');
       setPdfJumpTarget({
         page: Math.min(250, Math.max(1, page)),
         citationLabel,
@@ -246,7 +267,7 @@ export const App: React.FC = () => {
     (tab: EvidenceDeskTab, card: DiscrepancyCard) => {
       setFocusedCardId(card.card_id);
       setDeskTab(tab);
-      if (tab === 'pdf') {
+      if (tab === 'pdf' || tab === 'filing') {
         setPdfJumpTarget({
           page: card.filing_reality.page_number,
           citationLabel: `${card.filing_reality.statement_or_table} · Page ${card.filing_reality.page_number}`,
@@ -306,7 +327,6 @@ export const App: React.FC = () => {
   const driftCount = activeCard?.historical_drift?.length ?? 0;
   const isKineticActive = isRunningAudit || isLoadingInitial || isTransientSeeking;
 
-  // Determine if a full-screen Memoji error state or inline friendly banner is active
   const fullScreenFriendlyError = useMemo(() => {
     if (previewState === 'NOT_FOUND') {
       const badPath =
@@ -361,17 +381,6 @@ export const App: React.FC = () => {
     return null;
   }, [authError, pipelineError, previewState]);
 
-  const effectiveReport = useMemo(() => {
-    if (previewState === 'CLEAN_REPORT') {
-      return {
-        ...report,
-        executive_credibility_index: 96,
-        discrepancy_cards: [],
-      };
-    }
-    return report;
-  }, [previewState, report]);
-
   return (
     <div
       className="theme-paper editorial-shell"
@@ -379,61 +388,53 @@ export const App: React.FC = () => {
       data-halo-theme={haloTheme}
       data-testid="editorial-sheet-root"
     >
-      {/* Antigravity × Gemini Top-Horizon Crown Aura, Orbital Limb & Constellation Grid */}
-      <div className="e2-backdrop" aria-hidden="true">
-        <div className="e2-bg-wash" />
-        <div className="e2-bg-grid" />
+      {/* Porcelain / Nebula Base Tint + Top-Horizon Antigravity × Gemini Crown Glow */}
+      <div className="ev2-canvas-tint" aria-hidden="true" />
+      <div className="ev2-backdrop" aria-hidden="true">
+        <div className="ev2-bg-orbs" />
+        <div className="ev2-bg-grid" />
         <svg
-          className="e2-ag-orbit"
-          viewBox="0 0 1440 340"
+          className="ev2-ag-orbit"
+          viewBox="0 0 1440 360"
           fill="none"
           preserveAspectRatio="none"
         >
-          <defs>
-            <linearGradient id="mc-orbit-rim-a" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#4285f4" stopOpacity="0" />
-              <stop offset="28%" stopColor="#4285f4" stopOpacity="0.28" />
-              <stop offset="52%" stopColor="#8b5cf6" stopOpacity="0.32" />
-              <stop offset="76%" stopColor="#06b6d4" stopOpacity="0.26" />
-              <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="mc-orbit-rim-b" x1="15%" y1="0%" x2="85%" y2="0%">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0" />
-              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
-            </linearGradient>
-          </defs>
           <ellipse
             cx="720"
-            cy="-300"
-            rx="920"
-            ry="510"
-            stroke="url(#mc-orbit-rim-a)"
+            cy="-70"
+            rx="760"
+            ry="250"
+            stroke="currentColor"
+            strokeOpacity="0.08"
+            strokeWidth="1.2"
+          />
+          <ellipse
+            cx="720"
+            cy="-105"
+            rx="540"
+            ry="210"
+            stroke="#4285f4"
+            strokeOpacity="0.24"
             strokeWidth="1.4"
+            strokeDasharray="5 8"
           />
-          <ellipse
-            cx="720"
-            cy="-250"
-            rx="670"
-            ry="380"
-            stroke="url(#mc-orbit-rim-b)"
-            strokeWidth="1"
-            strokeDasharray="4 7"
-          />
-          <circle className="e2-mote m1" cx="310" cy="148" r="2.4" fill="#4285f4" />
-          <circle className="e2-mote m2" cx="690" cy="188" r="2.1" fill="#8b5cf6" />
-          <circle className="e2-mote m3" cx="1060" cy="156" r="2.4" fill="#06b6d4" />
-          <circle className="e2-mote m2" cx="1220" cy="112" r="1.8" fill="#38bdf8" />
+          <circle className="ev2-mote m1" cx="260" cy="140" r="2.4" fill="#4285f4" />
+          <circle className="ev2-mote m2" cx="510" cy="110" r="2.1" fill="#9b72cb" />
+          <circle className="ev2-mote m3" cx="920" cy="135" r="2.5" fill="#38bdf8" />
+          <circle className="ev2-mote m2" cx="1180" cy="118" r="2" fill="#4285f4" />
         </svg>
       </div>
 
-      {/* Kinetic Top Loading Bar & Scroll Progress */}
-      <div className={`e2-kinetic-loader ${isKineticActive ? 'is-active' : ''}`} aria-hidden="true" />
+      {/* Top Kinetic Activity Line & Scroll Progress */}
+      <div
+        className={`e2-kinetic-loader ${isKineticActive ? 'is-active' : ''}`}
+        aria-hidden="true"
+      />
       <div className="e2-scroll-progress" aria-hidden="true">
         <div className="e2-scroll-progress-bar" ref={progressBarRef} />
       </div>
 
-      {/* Option E2 Architectural Top Command Header */}
+      {/* Option E v2 56px Top Command Header */}
       <InstitutionalHeader
         report={effectiveReport}
         selectedDataset={selectedDataset}
@@ -461,7 +462,7 @@ export const App: React.FC = () => {
         onSelectPreviewState={setPreviewState}
       />
 
-      {/* Collapsible Friendly Verification Progress */}
+      {/* Collapsible 7-Step Trail Banner */}
       <PipelineGraphStepper
         events={report.pipeline_events || []}
         criticPassesCompleted={report.critic_passes_completed || 1}
@@ -470,7 +471,7 @@ export const App: React.FC = () => {
         onClose={() => setIsPipelineDrawerOpen(false)}
       />
 
-      {/* Friendly Non-Techie Inline Banner (With Steady-Head Memoji + [CODE: reason]) */}
+      {/* Friendly Inline Banner (Wi-Fi Hiccup / Mic Shy / Error) */}
       {inlineFriendlyBanner && !fullScreenFriendlyError && (
         <FriendlyAnimojiState
           compactBanner
@@ -480,152 +481,334 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Full-Screen Friendly Memoji Error State (404 / Broken File / Private Report / Safety Whistle) */}
+      {/* Full-Screen Friendly Memoji Error State OR Option E v2 Centered 1280px Studio Flow */}
       {fullScreenFriendlyError ? (
         <FriendlyAnimojiState
           info={fullScreenFriendlyError}
           primaryActionLabel="Take Me Back Home"
           onPrimaryAction={resetToHomeSummary}
-          secondaryActionLabel="Browse Sample Calls"
+          secondaryActionLabel="Open Another Company Call"
           onSecondaryAction={() => {
             resetToHomeSummary();
             selectDataset(selectedDataset === 'US_10Q' ? 'SEBI_LODR' : 'US_10Q');
           }}
         />
       ) : (
-        /* Full-Width Two-Zone Option E2 Workspace */
-        <main className="fullbleed-workspace">
-          {/* LEFT ZONE: Option E2 Frosted Verdict Hero + Elevated Finding Cards */}
-          <div className="editorial-report-pane">
-            <ExecutiveCredibilityDial report={effectiveReport} />
+        <main className="ev2-main">
+          {/* 1. Full-Width Frosted Hero Scorecard */}
+          <ExecutiveCredibilityDial report={effectiveReport} />
 
-            <DiscrepancyCardList
-              report={effectiveReport}
-              focusedCardId={focusedCardId}
-              onSelectCardEvidence={handleSelectCardEvidence}
-              onPlayAudioAtSec={handlePlayAudioAtSec}
-              onJumpPdfPage={handleJumpPdfPage}
-              onOpenEvidenceTab={handleOpenEvidenceTab}
-              onSubmitFeedbackTag={submitFeedbackTag}
-              votedKeys={votedKeys}
-              onResetCleanPreview={
-                previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
-              }
-            />
+          {/* 2. 2×2 Compact Finding Cards Grid */}
+          <DiscrepancyCardList
+            report={effectiveReport}
+            density={density}
+            onChangeDensity={setDensity}
+            focusedCardId={focusedCardId}
+            onSelectCardEvidence={handleSelectCardEvidence}
+            onPlayAudioAtSec={handlePlayAudioAtSec}
+            onJumpPdfPage={(page, label, cardId) => {
+              handleJumpPdfPage(page, label, cardId);
+              proofSheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }}
+            onOpenEvidenceTab={handleOpenEvidenceTab}
+            onResetCleanPreview={
+              previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
+            }
+          />
 
-            <footer className="e2-scroll-end-seal">
-              <span>
-                MarginCall · Every number double-checked directly against the official company filing
+          {/* 3. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid */}
+          {activeCard && (
+            <section
+              ref={proofSheetRef}
+              className="ev2-evidence-sheet evidence-desk-pane"
+              aria-label="Side-by-Side Proof"
+            >
+              <div className="ev2-sheet-head desk-top-header">
+                <div>
+                  <div className="ev2-sheet-kicker">
+                    Side-by-Side Proof · Official Report Page{' '}
+                    {activeCard.filing_reality.page_number}
+                  </div>
+                  <h2 className="ev2-sheet-title">
+                    {activeCard.filing_reality.statement_or_table}
+                  </h2>
+                </div>
+
+                <div className="ev2-seg-group" role="tablist" aria-label="Evidence Views">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={deskTab === 'filing'}
+                    data-testid="desk-tab-filing"
+                    className={`ev2-seg-btn ${deskTab === 'filing' ? 'is-active' : ''}`}
+                    onClick={() => setDeskTab('filing')}
+                  >
+                    Numbers in Report
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={deskTab === 'pdf'}
+                    data-testid="desk-tab-pdf"
+                    className={`ev2-seg-btn ${deskTab === 'pdf' ? 'is-active' : ''}`}
+                    onClick={() => setDeskTab('pdf')}
+                  >
+                    Official Filing PDF (Page {pdfJumpTarget.page})
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={deskTab === 'history'}
+                    data-testid="desk-tab-history"
+                    className={`ev2-seg-btn ${deskTab === 'history' ? 'is-active' : ''}`}
+                    onClick={() => setDeskTab('history')}
+                  >
+                    What They Said Past Quarters{driftCount > 0 ? ` (${driftCount})` : ''}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={deskTab === 'proof'}
+                    data-testid="desk-tab-proof"
+                    className={`ev2-seg-btn ${deskTab === 'proof' ? 'is-active' : ''}`}
+                    onClick={() => setDeskTab('proof')}
+                  >
+                    Math Double-Check
+                  </button>
+                </div>
+              </div>
+
+              {/* Always-mounted Citation & Page Jump Strip (keeps #page=N synced) */}
+              <PdfDeepViewer
+                report={effectiveReport}
+                jumpTarget={pdfJumpTarget}
+                onManualPageChange={(nextPage) => handleJumpPdfPage(nextPage)}
+                showFrame={false}
+                onRequestOpenPdfTab={() => setDeskTab('pdf')}
+              />
+
+              <div className="ev2-sheet-body">
+                <div className="ev2-evidence-split">
+                  {/* Left: Verbatim Spoken Quote + Plain-English Explanation + Clarity Tags */}
+                  <div>
+                    <div className="ev2-quote-box">
+                      <div
+                        style={{
+                          fontSize: '11.5px',
+                          color: 'var(--ink-muted)',
+                          marginBottom: '6px',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                        }}
+                      >
+                        <span>
+                          What {activeCard.audio_claim.speaker_role} said at{' '}
+                          {activeCard.audio_claim.timestamp_mm_ss}:
+                        </span>
+                        <button
+                          type="button"
+                          className="ev2-time-pill tabular-mono"
+                          onClick={() =>
+                            handlePlayAudioAtSec(
+                              activeCard.audio_claim.audio_timestamp_sec,
+                              activeCard.card_id,
+                            )
+                          }
+                        >
+                          <Play size={10} />
+                          Hear Clip ({activeCard.audio_claim.timestamp_mm_ss})
+                        </button>
+                      </div>
+                      <blockquote className="ev2-quote-text">
+                        &ldquo;{activeCard.audio_claim.verbatim_quote}&rdquo;
+                      </blockquote>
+                    </div>
+
+                    <p className="ev2-analysis-text">{activeCard.forensic_analysis}</p>
+
+                    <div className="ev2-feedback-row">
+                      <span style={{ fontSize: '11px', color: 'var(--ink-muted)', marginRight: '2px' }}>
+                        Was this clear?
+                      </span>
+                      {FEEDBACK_TAGS_SEEDED.map((tag) => {
+                        const count = effectiveReport.feedback_counts?.[tag] ?? 0;
+                        const voteKey = `${effectiveReport.audit_id}:${activeCard.card_id}:${tag}`;
+                        const hasVoted = Boolean(votedKeys[voteKey]);
+                        const tagSlug = tag.toLowerCase().replace(/\s+/g, '-');
+
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            data-testid={`feedback-tag-${activeCardIndex}-${tagSlug}`}
+                            className={`feedback-tag-btn ${hasVoted ? 'is-voted' : ''}`}
+                            onClick={() => submitFeedbackTag(tag, activeCard.card_id)}
+                          >
+                            <ThumbsUp size={10} />
+                            <span>{tag}</span>
+                            {count > 0 && (
+                              <span className="tabular-mono" style={{ fontWeight: 600 }}>
+                                {count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Right: Segmented Tab Content (Numbers in Report / PDF / Drift / Math Proof) */}
+                  <div className="desk-tab-panel">
+                    {deskTab === 'filing' && (
+                      <div>
+                        <table className="ev2-table statutory-table">
+                          <thead>
+                            <tr>
+                              <th>Line in Official Report</th>
+                              <th>This Period ({effectiveReport.fiscal_period})</th>
+                              <th>Last Period ({activeCard.filing_reality.comparison_basis})</th>
+                              <th>Real Change</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td style={{ fontWeight: 500 }}>
+                                Claimed on Call ({activeCard.audio_claim.speaker_role})
+                              </td>
+                              <td className="tabular-mono num">
+                                {activeCard.audio_claim.claimed_value_raw}
+                              </td>
+                              <td className="tabular-mono num" style={{ color: 'var(--ink-muted)' }}>
+                                {activeCard.audio_claim.comparison_basis}
+                              </td>
+                              <td className="tabular-mono num" style={{ color: 'var(--accent-claim)', fontWeight: 600 }}>
+                                Spoken Claim
+                              </td>
+                            </tr>
+                            <tr className="is-highlight-row">
+                              <td style={{ fontWeight: 600 }}>
+                                {activeCard.filing_reality.metric_name} ({activeCard.filing_reality.unit})
+                              </td>
+                              <td className="tabular-mono num">
+                                {formatDecimalDisplay(activeCard.filing_reality.current_period_value)}
+                              </td>
+                              <td className="tabular-mono num" style={{ color: 'var(--ink-muted)' }}>
+                                {formatDecimalDisplay(activeCard.filing_reality.prior_period_value)}
+                              </td>
+                              <td
+                                className="tabular-mono num"
+                                style={{ fontWeight: 700, color: 'var(--sev-critical-text)' }}
+                              >
+                                {formatSignedBps(activeCard.verified_math.computed_bps_delta)} (
+                                {formatSignedPct(activeCard.verified_math.computed_pct_delta)})
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+
+                        {(activeCard.filing_reality.footnote_ref ||
+                          activeCard.filing_reality.footnote_disclosure_risk) && (
+                          <div className="ev2-footnote">
+                            {activeCard.filing_reality.footnote_ref && (
+                              <strong style={{ color: 'var(--ink-primary)' }}>
+                                {activeCard.filing_reality.footnote_ref}:{' '}
+                              </strong>
+                            )}
+                            {activeCard.filing_reality.footnote_disclosure_risk}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {deskTab === 'pdf' && (() => {
+                      const resolvedPdfBase = resolveAuditMediaUrl(
+                        effectiveReport.audit_id,
+                        effectiveReport.pdf_url,
+                        'pdf',
+                      ).split('#')[0];
+                      const pdfUrlWithPage = `${resolvedPdfBase}#page=${pdfJumpTarget.page}&view=FitH&navpanes=0`;
+                      return (
+                        <div className="pdf-frame-wrapper">
+                          <object
+                            key={`${effectiveReport.audit_id}-p${pdfJumpTarget.page}-n${pdfJumpTarget.nonce}`}
+                            data={pdfUrlWithPage}
+                            type="application/pdf"
+                            className="pdf-iframe"
+                            aria-label={`Official Filing PDF ${effectiveReport.company_name} page ${pdfJumpTarget.page}`}
+                          >
+                            <iframe
+                              title={`Official Filing PDF — ${effectiveReport.company_name} (Page ${pdfJumpTarget.page})`}
+                              src={pdfUrlWithPage}
+                              className="pdf-iframe"
+                            />
+                          </object>
+                        </div>
+                      );
+                    })()}
+
+                    {deskTab === 'history' && (
+                      <HistoricalDriftTimeline
+                        matches={activeCard.historical_drift}
+                        currentPeriodLabel={effectiveReport.fiscal_period}
+                        currentClaimSummary={`${activeCard.audio_claim.speaker_role} claimed "${activeCard.audio_claim.claimed_value_raw}", whereas the filing reports ${formatDecimalDisplay(
+                          activeCard.filing_reality.current_period_value,
+                        )} (${activeCard.filing_reality.unit}).`}
+                      />
+                    )}
+
+                    {deskTab === 'proof' && (
+                      <SandboxProofInspector
+                        verifiedMath={activeCard.verified_math}
+                        report={effectiveReport}
+                        testIdPrefix="desk-proof-toggle-"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <footer className="ev2-scroll-end-seal">
+            <span>
+              MarginCall · Every number double-checked directly against the official company report
+            </span>
+            {activeCard?.verified_math?.sha256_proof_hash && (
+              <span className="tabular-mono">
+                Verified Receipt #{activeCard.verified_math.sha256_proof_hash.slice(0, 10).toUpperCase()}
               </span>
-              {activeCard?.verified_math?.sha256_proof_hash && (
-                <span className="tabular-mono">
-                  Receipt #{activeCard.verified_math.sha256_proof_hash.slice(0, 10).toUpperCase()}
-                </span>
-              )}
-            </footer>
-          </div>
-
-          {/* RIGHT ZONE: Sticky Full-Height Source Evidence Desk */}
-          <aside className="evidence-desk-pane" aria-label="Synchronized Source Evidence">
-            <div className="desk-top-header">
-              <div className="section-step-title">
-                <span className="step-badge tabular-mono">2</span>
-                <span>Source Evidence — Call Audio &amp; Official Report</span>
-              </div>
-
-              {activeCard && (
-                <span
-                  className="tabular-mono"
-                  style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)' }}
-                >
-                  {activeCard.metric_name} · {activeCard.audio_claim.timestamp_mm_ss} · p.{' '}
-                  {activeCard.filing_reality.page_number}
-                </span>
-              )}
-            </div>
-
-            <WaveformAcousticPane
-              report={effectiveReport}
-              seekRequest={seekRequest}
-              focusedCardId={focusedCardId}
-              onSelectCard={(card) => handleSelectCardEvidence(card)}
-              isDark={haloTheme === 'G3'}
-            />
-
-            <div className="desk-tabs-bar" role="tablist" aria-label="Evidence Views">
-              <div className="desk-tabs-list">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={deskTab === 'pdf'}
-                  data-testid="desk-tab-pdf"
-                  className={`desk-tab ${deskTab === 'pdf' ? 'is-active' : ''}`}
-                  onClick={() => setDeskTab('pdf')}
-                >
-                  Official Filing PDF (Page {pdfJumpTarget.page})
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={deskTab === 'history'}
-                  data-testid="desk-tab-history"
-                  className={`desk-tab ${deskTab === 'history' ? 'is-active' : ''}`}
-                  onClick={() => setDeskTab('history')}
-                >
-                  Past Quarters{driftCount > 0 ? ` (${driftCount})` : ''}
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={deskTab === 'proof'}
-                  data-testid="desk-tab-proof"
-                  className={`desk-tab ${deskTab === 'proof' ? 'is-active' : ''}`}
-                  onClick={() => setDeskTab('proof')}
-                >
-                  Calculation &amp; Audit Proof
-                </button>
-              </div>
-            </div>
-
-            <div className="desk-tab-panel">
-              {deskTab === 'pdf' && (
-                <PdfDeepViewer
-                  report={effectiveReport}
-                  jumpTarget={pdfJumpTarget}
-                  onManualPageChange={(nextPage) => handleJumpPdfPage(nextPage)}
-                />
-              )}
-
-              {deskTab === 'history' && activeCard && (
-                <HistoricalDriftTimeline
-                  matches={activeCard.historical_drift}
-                  currentPeriodLabel={effectiveReport.fiscal_period}
-                  currentClaimSummary={`${activeCard.audio_claim.speaker_role} claimed "${activeCard.audio_claim.claimed_value_raw}", whereas the filing reports ${formatDecimalDisplay(
-                    activeCard.filing_reality.current_period_value,
-                  )} (${activeCard.filing_reality.unit}).`}
-                />
-              )}
-
-              {deskTab === 'proof' && activeCard && (
-                <SandboxProofInspector
-                  verifiedMath={activeCard.verified_math}
-                  report={effectiveReport}
-                  testIdPrefix="desk-proof-toggle-"
-                />
-              )}
-            </div>
-          </aside>
+            )}
+          </footer>
         </main>
       )}
+
+      <div className="ev2-bottom-fade" aria-hidden="true" />
+
+      {/* 4. Floating Centered Bottom Machined Audio Transport Console */}
+      <WaveformAcousticPane
+        report={effectiveReport}
+        seekRequest={seekRequest}
+        focusedCardId={focusedCardId}
+        onSelectCard={(card) => handleSelectCardEvidence(card)}
+        onOpenCopilot={() => setIsCopilotOpen(true)}
+        isDark={haloTheme === 'G3'}
+      />
 
       {/* Slide-Over Voice & Text Assistant Drawer */}
       <LiveVoiceCopilotDrawer
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
         report={effectiveReport}
-        onJumpPdfPage={(page, label) => handleJumpPdfPage(page, label)}
+        onJumpPdfPage={(page, label) => {
+          handleJumpPdfPage(page, label);
+          setDeskTab('pdf');
+        }}
         onSeekAudioSec={(sec) => handlePlayAudioAtSec(sec)}
       />
     </div>

@@ -575,8 +575,8 @@ export class AppErrorBoundary extends React.Component<
       const info = classifyFriendlyError(this.state.error.message, 'APP_CRASH');
       const activeHalo =
         typeof document !== 'undefined'
-          ? document.body.dataset.haloTheme || 'G1xG2'
-          : 'G1xG2';
+          ? document.body.dataset.haloTheme || 'G1'
+          : 'G1';
       return (
         <div className="theme-paper editorial-shell" data-halo-theme={activeHalo}>
           <div className="e2-backdrop" aria-hidden="true">
