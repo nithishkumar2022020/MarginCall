@@ -27,6 +27,7 @@ import {
   WaveformAcousticPane,
   type AudioSeekRequest,
 } from './components/WaveformAcousticPane';
+import { WelcomeLandingHero } from './components/WelcomeLandingHero';
 import {
   fetchAutoPreparePlan,
   fetchFilingBlobAsFile,
@@ -57,19 +58,16 @@ import {
 
 export type HaloTheme = 'G1' | 'G2' | 'G3';
 
-function detectInitialHaloTheme(): HaloTheme {
+function detectInitialDatasetParam(): DatasetKey | null {
   if (typeof window === 'undefined') {
-    return 'G1';
+    return null;
   }
   const params = new URLSearchParams(window.location.search);
-  const raw = (params.get('halo') || params.get('v') || '').trim().toUpperCase();
-  if (raw === 'G1' || raw === 'G2' || raw === 'G3') {
-    return raw as HaloTheme;
+  const raw = (params.get('dataset') || '').trim().toUpperCase();
+  if (raw === 'US_10Q' || raw === 'SEBI_LODR' || raw === 'IPO_DRHP') {
+    return raw as DatasetKey;
   }
-  if (raw === 'DARK') {
-    return 'G3';
-  }
-  return 'G1';
+  return null;
 }
 
 function detectInitialPreviewState(): FriendlyStateKind | null {
@@ -115,7 +113,7 @@ export const App: React.FC = () => {
   } = useAuditPipeline();
 
   const [density, setDensity] = useState<DensityMode>('comfortable');
-  const [haloTheme, setHaloTheme] = useState<HaloTheme>(detectInitialHaloTheme);
+  const haloTheme: HaloTheme = 'G1';
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isPipelineDrawerOpen, setIsPipelineDrawerOpen] = useState<boolean>(false);
   const [deskTab, setDeskTab] = useState<EvidenceDeskTab>('filing');
@@ -126,6 +124,13 @@ export const App: React.FC = () => {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState<boolean>(false);
   const [previewState, setPreviewState] = useState<FriendlyStateKind | null>(
     detectInitialPreviewState,
+  );
+  const [hasOpenedAuditWorkspace, setHasOpenedAuditWorkspace] = useState<boolean>(
+    () =>
+      Boolean(
+        detectInitialDatasetParam() ||
+          detectInitialPreviewState() === 'CLEAN_REPORT',
+      ),
   );
   const [activeFilingBriefQuery, setActiveFilingBriefQuery] = useState<string | null>(
     null,
@@ -144,6 +149,7 @@ export const App: React.FC = () => {
   });
   const [addCompanyRequest, setAddCompanyRequest] =
     useState<PrefilledAddCompanyRequest | null>(null);
+  const [searchModalRequest, setSearchModalRequest] = useState<number>(0);
   const [pdfJumpTarget, setPdfJumpTarget] = useState<PdfJumpTarget>({
     page: 1,
     nonce: 0,
@@ -173,11 +179,18 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    document.body.dataset.haloTheme = haloTheme;
+    const initialDs = detectInitialDatasetParam();
+    if (initialDs) {
+      selectDataset(initialDs);
+    }
+  }, [selectDataset]);
+
+  useEffect(() => {
+    document.body.dataset.haloTheme = 'G1';
     return () => {
       delete document.body.dataset.haloTheme;
     };
-  }, [haloTheme]);
+  }, []);
 
   useEffect(() => {
     let rafPending = false;
@@ -397,6 +410,14 @@ export const App: React.FC = () => {
     }
   }, [clearPipelineError]);
 
+  const handleGoHome = useCallback(() => {
+    setHasOpenedAuditWorkspace(false);
+    resetToHomeSummary();
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [resetToHomeSummary]);
+
   const scrollToAuditReportAnchor = useCallback(() => {
     if (typeof window === 'undefined') return;
     window.requestAnimationFrame(() => {
@@ -424,6 +445,7 @@ export const App: React.FC = () => {
 
   const handleOpenAuditedDataset = useCallback(
     (ds: DatasetKey, auditId?: string | null) => {
+      setHasOpenedAuditWorkspace(true);
       setPreviewState(null);
       setActiveFilingBriefQuery(null);
       pulseTransientLoader();
@@ -500,6 +522,7 @@ export const App: React.FC = () => {
 
           setIsAutoPreparingCompany(null);
           setActiveFilingBriefQuery(null);
+          setHasOpenedAuditWorkspace(true);
           scrollToAuditReportAnchor();
           if (typeof window !== 'undefined') {
             window.setTimeout(() => scrollToAuditReportAnchor(), 75);
@@ -606,11 +629,14 @@ export const App: React.FC = () => {
     return null;
   }, [authError, pipelineError, previewState]);
 
+  const isLandingHome =
+    !hasOpenedAuditWorkspace && !activeFilingBriefQuery && !previewState;
+
   return (
     <div
       className="theme-paper editorial-shell"
       data-density={density}
-      data-halo-theme={haloTheme}
+      data-halo-theme="G1"
       data-testid="editorial-sheet-root"
     >
       {/* Porcelain / Nebula Base Tint + Quiet Architectural Grid + Soft Crown Aura */}
@@ -633,7 +659,10 @@ export const App: React.FC = () => {
       <InstitutionalHeader
         report={effectiveReport}
         selectedDataset={selectedDataset}
+        isLandingHome={isLandingHome}
+        onGoHome={handleGoHome}
         onSelectDataset={(ds) => {
+          setHasOpenedAuditWorkspace(true);
           setPreviewState(null);
           setActiveFilingBriefQuery(null);
           pulseTransientLoader();
@@ -642,11 +671,11 @@ export const App: React.FC = () => {
         density={density}
         onChangeDensity={setDensity}
         haloTheme={haloTheme}
-        onChangeHaloTheme={setHaloTheme}
         sourceMode={sourceMode}
         isRunningAudit={isRunningAudit}
         isScrolled={isHeaderScrolled}
         onRunAudit={async (params) => {
+          setHasOpenedAuditWorkspace(true);
           setActiveFilingBriefQuery(null);
           return runLiveAudit(params);
         }}
@@ -659,6 +688,7 @@ export const App: React.FC = () => {
         onSignOut={handleSignOut}
         previewState={previewState}
         addCompanyRequest={addCompanyRequest}
+        searchModalRequest={searchModalRequest}
       />
 
       {/* Collapsible 7-Step Trail Banner */}
@@ -694,32 +724,36 @@ export const App: React.FC = () => {
         />
       ) : (
         <main className="ev2-main">
-          {/* 0. First-Glance Company Search & Add Omnibar */}
-          <CompanySearchOmnibar
-            activeReportId={effectiveReport.audit_id}
-            availableReports={availableReports}
-            onSelectExistingReport={(rep) => {
-              setPreviewState(null);
-              setActiveFilingBriefQuery(null);
-              pulseTransientLoader();
-              selectExistingReport(rep);
-              scrollToAuditReportAnchor();
-            }}
-            onInspectCompanyFiling={handleInspectCompanyFiling}
-            onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
-            onOpenAddCompanyModal={(prefill) =>
-              setAddCompanyRequest({
-                nonce: Date.now(),
-                companyName: prefill?.companyName,
-                ticker: prefill?.ticker,
-                datasetKey: prefill?.datasetKey,
-                fiscalPeriod: prefill?.fiscalPeriod,
-                pdfFile: prefill?.pdfFile,
-                audioFile: prefill?.audioFile,
-                source: prefill?.source,
-              })
-            }
-          />
+          {!isLandingHome && (
+            <CompanySearchOmnibar
+              activeReportId={
+                hasOpenedAuditWorkspace ? effectiveReport.audit_id : ''
+              }
+              availableReports={availableReports}
+              onSelectExistingReport={(rep) => {
+                setHasOpenedAuditWorkspace(true);
+                setPreviewState(null);
+                setActiveFilingBriefQuery(null);
+                pulseTransientLoader();
+                selectExistingReport(rep);
+                scrollToAuditReportAnchor();
+              }}
+              onInspectCompanyFiling={handleInspectCompanyFiling}
+              onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
+              onOpenAddCompanyModal={(prefill) =>
+                setAddCompanyRequest({
+                  nonce: Date.now(),
+                  companyName: prefill?.companyName,
+                  ticker: prefill?.ticker,
+                  datasetKey: prefill?.datasetKey,
+                  fiscalPeriod: prefill?.fiscalPeriod,
+                  pdfFile: prefill?.pdfFile,
+                  audioFile: prefill?.audioFile,
+                  source: prefill?.source,
+                })
+              }
+            />
+          )}
 
           {isAutoPreparingCompany && (
             <div
@@ -759,6 +793,51 @@ export const App: React.FC = () => {
                 })
               }
             />
+          ) : isLandingHome ? (
+            <>
+              <WelcomeLandingHero
+                availableReports={availableReports}
+                onSelectExistingReport={(rep) => {
+                  setHasOpenedAuditWorkspace(true);
+                  setPreviewState(null);
+                  setActiveFilingBriefQuery(null);
+                  pulseTransientLoader();
+                  selectExistingReport(rep);
+                  scrollToAuditReportAnchor();
+                }}
+                onInspectCompanyFiling={handleInspectCompanyFiling}
+                onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
+                onOpenAddCompanyModal={(prefill) =>
+                  setAddCompanyRequest({
+                    nonce: Date.now(),
+                    companyName: prefill?.companyName,
+                    ticker: prefill?.ticker,
+                    datasetKey: prefill?.datasetKey,
+                    fiscalPeriod: prefill?.fiscalPeriod,
+                    pdfFile: prefill?.pdfFile,
+                    audioFile: prefill?.audioFile,
+                    source: prefill?.source,
+                  })
+                }
+                onOpenFilingVault={() => setSearchModalRequest(Date.now())}
+              />
+
+              <LiveFilingsFeedLanding
+                activeDataset={undefined}
+                onInspectCompanyFiling={handleInspectCompanyFiling}
+                onOpenAuditedDataset={(ds) => handleOpenAuditedDataset(ds)}
+                onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
+              />
+
+              <footer className="ev2-scroll-end-seal">
+                <span>
+                  MarginCall · Every spoken earnings claim verified directly against official regulatory filings
+                </span>
+                <span className="tabular-mono">
+                  SEC EDGAR XBRL · NSE/BSE Reg 33 · SEBI ICDR
+                </span>
+              </footer>
+            </>
           ) : (
             <>
               {/* 1. Primary Above-the-Fold Call-vs-Filing Audit Report */}
@@ -1091,17 +1170,21 @@ export const App: React.FC = () => {
         </main>
       )}
 
-      <div className="ev2-bottom-fade" aria-hidden="true" />
+      {hasOpenedAuditWorkspace && !isLandingHome && (
+        <>
+          <div className="ev2-bottom-fade" aria-hidden="true" />
 
-      {/* 4. Floating Centered Bottom Machined Audio Transport Console */}
-      <WaveformAcousticPane
-        report={effectiveReport}
-        seekRequest={seekRequest}
-        focusedCardId={focusedCardId}
-        onSelectCard={(card) => handleSelectCardEvidence(card)}
-        onOpenCopilot={() => setIsCopilotOpen(true)}
-        isDark={haloTheme === 'G3'}
-      />
+          {/* 4. Floating Centered Bottom Machined Audio Transport Console */}
+          <WaveformAcousticPane
+            report={effectiveReport}
+            seekRequest={seekRequest}
+            focusedCardId={focusedCardId}
+            onSelectCard={(card) => handleSelectCardEvidence(card)}
+            onOpenCopilot={() => setIsCopilotOpen(true)}
+            isDark={false}
+          />
+        </>
+      )}
 
       {/* Grill-Me One-Question-at-a-Time Intake Wizard */}
       <GrillMeIntakeWizard
@@ -1114,6 +1197,7 @@ export const App: React.FC = () => {
         onCompleteAndAnalyze={async (payload) => {
           setGrillWizardState((prev) => ({ ...prev, isOpen: false }));
           setActiveFilingBriefQuery(null);
+          setHasOpenedAuditWorkspace(true);
           scrollToAuditReportAnchor();
           if (typeof window !== 'undefined') {
             window.setTimeout(() => scrollToAuditReportAnchor(), 75);
