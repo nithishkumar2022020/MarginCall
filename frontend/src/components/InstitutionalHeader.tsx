@@ -3,16 +3,15 @@ import {
   CheckCircle2,
   Database,
   ExternalLink,
+  FileText,
   Loader2,
   LogIn,
   LogOut,
-  Moon,
   Play,
   Plus,
   Search,
   SlidersHorizontal,
-  Sparkles,
-  Sun,
+  Volume2,
   X,
 } from 'lucide-react';
 import type { HaloTheme } from '../App';
@@ -30,7 +29,6 @@ import {
 } from '../hooks/useAuditPipeline';
 import type { TerminalSessionState } from '../lib/firebase';
 import {
-  DATASET_DESCRIPTORS,
   type AuditReport,
   type DatasetKey,
   type DensityMode,
@@ -39,11 +37,13 @@ import {
 interface InstitutionalHeaderProps {
   report: AuditReport;
   selectedDataset: DatasetKey;
+  isLandingHome?: boolean;
+  onGoHome?: () => void;
   onSelectDataset: (dataset: DatasetKey) => void;
-  density: DensityMode;
-  onChangeDensity: (density: DensityMode) => void;
-  haloTheme: HaloTheme;
-  onChangeHaloTheme: (theme: HaloTheme) => void;
+  density?: DensityMode;
+  onChangeDensity?: (density: DensityMode) => void;
+  haloTheme?: HaloTheme;
+  onChangeHaloTheme?: (theme: HaloTheme) => void;
   sourceMode: LedgerSourceMode;
   isRunningAudit: boolean;
   isScrolled?: boolean;
@@ -57,6 +57,7 @@ interface InstitutionalHeaderProps {
   onSignOut: () => Promise<void>;
   previewState?: FriendlyStateKind | null;
   addCompanyRequest?: PrefilledAddCompanyRequest | null;
+  searchModalRequest?: number;
 }
 
 const COMPANY_NAV_TABS: Array<{
@@ -65,25 +66,32 @@ const COMPANY_NAV_TABS: Array<{
   ticker: string;
   modalLabel: string;
 }> = [
-  { key: 'US_10Q', companyShort: 'HP Inc.', ticker: 'HPQ', modalLabel: 'US Form 10-Q' },
-  { key: 'SEBI_LODR', companyShort: 'Infosys', ticker: 'INFY', modalLabel: 'India Quarterly' },
-  { key: 'IPO_DRHP', companyShort: 'Fractal Analytics', ticker: 'FRAC', modalLabel: 'IPO Prospectus' },
-];
-
-const HALO_THEME_OPTIONS: Array<{ key: HaloTheme; label: string; kicker: string }> = [
-  { key: 'G1', label: 'G1 Porcelain', kicker: 'Gemini Porcelain + Crown Halo' },
-  { key: 'G2', label: 'G2 Orbital', kicker: 'Antigravity Orbital Daylight' },
-  { key: 'G3', label: 'G3 Nebula Dark', kicker: 'Antigravity Dark + Nebula Halo' },
+  {
+    key: 'US_10Q',
+    companyShort: 'HP Inc.',
+    ticker: 'HPQ',
+    modalLabel: 'US Form 10-Q (USD)',
+  },
+  {
+    key: 'SEBI_LODR',
+    companyShort: 'Infosys',
+    ticker: 'INFY',
+    modalLabel: 'India Quarterly (INR Cr)',
+  },
+  {
+    key: 'IPO_DRHP',
+    companyShort: 'Fractal Analytics',
+    ticker: 'FRAC',
+    modalLabel: 'IPO Prospectus (INR Cr)',
+  },
 ];
 
 export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   report,
   selectedDataset,
+  isLandingHome = false,
+  onGoHome,
   onSelectDataset,
-  density,
-  onChangeDensity,
-  haloTheme,
-  onChangeHaloTheme,
   sourceMode,
   isRunningAudit,
   isScrolled = false,
@@ -97,6 +105,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   onSignOut,
   previewState = null,
   addCompanyRequest = null,
+  searchModalRequest = 0,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -139,7 +148,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
   useLayoutEffect(() => {
     syncIndicator();
-  }, [selectedDataset, previewState, report.company_name, syncIndicator]);
+  }, [isLandingHome, selectedDataset, previewState, report.company_name, syncIndicator]);
 
   useEffect(() => {
     window.addEventListener('resize', syncIndicator);
@@ -206,6 +215,13 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     setIsModalOpen(true);
   }, [addCompanyRequest, selectedDataset]);
 
+  useEffect(() => {
+    if (!searchModalRequest) return;
+    setIsModalOpen(false);
+    setIsMenuOpen(false);
+    setIsSearchModalOpen(true);
+  }, [searchModalRequest]);
+
   const handleAttachFromVault = (selection: FilingAttachmentSelection) => {
     setModalDataset(selection.datasetKey);
     setCompanyName(selection.companyName);
@@ -220,7 +236,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   };
 
   const handleFetchSecEdgar = async () => {
-    const targetTicker = (ticker.trim() || 'HPQ').toUpperCase();
+    const targetTicker = (ticker.trim() || 'NVDA').toUpperCase();
     // Immediately clear stale attached files from any prior company before network await
     setPdfFile(null);
     if (pdfInputRef.current) {
@@ -303,10 +319,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     }
   };
 
-  const activeKicker =
-    HALO_THEME_OPTIONS.find((o) => o.key === haloTheme)?.kicker ??
-    'Gemini Porcelain + Crown Halo';
-
   const traceHref =
     report.cloud_trace_url ||
     'https://console.cloud.google.com/traces/list?project=gemini-sprints26hyd-1328';
@@ -315,8 +327,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     <>
       <header className={`masthead-bar ${isScrolled ? 'is-scrolled' : ''}`}>
         <div className="ev2-header-inner">
-          {/* Left: Option E v2 Square Mark + Wordmark + Kicker */}
-          <div className="ev2-brand-group">
+          {/* Left: Clickable Brand Home Button (Square Mark + Wordmark) */}
+          <button
+            type="button"
+            data-testid="brand-home-btn"
+            className="ev2-brand-group ev2-brand-home-btn"
+            onClick={() => onGoHome?.()}
+            title="Return to MarginCall welcome home"
+          >
             <span className="ev2-mark" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
                 <rect x="2" y="3" width="2.5" height="10" fill="currentColor" />
@@ -324,15 +342,13 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 <rect x="11.5" y="5" width="2.5" height="8" fill="currentColor" />
               </svg>
             </span>
-            <h1 className="brand-wordmark">MarginCall</h1>
-            <span className="ev2-brand-sep" aria-hidden="true" />
-            <span className="ev2-brand-kicker">{activeKicker}</span>
-          </div>
+            <span className="brand-wordmark">MarginCall</span>
+          </button>
 
           {/* Center: Company Calls with Sliding 2px Indicator */}
           <nav className="ev2-nav-tabs" ref={navRef} aria-label="Company Calls">
             {COMPANY_NAV_TABS.map((item) => {
-              const active = selectedDataset === item.key && !previewState;
+              const active = !isLandingHome && selectedDataset === item.key && !previewState;
               const rawName =
                 active && report.dataset_key === item.key && report.company_name
                   ? report.company_name
@@ -372,27 +388,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
           <div className="ev2-header-actions">
             <button
               type="button"
-              data-testid="toggle-halo-theme"
-              className="btn-editorial"
-              aria-pressed={haloTheme === 'G3'}
-              aria-label={
-                haloTheme === 'G3'
-                  ? 'Switch to G1 Porcelain Daylight theme'
-                  : 'Switch to G3 Dark Nebula theme'
-              }
-              title={
-                haloTheme === 'G3'
-                  ? 'Switch to G1 Gemini Porcelain Daylight'
-                  : 'Switch to G3 Antigravity Dark Nebula'
-              }
-              onClick={() => onChangeHaloTheme(haloTheme === 'G3' ? 'G1' : 'G3')}
-            >
-              {haloTheme === 'G3' ? <Sun size={13} /> : <Moon size={13} />}
-              <span>{haloTheme === 'G3' ? 'Light' : 'Dark'}</span>
-            </button>
-
-            <button
-              type="button"
               data-testid="open-filing-search-modal"
               className="btn-editorial"
               onClick={openSearchModal}
@@ -419,7 +414,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               onClick={onOpenCopilot}
             >
               <span className="e2-live-dot" aria-hidden="true" />
-              <span>Ask About This Call</span>
+              <span>Ask Copilot</span>
             </button>
 
             <div className="details-popover-wrap" ref={menuRef}>
@@ -428,7 +423,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 data-testid="audit-details-menu-btn"
                 className="btn-editorial btn-quiet"
                 onClick={() => setIsMenuOpen((prev) => !prev)}
-                title="Halo atmosphere presets, reading density, Cloud Trace & account"
+                title="Report status, 7-Step Trail, Cloud Trace & account"
               >
                 <SlidersHorizontal size={13} />
                 <span>More</span>
@@ -499,67 +494,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                     </div>
                   </div>
 
-                  {/* Antigravity × Gemini Halo Atmosphere Presets & Density */}
-                  <div style={{ padding: '11px 0', borderBottom: '1px solid var(--border-1)' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      <span style={{ fontSize: '11.5px', color: 'var(--ink-muted)', fontWeight: 600 }}>
-                        Reading Density
-                      </span>
-                      <div className="density-inline-switch" role="group" aria-label="Menu density">
-                        <button
-                          type="button"
-                          data-testid="density-comfortable"
-                          className={`density-switch-btn ${density === 'comfortable' ? 'is-active' : ''}`}
-                          onClick={() => onChangeDensity('comfortable')}
-                        >
-                          Comfortable
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="density-compact"
-                          className={`density-switch-btn ${density === 'compact' ? 'is-active' : ''}`}
-                          onClick={() => onChangeDensity('compact')}
-                        >
-                          Compact
-                        </button>
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '11.5px',
-                        color: 'var(--ink-muted)',
-                        marginBottom: '6px',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                      }}
-                    >
-                      <Sparkles size={11} />
-                      <span>Halo Atmosphere (G1 · G2 · G3)</span>
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                      {HALO_THEME_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          data-testid={`halo-preset-${opt.key}`}
-                          className={`feedback-tag-btn ${haloTheme === opt.key ? 'is-voted' : ''}`}
-                          onClick={() => onChangeHaloTheme(opt.key)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* Account */}
                   <div style={{ paddingTop: '11px' }}>
                     <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', marginBottom: '6px' }}>
@@ -627,7 +561,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
         </div>
       </header>
 
-      {/* Check New Call Modal */}
+      {/* Studio Add Company Intake Modal */}
       {isModalOpen && (
         <div
           className="modal-backdrop"
@@ -640,13 +574,16 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
             }
           }}
         >
-          <div className="modal-sheet">
-            <div className="sheet-panel-header">
-              <div>
-                <div className="sheet-panel-kicker">Check a Call Against Its Official Report</div>
+          <div className="modal-sheet ev2-intake-modal-sheet">
+            <div className="sheet-panel-header ev2-intake-modal-header">
+              <div style={{ minWidth: 0 }}>
+                <div className="sheet-panel-kicker">New Call Cross-Examination</div>
                 <h2 id="run-audit-modal-title" className="sheet-panel-title">
-                  Compare an Earnings Call Recording to the Company Filing
+                  Add a Company Call &amp; Official Filing
                 </h2>
+                <p className="ev2-modal-subtitle">
+                  Pull live SEC EDGAR XBRL filings by ticker, attach from the filing vault, or upload a PDF and call recording.
+                </p>
               </div>
               <button
                 type="button"
@@ -659,406 +596,348 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
             </div>
 
             <form onSubmit={(e) => void handleModalSubmit(e)} className="modal-form-flex">
-              <div className="sheet-panel-body">
-              <div className="form-field">
-                <label className="form-label">Report Type</label>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {COMPANY_NAV_TABS.map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      className={`btn-editorial ${modalDataset === item.key ? 'btn-editorial-primary' : ''}`}
-                      onClick={() => setModalDataset(item.key)}
-                    >
-                      {item.modalLabel} ({DATASET_DESCRIPTORS[item.key].currencyHint})
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Live SEC EDGAR XBRL / 10-Q / 10-K Regulatory Feed Panel */}
-              <div
-                data-testid="sec-edgar-feed-panel"
-                style={{
-                  padding: '0.8rem 0.9rem',
-                  backgroundColor: 'var(--surface-2)',
-                  border: '1px solid var(--border-1)',
-                  borderRadius: '8px',
-                  marginBottom: '0.9rem',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    marginBottom: '0.45rem',
-                  }}
-                >
-                  <span
-                    className="form-label"
-                    style={{
-                      marginBottom: 0,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      color: 'var(--ink-primary)',
-                    }}
-                  >
-                    <Database size={13} />
-                    Live SEC EDGAR Regulatory Feed (data.sec.gov · XBRL US-GAAP)
-                  </span>
-
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      fontSize: '0.74rem',
-                      fontWeight: 500,
-                      color: 'var(--ink-secondary)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      data-testid="use-live-sec-feed-toggle"
-                      checked={useLiveSecFeed}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setUseLiveSecFeed(next);
-                        if (next) {
-                          setPdfFile(null);
-                          if (pdfInputRef.current) {
-                            pdfInputRef.current.value = '';
-                          }
-                        }
-                      }}
-                    />
-                    <span>Pull live SEC EDGAR filing on run</span>
-                  </label>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '0.45rem',
-                    alignItems: 'center',
-                  }}
-                >
-                  <input
-                    type="text"
-                    data-testid="sec-edgar-ticker-input"
-                    aria-label="SEC EDGAR Ticker Symbol"
-                    className="form-input tabular-mono"
-                    style={{ flex: '1 1 130px', minWidth: 0 }}
-                    placeholder="Ticker (e.g. HPQ, NVDA, AAPL)"
-                    value={ticker}
-                    onChange={(e) => setTicker(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    data-testid="sec-edgar-fetch-btn"
-                    className="btn-editorial"
-                    onClick={() => void handleFetchSecEdgar()}
-                    disabled={isFetchingSecFeed}
-                  >
-                    {isFetchingSecFeed ? <Loader2 size={13} /> : <Database size={13} />}
-                    <span>{isFetchingSecFeed ? 'Fetching SEC EDGAR…' : 'Pull Live SEC EDGAR'}</span>
-                  </button>
-                </div>
-
-                {secFeedError && (
-                  <div
-                    role="alert"
-                    style={{
-                      marginTop: '0.45rem',
-                      fontSize: '0.74rem',
-                      color: 'var(--sev-critical-text)',
-                    }}
-                  >
-                    {secFeedError}
-                  </div>
-                )}
-
-                {secFeedPreview && (
-                  <div
-                    style={{
-                      marginTop: '0.6rem',
-                      padding: '0.55rem 0.65rem',
-                      backgroundColor: 'var(--surface-elevated)',
-                      border: '1px solid var(--border-1)',
-                      borderRadius: '6px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.4rem',
-                        marginBottom: '0.35rem',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      <strong>
-                        {secFeedPreview.companyName} ({secFeedPreview.ticker})
-                      </strong>
-                      <a
-                        href={secFeedPreview.secFilingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tabular-mono"
-                        style={{
-                          fontSize: '0.72rem',
-                          color: 'var(--ink-primary)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                        }}
-                      >
-                        sec.gov Filing <ExternalLink size={11} />
-                      </a>
-                    </div>
-
-                    <table className="clean-kv-table statutory-table">
-                      <tbody>
-                        <tr>
-                          <th>SEC CIK / Form</th>
-                          <td className="tabular-mono num">
-                            CIK {secFeedPreview.cik || '—'} · Form {secFeedPreview.form}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Filing Date / Accession</th>
-                          <td className="tabular-mono num">
-                            {secFeedPreview.filingDate || '—'}
-                            {secFeedPreview.accessionNumber
-                              ? ` · ${secFeedPreview.accessionNumber}`
-                              : ''}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>XBRL GAAP Revenue</th>
-                          <td className="tabular-mono num">{secFeedPreview.revenueSummary}</td>
-                        </tr>
-                        <tr>
-                          <th>XBRL Gross Margin / Profit</th>
-                          <td className="tabular-mono num">{secFeedPreview.grossMarginSummary}</td>
-                        </tr>
-                        <tr>
-                          <th>XBRL Operating Income</th>
-                          <td className="tabular-mono num">
-                            {secFeedPreview.operatingIncomeSummary}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className="modal-two-col-grid">
+              <div className="sheet-panel-body ev2-intake-modal-body">
                 <div className="form-field">
-                  <label className="form-label" htmlFor="audit-company-input">
-                    Company Name
-                  </label>
-                  <input
-                    id="audit-company-input"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. HP Inc."
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label className="form-label" htmlFor="audit-ticker-input">
-                    Short Ticker
-                  </label>
-                  <input
-                    id="audit-ticker-input"
-                    type="text"
-                    className="form-input tabular-mono"
-                    placeholder="e.g. HPQ"
-                    value={ticker}
-                    onChange={(e) => setTicker(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="modal-two-col-grid">
-                <div className="form-field">
-                  <label className="form-label" htmlFor="audit-period-input">
-                    Quarter or Year
-                  </label>
-                  <input
-                    id="audit-period-input"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Q3 FY26"
-                    value={fiscalPeriod}
-                    onChange={(e) => setFiscalPeriod(e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label className="form-label">Review Depth</label>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className={`btn-editorial ${auditMode === 'thorough' ? 'btn-editorial-primary' : ''}`}
-                      onClick={() => setAuditMode('thorough')}
-                    >
-                      Thorough
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn-editorial ${auditMode === 'fast' ? 'btn-editorial-primary' : ''}`}
-                      onClick={() => setAuditMode('fast')}
-                    >
-                      Fast
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  padding: '13px',
-                  backgroundColor: 'var(--surface-2)',
-                  border: '1px solid var(--border-1)',
-                  borderRadius: '8px',
-                  marginBottom: '16px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    marginBottom: '0.55rem',
-                  }}
-                >
-                  <div className="form-label" style={{ marginBottom: 0 }}>
-                    Official Filing PDF &amp; Call Audio (Or search &amp; attach directly above)
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="open-search-from-audit-modal"
-                    className="btn-editorial"
-                    onClick={openSearchModal}
-                  >
-                    <Search size={13} />
-                    <span>Browse &amp; Download Filings / Audio</span>
-                  </button>
-                </div>
-
-                {(pdfFile || audioFile) && (
-                  <div className="attached-files-strip">
-                    {pdfFile && (
-                      <span
-                        data-testid="attached-pdf-badge"
-                        className="attached-file-badge tabular-mono"
-                      >
-                        <span>Attached: {pdfFile.name}</span>
+                  <label className="form-label">Regulatory Jurisdiction</label>
+                  <div className="ev2-regime-grid" role="radiogroup" aria-label="Regulatory jurisdiction">
+                    {COMPANY_NAV_TABS.map((item) => {
+                      const isSelected = modalDataset === item.key;
+                      return (
                         <button
+                          key={item.key}
                           type="button"
-                          className="attached-file-clear-btn"
-                          aria-label="Detach attached PDF"
-                          onClick={() => {
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`ev2-regime-card ${isSelected ? 'is-active' : ''}`}
+                          onClick={() => setModalDataset(item.key)}
+                        >
+                          <span>{item.modalLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live SEC EDGAR XBRL / 10-Q / 10-K Regulatory Feed Card */}
+                <div
+                  data-testid="sec-edgar-feed-panel"
+                  className="ev2-sec-feed-card"
+                >
+                  <div className="ev2-sec-feed-head">
+                    <span className="ev2-sec-feed-title">
+                      <Database size={13} aria-hidden="true" />
+                      <span>Live SEC EDGAR Feed (data.sec.gov · XBRL)</span>
+                    </span>
+
+                    <label className="ev2-sec-feed-toggle">
+                      <input
+                        type="checkbox"
+                        data-testid="use-live-sec-feed-toggle"
+                        checked={useLiveSecFeed}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setUseLiveSecFeed(next);
+                          if (next) {
                             setPdfFile(null);
                             if (pdfInputRef.current) {
                               pdfInputRef.current.value = '';
                             }
-                          }}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    )}
-                    {audioFile && (
-                      <span
-                        data-testid="attached-audio-badge"
-                        className="attached-file-badge tabular-mono"
-                      >
-                        <span>Attached: {audioFile.name}</span>
-                        <button
-                          type="button"
-                          className="attached-file-clear-btn"
-                          aria-label="Detach attached audio"
-                          onClick={() => {
-                            setAudioFile(null);
-                            if (audioInputRef.current) {
-                              audioInputRef.current.value = '';
-                            }
-                          }}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    )}
+                          }
+                        }}
+                      />
+                      <span>Auto-pull live SEC filing on run</span>
+                    </label>
                   </div>
-                )}
+
+                  <div className="ev2-sec-feed-row">
+                    <input
+                      type="text"
+                      data-testid="sec-edgar-ticker-input"
+                      aria-label="SEC EDGAR Ticker Symbol"
+                      className="form-input tabular-mono ev2-input-36"
+                      style={{ flex: '1 1 150px', minWidth: 0 }}
+                      placeholder="Ticker (e.g. NVDA, AAPL, MSFT)"
+                      value={ticker}
+                      onChange={(e) => setTicker(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      data-testid="sec-edgar-fetch-btn"
+                      className="btn-editorial ev2-btn-36"
+                      onClick={() => void handleFetchSecEdgar()}
+                      disabled={isFetchingSecFeed}
+                    >
+                      {isFetchingSecFeed ? <Loader2 size={13} /> : <Database size={13} />}
+                      <span>{isFetchingSecFeed ? 'Fetching SEC EDGAR…' : 'Pull Live SEC EDGAR'}</span>
+                    </button>
+                  </div>
+
+                  {secFeedError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginTop: '8px',
+                        fontSize: '12px',
+                        color: 'var(--sev-critical-text)',
+                      }}
+                    >
+                      {secFeedError}
+                    </div>
+                  )}
+
+                  {secFeedPreview && (
+                    <div className="ev2-sec-preview-box">
+                      <div className="ev2-sec-preview-head">
+                        <strong>
+                          {secFeedPreview.companyName} ({secFeedPreview.ticker})
+                        </strong>
+                        <a
+                          href={secFeedPreview.secFilingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tabular-mono ev2-sec-preview-link"
+                        >
+                          <span>sec.gov Filing</span>
+                          <ExternalLink size={11} />
+                        </a>
+                      </div>
+
+                      <table className="clean-kv-table statutory-table">
+                        <tbody>
+                          <tr>
+                            <th>SEC CIK / Form</th>
+                            <td className="tabular-mono num">
+                              CIK {secFeedPreview.cik || '—'} · Form {secFeedPreview.form}
+                            </td>
+                          </tr>
+                          <tr>
+                            <th>Filing Date / Accession</th>
+                            <td className="tabular-mono num">
+                              {secFeedPreview.filingDate || '—'}
+                              {secFeedPreview.accessionNumber
+                                ? ` · ${secFeedPreview.accessionNumber}`
+                                : ''}
+                            </td>
+                          </tr>
+                          <tr>
+                            <th>XBRL GAAP Revenue</th>
+                            <td className="tabular-mono num">{secFeedPreview.revenueSummary}</td>
+                          </tr>
+                          <tr>
+                            <th>XBRL Gross Margin / Profit</th>
+                            <td className="tabular-mono num">{secFeedPreview.grossMarginSummary}</td>
+                          </tr>
+                          <tr>
+                            <th>XBRL Operating Income</th>
+                            <td className="tabular-mono num">
+                              {secFeedPreview.operatingIncomeSummary}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
 
                 <div className="modal-two-col-grid">
-                  <div>
-                    <label
-                      htmlFor="upload-pdf-input"
-                      style={{ fontSize: '12px', color: 'var(--ink-secondary)', display: 'block' }}
-                    >
-                      Company PDF Report
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="audit-company-input">
+                      Company Name
                     </label>
                     <input
-                      ref={pdfInputRef}
-                      id="upload-pdf-input"
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      style={{ fontSize: '12px', marginTop: '4px', width: '100%' }}
-                      onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
+                      id="audit-company-input"
+                      type="text"
+                      className="form-input ev2-input-36"
+                      placeholder="e.g. NVIDIA Corporation"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="upload-audio-input"
-                      style={{ fontSize: '12px', color: 'var(--ink-secondary)', display: 'block' }}
-                    >
-                      Call Audio (MP3 / WAV)
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="audit-ticker-input">
+                      Ticker Symbol
                     </label>
                     <input
-                      ref={audioInputRef}
-                      id="upload-audio-input"
-                      type="file"
-                      accept="audio/*,.wav,.mp3,.m4a"
-                      style={{ fontSize: '12px', marginTop: '4px', width: '100%' }}
-                      onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
+                      id="audit-ticker-input"
+                      type="text"
+                      className="form-input tabular-mono ev2-input-36"
+                      placeholder="e.g. NVDA"
+                      value={ticker}
+                      onChange={(e) => setTicker(e.target.value)}
                     />
                   </div>
                 </div>
-              </div>
+
+                <div className="modal-two-col-grid">
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="audit-period-input">
+                      Fiscal Period
+                    </label>
+                    <input
+                      id="audit-period-input"
+                      type="text"
+                      className="form-input ev2-input-36"
+                      placeholder="e.g. Q3 FY26"
+                      value={fiscalPeriod}
+                      onChange={(e) => setFiscalPeriod(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label">Review Depth</label>
+                    <div className="ev2-depth-seg" role="group" aria-label="Review depth">
+                      <button
+                        type="button"
+                        className={`ev2-depth-seg-btn ${auditMode === 'thorough' ? 'is-active' : ''}`}
+                        onClick={() => setAuditMode('thorough')}
+                      >
+                        Thorough
+                      </button>
+                      <button
+                        type="button"
+                        className={`ev2-depth-seg-btn ${auditMode === 'fast' ? 'is-active' : ''}`}
+                        onClick={() => setAuditMode('fast')}
+                      >
+                        Fast
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Studio File Dropzone Cards */}
+                <div className="ev2-sources-card">
+                  <div className="ev2-sources-head">
+                    <span className="form-label" style={{ marginBottom: 0, color: 'var(--ink-primary)' }}>
+                      Filing &amp; Audio Sources
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="open-search-from-audit-modal"
+                      className="btn-editorial ev2-vault-browse-btn"
+                      onClick={openSearchModal}
+                    >
+                      <Search size={12} aria-hidden="true" />
+                      <span>Browse Vault</span>
+                    </button>
+                  </div>
+
+                  {(pdfFile || audioFile) && (
+                    <div className="attached-files-strip">
+                      {pdfFile && (
+                        <span
+                          data-testid="attached-pdf-badge"
+                          className="attached-file-badge tabular-mono"
+                        >
+                          <span>Attached: {pdfFile.name}</span>
+                          <button
+                            type="button"
+                            className="attached-file-clear-btn"
+                            aria-label="Detach attached PDF"
+                            onClick={() => {
+                              setPdfFile(null);
+                              if (pdfInputRef.current) {
+                                pdfInputRef.current.value = '';
+                              }
+                            }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
+                      {audioFile && (
+                        <span
+                          data-testid="attached-audio-badge"
+                          className="attached-file-badge tabular-mono"
+                        >
+                          <span>Attached: {audioFile.name}</span>
+                          <button
+                            type="button"
+                            className="attached-file-clear-btn"
+                            aria-label="Detach attached audio"
+                            onClick={() => {
+                              setAudioFile(null);
+                              if (audioInputRef.current) {
+                                audioInputRef.current.value = '';
+                              }
+                            }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="modal-two-col-grid">
+                    <label
+                      htmlFor="upload-pdf-input"
+                      className={`ev2-upload-dropcard ${pdfFile ? 'has-file' : ''}`}
+                    >
+                      <span className="ev2-dropcard-icon" aria-hidden="true">
+                        <FileText size={15} />
+                      </span>
+                      <span className="ev2-dropcard-copy">
+                        <span className="ev2-dropcard-title">Official Filing PDF</span>
+                        <span className="ev2-dropcard-sub tabular-mono">
+                          {pdfFile ? pdfFile.name : 'PDF · 10-Q, 10-K, Reg 33, DRHP'}
+                        </span>
+                      </span>
+                      <input
+                        ref={pdfInputRef}
+                        id="upload-pdf-input"
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        className="ev2-sr-file-input"
+                        onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+
+                    <label
+                      htmlFor="upload-audio-input"
+                      className={`ev2-upload-dropcard ${audioFile ? 'has-file' : ''}`}
+                    >
+                      <span className="ev2-dropcard-icon" aria-hidden="true">
+                        <Volume2 size={15} />
+                      </span>
+                      <span className="ev2-dropcard-copy">
+                        <span className="ev2-dropcard-title">Earnings Call Audio</span>
+                        <span className="ev2-dropcard-sub tabular-mono">
+                          {audioFile ? audioFile.name : 'MP3, WAV, or M4A recording'}
+                        </span>
+                      </span>
+                      <input
+                        ref={audioInputRef}
+                        id="upload-audio-input"
+                        type="file"
+                        accept="audio/*,.wav,.mp3,.m4a"
+                        className="ev2-sr-file-input"
+                        onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
 
-              <div className="modal-footer-bar">
-                <button
-                  type="button"
-                  className="btn-editorial"
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-editorial btn-editorial-primary"
-                  disabled={isRunningAudit}
-                >
-                  {isRunningAudit ? <span className="e2-spinner" /> : <Play size={13} />}
-                  <span>{isRunningAudit ? 'Checking…' : 'Start Fact-Check'}</span>
-                </button>
+              <div className="modal-footer-bar ev2-intake-footer-bar">
+                <span className="ev2-modal-footer-note tabular-mono">
+                  Zero-float Decimal math · SHA-256 receipt
+                </span>
+                <div className="ev2-modal-footer-actions">
+                  <button
+                    type="button"
+                    className="btn-editorial"
+                    onClick={() => setIsModalOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-editorial btn-editorial-primary"
+                    disabled={isRunningAudit}
+                  >
+                    {isRunningAudit ? <span className="e2-spinner" /> : <Play size={13} />}
+                    <span>{isRunningAudit ? 'Checking…' : 'Start Fact-Check'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

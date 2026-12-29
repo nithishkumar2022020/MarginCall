@@ -750,9 +750,7 @@ export const DiscrepancyCardList: React.FC<DiscrepancyCardListProps> = ({
                       <span className="ev2-delta-stamp tabular-mono">
                         {formatForensicDeltaStamp(card)}
                       </span>
-                      <span className="ev2-metric-name">
-                        {String(idx + 1).padStart(2, '0')} · {card.metric_name}
-                      </span>
+                      <span className="ev2-metric-name">{card.metric_name}</span>
                     </button>
 
                     <button

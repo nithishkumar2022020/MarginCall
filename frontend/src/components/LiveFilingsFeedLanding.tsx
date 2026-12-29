@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -16,9 +15,9 @@ import type {
 } from '../types/vericall';
 
 export interface LiveFilingsFeedLandingProps {
-  activeDataset: DatasetKey;
+  activeDataset?: DatasetKey;
   onInspectCompanyFiling: (queryOrTicker: string) => void;
-  onOpenAuditedDataset: (datasetKey: DatasetKey) => void;
+  onOpenAuditedDataset?: (datasetKey: DatasetKey) => void;
   onAutoAnalyzeCompany?: (queryOrTicker: string) => void;
 }
 
@@ -32,16 +31,6 @@ const QUICK_JUMP_FILING_COMPANIES: ReadonlyArray<{
   { ticker: 'TSLA', name: 'Tesla' },
   { ticker: 'RDDT', name: 'Reddit' },
   { ticker: 'GOOGL', name: 'Alphabet' },
-];
-
-const QUICK_JUMP_AUDITED_COMPANIES: ReadonlyArray<{
-  ticker: string;
-  label: string;
-  datasetKey: DatasetKey;
-}> = [
-  { ticker: 'HPQ', label: 'HPQ · Audited', datasetKey: 'US_10Q' },
-  { ticker: 'INFY', label: 'INFY · Audited', datasetKey: 'SEBI_LODR' },
-  { ticker: 'FRACTAL', label: 'FRACTAL · Audited', datasetKey: 'IPO_DRHP' },
 ];
 
 const CATEGORY_TABS: ReadonlyArray<{
@@ -90,20 +79,20 @@ const INITIAL_VERIFIED_FEED_ITEMS: LiveFeedNewsItem[] = [
     inspect_query: 'NVDA',
   },
   {
-    id: 'verified-feed-hpq-10q',
+    id: 'verified-feed-aapl-10q',
     category: 'QUARTERLY',
     form_or_tag: 'Form 10-Q',
-    ticker: 'HPQ',
-    company_name: 'HP Inc.',
-    headline: 'HP Inc. Submits Q3 FY26 Form 10-Q With Note 12 Supplier Finance Obligations',
+    ticker: 'AAPL',
+    company_name: 'Apple Inc.',
+    headline: 'Apple Inc. Files Form 10-Q Detailing Products & Services Gross Margin Disclosures',
     summary:
-      'Consolidated US-GAAP statements report Personal Systems and Printing segment margins alongside working-capital and off-balance-sheet supplier finance disclosures.',
+      'Quarterly SEC EDGAR XBRL statements report regional iPhone, Mac, and Services revenue alongside gross margin bridge and operating cash flow disclosures.',
     source: 'SEC EDGAR',
-    published_at: '2026-08-28',
-    url: 'https://www.sec.gov/edgar/browse/?CIK=0000047217',
-    has_completed_audit: true,
-    dataset_key: 'US_10Q',
-    inspect_query: 'HPQ',
+    published_at: '2026-08-02',
+    url: 'https://www.sec.gov/edgar/browse/?CIK=0000320193',
+    has_completed_audit: false,
+    dataset_key: null,
+    inspect_query: 'AAPL',
   },
   {
     id: 'verified-feed-fractal-drhp',
@@ -460,21 +449,38 @@ const NEWSROOM_SCOPED_CSS = `
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 600;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .mc-edition-bar-right {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
   min-width: 0;
   margin-left: auto;
 }
 
-.mc-edition-desk-note {
-  font-size: 11.5px;
-  color: var(--ink-muted);
+.mc-quick-jump-btn {
+  appearance: none;
+  border: 1px solid var(--border-1);
+  background-color: var(--surface-2);
+  color: var(--ink-primary);
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
   white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.mc-quick-jump-btn:hover {
+  border-color: var(--ink-primary);
+  background-color: var(--surface-3);
 }
 
 /* 3. Two-Column Asymmetric Newsroom Grid */
@@ -764,11 +770,11 @@ const NEWSROOM_SCOPED_CSS = `
 .mc-secondary-dek {
   margin: 0;
   font-size: 13.25px;
-  line-height: 1.52;
+  line-height: 1.5;
   color: var(--ink-secondary);
   max-width: 66ch;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -1215,9 +1221,7 @@ function formatCompactWireFormCode(item: LiveFeedNewsItem): string {
 }
 
 export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
-  activeDataset,
   onInspectCompanyFiling,
-  onOpenAuditedDataset,
   onAutoAnalyzeCompany,
 }) => {
   const [activeCategory, setActiveCategory] = useState<FeedCategoryFilter>('ALL');
@@ -1316,14 +1320,14 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
       }
     }
     for (const item of pool) {
-      if (picked.length >= 4) break;
+      if (picked.length >= 3) break;
       if (!usedIds.has(item.id)) {
         picked.push(item);
         usedIds.add(item.id);
       }
     }
 
-    return picked.slice(0, 4).map((item, idx) => {
+    return picked.slice(0, 3).map((item, idx) => {
       const sym = (item.ticker || item.inspect_query || item.company_name).trim();
       const shortForm =
         sym.toUpperCase() === 'FRACTAL'
@@ -1342,7 +1346,7 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
   }, [latestAllItems]);
 
   const visibleItems = useMemo(
-    () => (isExpanded ? filteredItems : filteredItems.slice(0, 9)),
+    () => (isExpanded ? filteredItems : filteredItems.slice(0, 6)),
     [filteredItems, isExpanded],
   );
 
@@ -1361,20 +1365,19 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
       index: offset + 1,
     }));
 
-    if (rest.length >= 4) {
+    if (rest.length >= 3) {
       return {
         leadStory: lead,
-        secondaryStories: rest.slice(0, 3),
-        wireStories: rest.slice(3),
+        secondaryStories: rest.slice(0, 2),
+        wireStories: rest.slice(2),
       };
     }
 
-    if (rest.length >= 2) {
-      const leftCount = Math.ceil(rest.length / 2);
+    if (rest.length === 2) {
       return {
         leadStory: lead,
-        secondaryStories: rest.slice(0, leftCount),
-        wireStories: rest.slice(leftCount),
+        secondaryStories: rest.slice(0, 1),
+        wireStories: rest.slice(1),
       };
     }
 
@@ -1395,45 +1398,6 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
     >
       <style>{NEWSROOM_SCOPED_CSS}</style>
 
-      {/* Quick-Jump Company Strip right under the Search Omnibar */}
-      <div className="ev2-quick-jump-strip" role="navigation" aria-label="Quick-jump companies">
-        <span className="ev2-quick-jump-label">Latest Filings:</span>
-
-        {QUICK_JUMP_FILING_COMPANIES.map((company) => (
-          <button
-            key={company.ticker}
-            type="button"
-            data-testid={`quick-jump-${company.ticker}`}
-            className="ev2-quick-jump-chip tabular-mono"
-            onClick={() => onInspectCompanyFiling(company.ticker)}
-            title={`Open ${company.name} (${company.ticker}) latest statutory filing & news`}
-          >
-            <span>{company.ticker}</span>
-          </button>
-        ))}
-
-        <span className="ev2-quick-jump-sep" aria-hidden="true" />
-
-        {QUICK_JUMP_AUDITED_COMPANIES.map((audited) => {
-          const isCurrentAudit = activeDataset === audited.datasetKey;
-          return (
-            <button
-              key={audited.ticker}
-              type="button"
-              data-testid={`quick-jump-audited-${audited.ticker}`}
-              className={`ev2-quick-jump-chip is-audited ${
-                isCurrentAudit ? 'is-active-audit' : ''
-              }`}
-              onClick={() => onOpenAuditedDataset(audited.datasetKey)}
-              title={`Jump to ${audited.ticker} verified call-vs-filing audit report`}
-            >
-              <CheckCircle2 size={11} aria-hidden="true" />
-              <span className="tabular-mono">{audited.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* Unified Financial Newsroom Edition & Live Regulatory Wire Sheet */}
       <div className="mc-newsroom-sheet">
         {/* 1. Top Breaking Dispatches Ticker Ribbon (Live Wire Masthead Strip) */}
@@ -1441,7 +1405,6 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
           <div className="mc-wire-anchor">
             <span className="mc-wire-live-dot" aria-hidden="true" />
             <h2 className="mc-wire-masthead-title">Live Dispatches</h2>
-            <span className="mc-wire-edition-scope">IPO · 10-Q · 10-K · Reg 33</span>
           </div>
 
           <div
@@ -1489,7 +1452,7 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
           </button>
         </div>
 
-        {/* 2. Newsroom Edition Category Tabs Bar */}
+        {/* 2. Newsroom Edition Category Tabs Bar + Quiet Quick-Jump Tickers */}
         <div className="mc-edition-nav-bar">
           <div
             className="mc-edition-tabs"
@@ -1513,7 +1476,7 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
                   }}
                 >
                   <span>{tab.label}</span>
-                  {typeof rawCount === 'number' && rawCount > 0 && (
+                  {selected && typeof rawCount === 'number' && rawCount > 0 && (
                     <span className="mc-edition-tab-count">{rawCount}</span>
                   )}
                 </button>
@@ -1521,10 +1484,23 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
             })}
           </div>
 
-          <div className="mc-edition-bar-right">
-            <span className="mc-edition-desk-note">
-              SEC EDGAR XBRL · SEBI ICDR · NSE Reg 33
-            </span>
+          <div
+            className="mc-edition-bar-right"
+            role="navigation"
+            aria-label="Quick-jump companies"
+          >
+            {QUICK_JUMP_FILING_COMPANIES.map((company) => (
+              <button
+                key={company.ticker}
+                type="button"
+                data-testid={`quick-jump-${company.ticker}`}
+                className="mc-quick-jump-btn tabular-mono"
+                onClick={() => onInspectCompanyFiling(company.ticker)}
+                title={`Open ${company.name} (${company.ticker}) latest statutory filing & news`}
+              >
+                <span>{company.ticker}</span>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -1611,35 +1587,6 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
                       <FileText size={12} aria-hidden="true" />
                       <span>Read Latest Filing</span>
                     </button>
-
-                    {leadStory.has_completed_audit && leadStory.dataset_key && (
-                      <button
-                        type="button"
-                        data-testid="feed-card-open-audit-0"
-                        className="mc-btn-audit-link"
-                        onClick={() => {
-                          if (leadStory.dataset_key) {
-                            onOpenAuditedDataset(leadStory.dataset_key);
-                          }
-                        }}
-                      >
-                        <CheckCircle2 size={12} aria-hidden="true" />
-                        <span>Open Call Audit</span>
-                      </button>
-                    )}
-
-                    <a
-                      href={
-                        leadStory.url || 'https://www.sec.gov/edgar/searchedgar/companysearch'
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mc-inline-source-link"
-                      title={`Open official statutory filing source (${leadOutlet})`}
-                    >
-                      <span>Original Source</span>
-                      <ArrowUpRight size={12} aria-hidden="true" />
-                    </a>
                   </div>
                 </article>
               );
@@ -1725,33 +1672,6 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
                         >
                           <span>Latest Filing</span>
                         </button>
-
-                        {item.has_completed_audit && item.dataset_key && (
-                          <button
-                            type="button"
-                            data-testid={`feed-card-open-audit-${index}`}
-                            className="mc-btn-audit-link"
-                            style={{ height: '26px', padding: '0 8px', fontSize: '11px' }}
-                            onClick={() => {
-                              if (item.dataset_key) {
-                                onOpenAuditedDataset(item.dataset_key);
-                              }
-                            }}
-                          >
-                            <span>Open Call Audit</span>
-                          </button>
-                        )}
-
-                        <a
-                          href={item.url || 'https://www.sec.gov/edgar/searchedgar/companysearch'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mc-inline-source-link"
-                          title={`Open regulatory filing source (${outlet})`}
-                        >
-                          <span>Source</span>
-                          <ArrowUpRight size={11} aria-hidden="true" />
-                        </a>
                       </div>
                     </article>
                   );
@@ -1831,6 +1751,19 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
                           )}
                           <span>{item.company_name}</span>
                         </span>
+                        {onAutoAnalyzeCompany && inspectTarget && (
+                          <button
+                            type="button"
+                            data-testid={`feed-auto-analyze-${index}`}
+                            className="mc-wire-mini-btn"
+                            style={{ marginLeft: 'auto' }}
+                            onClick={() => onAutoAnalyzeCompany(inspectTarget)}
+                            title={`Auto-fetch & analyze ${item.company_name}`}
+                          >
+                            <Zap size={10} aria-hidden="true" />
+                            <span>Analyze</span>
+                          </button>
+                        )}
                       </div>
 
                       <h4 className="mc-wire-headline">
@@ -1846,61 +1779,6 @@ export const LiveFilingsFeedLanding: React.FC<LiveFilingsFeedLandingProps> = ({
                           {item.headline}
                         </button>
                       </h4>
-
-                      <div className="mc-wire-actions">
-                        {onAutoAnalyzeCompany && inspectTarget && (
-                          <button
-                            type="button"
-                            data-testid={`feed-auto-analyze-${index}`}
-                            className="mc-wire-mini-btn"
-                            onClick={() => onAutoAnalyzeCompany(inspectTarget)}
-                            title={`Auto-fetch & analyze ${item.company_name}`}
-                          >
-                            <Zap size={10} aria-hidden="true" />
-                            <span>Analyze</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          data-testid={`feed-card-inspect-${index}`}
-                          className="mc-wire-mini-btn"
-                          onClick={() => {
-                            if (inspectTarget) {
-                              onInspectCompanyFiling(inspectTarget);
-                            }
-                          }}
-                        >
-                          <span>Filing</span>
-                        </button>
-
-                        {item.has_completed_audit && item.dataset_key && (
-                          <button
-                            type="button"
-                            data-testid={`feed-card-open-audit-${index}`}
-                            className="mc-wire-mini-btn mc-wire-mini-audit"
-                            onClick={() => {
-                              if (item.dataset_key) {
-                                onOpenAuditedDataset(item.dataset_key);
-                              }
-                            }}
-                          >
-                            <span>Audit</span>
-                          </button>
-                        )}
-
-                        <a
-                          href={item.url || 'https://www.sec.gov/edgar/searchedgar/companysearch'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mc-inline-source-link"
-                          style={{ fontSize: '11.5px' }}
-                          title={`Open official filing (${item.source || 'Regulatory Archive'})`}
-                        >
-                          <span>Source</span>
-                          <ArrowUpRight size={11} aria-hidden="true" />
-                        </a>
-                      </div>
                     </article>
                   );
                 })}

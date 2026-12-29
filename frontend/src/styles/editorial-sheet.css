@@ -269,29 +269,26 @@ textarea:focus-visible {
     #0b0f19;
 }
 
-/* Full-viewport precision dot + architectural grid */
+/* Full-viewport quiet architectural grid (calm paper surface, zero drift motion) */
 .ev2-bg-grid-layer {
   position: fixed;
-  inset: -160px 0;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background-image:
-    radial-gradient(rgba(15, 23, 42, 0.18) 1.25px, transparent 1.25px),
-    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+    radial-gradient(rgba(15, 23, 42, 0.04) 1.25px, transparent 1.25px),
+    linear-gradient(to right, rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
   background-size: 24px 24px, 96px 96px, 96px 96px;
-  animation: ev2GridDrift 16s linear infinite;
-  transform: translate3d(0, calc(var(--scroll-y) * -0.2), 0);
-  will-change: transform, background-position;
   mask-image: radial-gradient(ellipse 98% 94% at 50% 45%, #000 55%, rgba(0, 0, 0, 0.35) 100%);
   -webkit-mask-image: radial-gradient(ellipse 98% 94% at 50% 45%, #000 55%, rgba(0, 0, 0, 0.35) 100%);
 }
 
 .theme-paper[data-halo-theme='G3'] .ev2-bg-grid-layer {
   background-image:
-    radial-gradient(rgba(148, 163, 184, 0.26) 1.25px, transparent 1.25px),
-    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+    radial-gradient(rgba(148, 163, 184, 0.06) 1.25px, transparent 1.25px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
 }
 
 .ev2-backdrop {
@@ -322,28 +319,27 @@ textarea:focus-visible {
   position: absolute;
   inset: -6% -8% 12% -8%;
   background:
-    radial-gradient(48% 52% at 20% 6%, rgba(59, 130, 246, 0.28) 0%, transparent 72%),
-    radial-gradient(44% 48% at 52% 2%, rgba(99, 102, 241, 0.22) 0%, transparent 72%),
-    radial-gradient(44% 48% at 84% 8%, rgba(14, 165, 233, 0.24) 0%, transparent 70%);
-  filter: blur(26px);
-  animation: ev2HomeGlowBreathe 12s ease-in-out infinite;
+    radial-gradient(48% 52% at 20% 6%, rgba(59, 130, 246, 0.14) 0%, transparent 72%),
+    radial-gradient(44% 48% at 52% 2%, rgba(99, 102, 241, 0.11) 0%, transparent 72%),
+    radial-gradient(44% 48% at 84% 8%, rgba(14, 165, 233, 0.12) 0%, transparent 70%);
+  filter: blur(28px);
 }
 
 .theme-paper[data-halo-theme='G2'] .ev2-bg-orbs {
   background:
-    radial-gradient(60% 56% at 50% 4%, rgba(37, 99, 235, 0.52) 0%, rgba(6, 182, 212, 0.34) 48%, transparent 76%),
-    radial-gradient(42% 48% at 16% 14%, rgba(99, 102, 241, 0.38) 0%, transparent 72%);
-  filter: blur(22px);
+    radial-gradient(60% 56% at 50% 4%, rgba(37, 99, 235, 0.26) 0%, rgba(6, 182, 212, 0.17) 48%, transparent 76%),
+    radial-gradient(42% 48% at 16% 14%, rgba(99, 102, 241, 0.19) 0%, transparent 72%);
+  filter: blur(24px);
 }
 
 .theme-paper[data-halo-theme='G3'] .ev2-bg-orbs {
   inset: -6% -8% 6% -8%;
   background:
-    radial-gradient(52% 60% at 22% 8%, rgba(66, 133, 244, 0.62) 0%, transparent 72%),
-    radial-gradient(48% 58% at 54% 4%, rgba(155, 114, 203, 0.56) 0%, transparent 72%),
-    radial-gradient(46% 52% at 84% 10%, rgba(56, 189, 248, 0.48) 0%, transparent 70%),
-    radial-gradient(34% 40% at 66% 24%, rgba(244, 63, 94, 0.28) 0%, transparent 70%);
-  filter: blur(26px);
+    radial-gradient(52% 60% at 22% 8%, rgba(66, 133, 244, 0.31) 0%, transparent 72%),
+    radial-gradient(48% 58% at 54% 4%, rgba(155, 114, 203, 0.28) 0%, transparent 72%),
+    radial-gradient(46% 52% at 84% 10%, rgba(56, 189, 248, 0.24) 0%, transparent 70%),
+    radial-gradient(34% 40% at 66% 24%, rgba(244, 63, 94, 0.14) 0%, transparent 70%);
+  filter: blur(28px);
 }
 
 .ev2-ag-orbit {
@@ -601,6 +597,22 @@ textarea:focus-visible {
   flex-shrink: 0;
 }
 
+.ev2-brand-home-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--ink-primary);
+  transition: opacity 150ms ease;
+}
+
+.ev2-brand-home-btn:hover {
+  opacity: 0.84;
+}
+
 .ev2-mark {
   width: 24px;
   height: 24px;
@@ -754,6 +766,14 @@ textarea:focus-visible {
   opacity: 0.92;
   background-color: var(--ink-primary);
   color: var(--surface-elevated);
+}
+
+.btn-editorial.btn-icon-only {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .btn-quiet {
@@ -3003,6 +3023,63 @@ textarea:focus-visible {
   }
 }
 
+@media (max-width: 640px) {
+  .ev2-header-inner {
+    padding: 6px 10px;
+    gap: 4px 6px;
+  }
+
+  .ev2-brand-group {
+    gap: 6px;
+  }
+
+  .ev2-mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .brand-wordmark {
+    font-size: 14px;
+  }
+
+  .ev2-nav-tabs {
+    width: auto;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .ev2-nav-tab {
+    padding: 3px 6px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .ev2-nav-ticker {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+
+  .ev2-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .ev2-header-actions .btn-editorial {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .ev2-header-actions .btn-editorial.btn-icon-only {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ev2-bg-orbs,
   .ev2-bg-grid-layer,
@@ -3837,6 +3914,503 @@ textarea:focus-visible {
 /* ============================================================================
    8. Newsroom Edition Layout, Auto-Prepare Progress Pill & Grill-Me Helpers
    ============================================================================ */
+.ev2-live-feed-hub.mc-newsroom-edition {
+  margin-top: 28px;
+  margin-bottom: 18px;
+}
+
+/* ============================================================================
+   9. Editorial Welcome Landing Hero & Refined Studio Intake Modal (G1 Porcelain)
+   ============================================================================ */
+.ev2-welcome-hero {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-1);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  padding: 28px 30px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ev2-welcome-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ev2-welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ev2-welcome-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-secondary);
+}
+
+.ev2-welcome-headline {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  max-width: 26ch;
+  text-wrap: balance;
+}
+
+.ev2-welcome-lead {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.58;
+  color: var(--ink-secondary);
+  max-width: 72ch;
+}
+
+.ev2-welcome-omnibar-slot {
+  margin-top: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ev2-welcome-omnibar-slot .ev2-omnibar-wrap {
+  margin-bottom: 0;
+}
+
+.ev2-welcome-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 2px;
+  min-width: 0;
+}
+
+.ev2-welcome-cta-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ev2-welcome-inspect-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ev2-welcome-inspect-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  margin-right: 2px;
+}
+
+.ev2-welcome-chip {
+  appearance: none;
+  border: 1px solid var(--border-2);
+  background-color: var(--surface-2);
+  color: var(--ink-primary);
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ev2-welcome-chip:hover {
+  border-color: var(--ink-primary);
+  background-color: var(--surface-3);
+}
+
+.ev2-welcome-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-1);
+  min-width: 0;
+}
+
+.ev2-welcome-pillar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ev2-welcome-pillar-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.3;
+}
+
+.ev2-welcome-pillar-desc {
+  margin: 0;
+  font-size: 12.25px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+/* Studio Add Company Intake Modal Refinements */
+.ev2-intake-modal-sheet {
+  max-width: 620px;
+}
+
+.ev2-intake-modal-header {
+  align-items: flex-start;
+  padding: 15px 20px 14px;
+}
+
+.ev2-intake-modal-header .sheet-panel-kicker {
+  color: var(--ink-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ev2-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 12.25px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.ev2-intake-modal-body {
+  padding: 16px 20px;
+}
+
+.ev2-regime-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.ev2-regime-card {
+  appearance: none;
+  border: 1px solid var(--border-2);
+  background-color: var(--surface-elevated);
+  color: var(--ink-primary);
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ev2-regime-card:hover {
+  border-color: var(--ink-primary);
+  background-color: var(--surface-2);
+}
+
+.ev2-regime-card.is-active {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--surface-elevated);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.ev2-sec-feed-card {
+  padding: 12px 14px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-1);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+
+.ev2-sec-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 9px;
+}
+
+.ev2-sec-feed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.ev2-sec-feed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.ev2-sec-feed-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ev2-input-36 {
+  height: 36px;
+  padding: 0 11px;
+}
+
+.ev2-btn-36 {
+  height: 36px;
+}
+
+.ev2-sec-preview-box {
+  margin-top: 10px;
+  padding: 9px 11px;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-1);
+  border-radius: 8px;
+}
+
+.ev2-sec-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.ev2-sec-preview-link {
+  font-size: 11.5px;
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.ev2-sec-preview-link:hover {
+  text-decoration: underline;
+}
+
+.ev2-depth-seg {
+  height: 36px;
+  padding: 3px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-2);
+  border-radius: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3px;
+}
+
+.ev2-depth-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ev2-depth-seg-btn:hover:not(.is-active) {
+  background-color: var(--surface-elevated);
+}
+
+.ev2-depth-seg-btn.is-active {
+  background-color: var(--ink-primary);
+  color: var(--surface-elevated);
+}
+
+.ev2-sources-card {
+  padding: 12px 14px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-1);
+  border-radius: 10px;
+  margin-bottom: 4px;
+  min-width: 0;
+}
+
+.ev2-sources-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ev2-vault-browse-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.ev2-upload-dropcard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-2);
+  background-color: var(--surface-elevated);
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ev2-upload-dropcard:hover {
+  border-color: var(--ink-primary);
+  border-style: solid;
+}
+
+.ev2-upload-dropcard.has-file {
+  border-style: solid;
+  border-color: var(--verified-border);
+  background-color: var(--verified-bg);
+}
+
+.ev2-dropcard-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-1);
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ev2-upload-dropcard.has-file .ev2-dropcard-icon {
+  background-color: var(--surface-elevated);
+  border-color: var(--verified-border);
+  color: var(--verified-text);
+}
+
+.ev2-dropcard-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ev2-dropcard-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.ev2-dropcard-sub {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev2-sr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  pointer-events: none;
+}
+
+.ev2-intake-footer-bar {
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+}
+
+.ev2-modal-footer-note {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+
+.ev2-modal-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 860px) {
+  .ev2-welcome-pillars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .ev2-welcome-hero {
+    padding: 20px 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ev2-welcome-hero {
+    padding: 16px 14px;
+    gap: 16px;
+  }
+
+  .ev2-regime-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ev2-modal-footer-note {
+    display: none;
+  }
+
+  .ev2-intake-modal-header,
+  .ev2-intake-modal-body,
+  .ev2-intake-footer-bar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
 .ev2-newsroom-split {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
