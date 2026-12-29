@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Database,
   ExternalLink,
+  Loader2,
   LogIn,
   LogOut,
   Moon,
   Play,
   Plus,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -14,7 +17,17 @@ import {
 } from 'lucide-react';
 import type { HaloTheme } from '../App';
 import type { PrefilledAddCompanyRequest } from './CompanySearchOmnibar';
-import type { LedgerSourceMode, RunAuditParams } from '../hooks/useAuditPipeline';
+import {
+  FilingVaultSearchModal,
+  type FilingAttachmentSelection,
+} from './FilingVaultSearchModal';
+import type { FriendlyStateKind } from './FriendlyAnimojiState';
+import {
+  lookupSecEdgarFiling,
+  type LedgerSourceMode,
+  type RunAuditParams,
+  type SecEdgarLookupResult,
+} from '../hooks/useAuditPipeline';
 import type { TerminalSessionState } from '../lib/firebase';
 import {
   DATASET_DESCRIPTORS,
@@ -22,7 +35,6 @@ import {
   type DatasetKey,
   type DensityMode,
 } from '../types/vericall';
-import type { FriendlyStateKind } from './FriendlyAnimojiState';
 
 interface InstitutionalHeaderProps {
   report: AuditReport;
@@ -44,7 +56,6 @@ interface InstitutionalHeaderProps {
   onSignInGoogle: () => Promise<void>;
   onSignOut: () => Promise<void>;
   previewState?: FriendlyStateKind | null;
-  onSelectPreviewState?: (state: FriendlyStateKind | null) => void;
   addCompanyRequest?: PrefilledAddCompanyRequest | null;
 }
 
@@ -63,17 +74,6 @@ const HALO_THEME_OPTIONS: Array<{ key: HaloTheme; label: string; kicker: string 
   { key: 'G1', label: 'G1 Porcelain', kicker: 'Gemini Porcelain + Crown Halo' },
   { key: 'G2', label: 'G2 Orbital', kicker: 'Antigravity Orbital Daylight' },
   { key: 'G3', label: 'G3 Nebula Dark', kicker: 'Antigravity Dark + Nebula Halo' },
-];
-
-const PREVIEW_SCREEN_OPTIONS: Array<{ kind: FriendlyStateKind | null; label: string }> = [
-  { kind: null, label: 'Normal View' },
-  { kind: 'NOT_FOUND', label: 'Lost Page (404)' },
-  { kind: 'CORRUPT_FILE', label: 'Broken File' },
-  { kind: 'AUTH_FORBIDDEN', label: 'VIP Locked' },
-  { kind: 'PROMPT_BLOCKED', label: 'Referee Whistle' },
-  { kind: 'NETWORK_HICCUP', label: 'Wi-Fi Hiccup' },
-  { kind: 'VOICE_SHY', label: 'Mic Shy' },
-  { kind: 'CLEAN_REPORT', label: '100% Honest Call' },
 ];
 
 export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
@@ -96,10 +96,10 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   onSignInGoogle,
   onSignOut,
   previewState = null,
-  onSelectPreviewState,
   addCompanyRequest = null,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [modalDataset, setModalDataset] = useState<DatasetKey>(selectedDataset);
   const [auditMode, setAuditMode] = useState<'fast' | 'thorough'>('thorough');
@@ -108,6 +108,10 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   const [fiscalPeriod, setFiscalPeriod] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [useLiveSecFeed, setUseLiveSecFeed] = useState<boolean>(false);
+  const [secFeedPreview, setSecFeedPreview] = useState<SecEdgarLookupResult | null>(null);
+  const [isFetchingSecFeed, setIsFetchingSecFeed] = useState<boolean>(false);
+  const [secFeedError, setSecFeedError] = useState<string | null>(null);
   const [isAuthBusy, setIsAuthBusy] = useState(false);
   const [indicatorStyle, setIndicatorStyle] = useState<{ width: number; x: number }>({
     width: 0,
@@ -116,6 +120,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
   const menuRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
 
   const syncIndicator = useCallback(() => {
     const navEl = navRef.current;
@@ -167,7 +173,15 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
   const openRunModal = () => {
     setModalDataset(selectedDataset);
+    setSecFeedError(null);
+    setIsSearchModalOpen(false);
     setIsModalOpen(true);
+  };
+
+  const openSearchModal = () => {
+    setIsModalOpen(false);
+    setIsMenuOpen(false);
+    setIsSearchModalOpen(true);
   };
 
   useEffect(() => {
@@ -175,8 +189,56 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     setModalDataset(addCompanyRequest.datasetKey ?? selectedDataset);
     setCompanyName(addCompanyRequest.companyName ?? '');
     setTicker(addCompanyRequest.ticker ?? '');
+    if (addCompanyRequest.fiscalPeriod !== undefined) {
+      setFiscalPeriod(addCompanyRequest.fiscalPeriod);
+    }
+    if (addCompanyRequest.pdfFile !== undefined) {
+      setPdfFile(addCompanyRequest.pdfFile);
+    }
+    if (addCompanyRequest.audioFile !== undefined) {
+      setAudioFile(addCompanyRequest.audioFile);
+    }
+    if (addCompanyRequest.source !== undefined) {
+      setUseLiveSecFeed(addCompanyRequest.source === 'SEC_EDGAR_LIVE');
+    }
+    setSecFeedError(null);
+    setIsSearchModalOpen(false);
     setIsModalOpen(true);
   }, [addCompanyRequest, selectedDataset]);
+
+  const handleAttachFromVault = (selection: FilingAttachmentSelection) => {
+    setModalDataset(selection.datasetKey);
+    setCompanyName(selection.companyName);
+    setTicker(selection.ticker);
+    setFiscalPeriod(selection.fiscalPeriod);
+    setPdfFile(selection.pdfFile);
+    setAudioFile(selection.audioFile);
+    setUseLiveSecFeed(selection.source === 'SEC_EDGAR_LIVE');
+    setSecFeedError(null);
+    setIsSearchModalOpen(false);
+    setIsModalOpen(true);
+  };
+
+  const handleFetchSecEdgar = async () => {
+    setIsFetchingSecFeed(true);
+    setSecFeedError(null);
+    try {
+      const targetTicker = ticker.trim() || 'HPQ';
+      const fetched = await lookupSecEdgarFiling(targetTicker);
+      setSecFeedPreview(fetched);
+      setModalDataset('US_10Q');
+      setTicker(fetched.ticker);
+      setCompanyName(fetched.companyName);
+      setFiscalPeriod(fetched.fiscalPeriodLabel);
+      setUseLiveSecFeed(true);
+    } catch (err) {
+      setSecFeedError(
+        (err as Error).message || 'Unable to fetch SEC EDGAR submission feed.',
+      );
+    } finally {
+      setIsFetchingSecFeed(false);
+    }
+  };
 
   const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,6 +250,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
       fiscalPeriod,
       pdfFile,
       audioFile,
+      useLiveSecFeed,
     });
     if (started) {
       setIsModalOpen(false);
@@ -302,6 +365,16 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
             <button
               type="button"
+              data-testid="open-filing-search-modal"
+              className="btn-editorial"
+              onClick={openSearchModal}
+            >
+              <Search size={14} />
+              <span>Get Filings</span>
+            </button>
+
+            <button
+              type="button"
               data-testid="open-run-audit-modal"
               className="btn-editorial"
               onClick={openRunModal}
@@ -327,14 +400,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 data-testid="audit-details-menu-btn"
                 className="btn-editorial btn-quiet"
                 onClick={() => setIsMenuOpen((prev) => !prev)}
-                title="Halo presets, preview screens, trace & account"
+                title="Halo atmosphere presets, reading density, Cloud Trace & account"
               >
                 <SlidersHorizontal size={13} />
                 <span>More</span>
               </button>
 
               {isMenuOpen && (
-                <div className="details-popover" role="dialog" aria-label="Settings and Previews">
+                <div className="details-popover" role="dialog" aria-label="Studio Settings and Provenance">
                   <div style={{ fontWeight: 600, marginBottom: '8px', color: 'var(--ink-primary)' }}>
                     Report Status &amp; Studio Options
                   </div>
@@ -357,7 +430,13 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                           ? 'Live Cloud Sync'
                           : sourceMode === 'LIVE_REST'
                             ? 'Live Server'
-                            : 'Ready Snapshot'}
+                            : 'Verified Snapshot'}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span>Regulatory Registry</span>
+                      <strong style={{ color: 'var(--ink-primary)', textAlign: 'right' }}>
+                        SEC EDGAR XBRL · NSE/BSE Reg 33 · SEBI ICDR
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -452,31 +531,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       ))}
                     </div>
                   </div>
-
-                  {/* Friendly 3D Memoji Error & Edge Screen Previewer */}
-                  {onSelectPreviewState && (
-                    <div style={{ padding: '11px 0', borderBottom: '1px solid var(--border-1)' }}>
-                      <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', marginBottom: '6px', fontWeight: 600 }}>
-                        Preview Screens
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                        {PREVIEW_SCREEN_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.label}
-                            type="button"
-                            data-testid={`preview-state-${opt.kind ?? 'NORMAL'}`}
-                            className={`feedback-tag-btn ${previewState === opt.kind ? 'is-voted' : ''}`}
-                            onClick={() => {
-                              onSelectPreviewState(opt.kind);
-                              setIsMenuOpen(false);
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
                   {/* Account */}
                   <div style={{ paddingTop: '11px' }}>
@@ -593,10 +647,187 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              {/* Live SEC EDGAR XBRL / 10-Q / 10-K Regulatory Feed Panel */}
+              <div
+                data-testid="sec-edgar-feed-panel"
+                style={{
+                  padding: '0.8rem 0.9rem',
+                  backgroundColor: 'var(--surface-2)',
+                  border: '1px solid var(--border-1)',
+                  borderRadius: '8px',
+                  marginBottom: '0.9rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    marginBottom: '0.45rem',
+                  }}
+                >
+                  <span
+                    className="form-label"
+                    style={{
+                      marginBottom: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <Database size={13} />
+                    Live SEC EDGAR Regulatory Feed (data.sec.gov · XBRL US-GAAP)
+                  </span>
+
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      fontSize: '0.74rem',
+                      fontWeight: 500,
+                      color: 'var(--ink-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid="use-live-sec-feed-toggle"
+                      checked={useLiveSecFeed}
+                      onChange={(e) => setUseLiveSecFeed(e.target.checked)}
+                    />
+                    <span>Pull live SEC EDGAR filing on run</span>
+                  </label>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.45rem',
+                    alignItems: 'center',
+                  }}
+                >
+                  <input
+                    type="text"
+                    data-testid="sec-edgar-ticker-input"
+                    aria-label="SEC EDGAR Ticker Symbol"
+                    className="form-input tabular-mono"
+                    style={{ flex: '1 1 130px', minWidth: 0 }}
+                    placeholder="Ticker (e.g. HPQ, NVDA, AAPL)"
+                    value={ticker}
+                    onChange={(e) => setTicker(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    data-testid="sec-edgar-fetch-btn"
+                    className="btn-editorial"
+                    onClick={() => void handleFetchSecEdgar()}
+                    disabled={isFetchingSecFeed}
+                  >
+                    {isFetchingSecFeed ? <Loader2 size={13} /> : <Database size={13} />}
+                    <span>{isFetchingSecFeed ? 'Fetching SEC EDGAR…' : 'Pull Live SEC EDGAR'}</span>
+                  </button>
+                </div>
+
+                {secFeedError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: '0.45rem',
+                      fontSize: '0.74rem',
+                      color: 'var(--sev-critical-text)',
+                    }}
+                  >
+                    {secFeedError}
+                  </div>
+                )}
+
+                {secFeedPreview && (
+                  <div
+                    style={{
+                      marginTop: '0.6rem',
+                      padding: '0.55rem 0.65rem',
+                      backgroundColor: 'var(--surface-elevated)',
+                      border: '1px solid var(--border-1)',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.4rem',
+                        marginBottom: '0.35rem',
+                        fontSize: '0.75rem',
+                      }}
+                    >
+                      <strong>
+                        {secFeedPreview.companyName} ({secFeedPreview.ticker})
+                      </strong>
+                      <a
+                        href={secFeedPreview.secFilingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="tabular-mono"
+                        style={{
+                          fontSize: '0.72rem',
+                          color: 'var(--ink-primary)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                      >
+                        sec.gov Filing <ExternalLink size={11} />
+                      </a>
+                    </div>
+
+                    <table className="clean-kv-table statutory-table">
+                      <tbody>
+                        <tr>
+                          <th>SEC CIK / Form</th>
+                          <td className="tabular-mono num">
+                            CIK {secFeedPreview.cik || '—'} · Form {secFeedPreview.form}
+                          </td>
+                        </tr>
+                        <tr>
+                          <th>Filing Date / Accession</th>
+                          <td className="tabular-mono num">
+                            {secFeedPreview.filingDate || '—'}
+                            {secFeedPreview.accessionNumber
+                              ? ` · ${secFeedPreview.accessionNumber}`
+                              : ''}
+                          </td>
+                        </tr>
+                        <tr>
+                          <th>XBRL GAAP Revenue</th>
+                          <td className="tabular-mono num">{secFeedPreview.revenueSummary}</td>
+                        </tr>
+                        <tr>
+                          <th>XBRL Gross Margin / Profit</th>
+                          <td className="tabular-mono num">{secFeedPreview.grossMarginSummary}</td>
+                        </tr>
+                        <tr>
+                          <th>XBRL Operating Income</th>
+                          <td className="tabular-mono num">
+                            {secFeedPreview.operatingIncomeSummary}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-two-col-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-company-input">
-                    Company Name (Optional for sample)
+                    Company Name
                   </label>
                   <input
                     id="audit-company-input"
@@ -622,7 +853,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="modal-two-col-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-period-input">
                     Quarter or Year
@@ -631,14 +862,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                     id="audit-period-input"
                     type="text"
                     className="form-input"
-                    placeholder="e.g. Q1 FY2026"
+                    placeholder="e.g. Q3 FY26"
                     value={fiscalPeriod}
                     onChange={(e) => setFiscalPeriod(e.target.value)}
                   />
                 </div>
                 <div className="form-field">
-                  <label className="form-label">Check Speed</label>
-                  <div style={{ display: 'flex', gap: '6px' }}>
+                  <label className="form-label">Review Depth</label>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className={`btn-editorial ${auditMode === 'thorough' ? 'btn-editorial-primary' : ''}`}
@@ -666,10 +897,78 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                   marginBottom: '16px',
                 }}
               >
-                <div className="form-label" style={{ marginBottom: '7px' }}>
-                  Drop In Your Files (Or leave empty to re-check our sample {DATASET_DESCRIPTORS[modalDataset].pillLabel} call)
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    marginBottom: '0.55rem',
+                  }}
+                >
+                  <div className="form-label" style={{ marginBottom: 0 }}>
+                    Official Filing PDF &amp; Call Audio (Or search &amp; attach directly above)
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="open-search-from-audit-modal"
+                    className="btn-editorial"
+                    onClick={openSearchModal}
+                  >
+                    <Search size={13} />
+                    <span>Browse &amp; Download Filings / Audio</span>
+                  </button>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+
+                {(pdfFile || audioFile) && (
+                  <div className="attached-files-strip">
+                    {pdfFile && (
+                      <span
+                        data-testid="attached-pdf-badge"
+                        className="attached-file-badge tabular-mono"
+                      >
+                        <span>Attached: {pdfFile.name}</span>
+                        <button
+                          type="button"
+                          className="attached-file-clear-btn"
+                          aria-label="Detach attached PDF"
+                          onClick={() => {
+                            setPdfFile(null);
+                            if (pdfInputRef.current) {
+                              pdfInputRef.current.value = '';
+                            }
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    {audioFile && (
+                      <span
+                        data-testid="attached-audio-badge"
+                        className="attached-file-badge tabular-mono"
+                      >
+                        <span>Attached: {audioFile.name}</span>
+                        <button
+                          type="button"
+                          className="attached-file-clear-btn"
+                          aria-label="Detach attached audio"
+                          onClick={() => {
+                            setAudioFile(null);
+                            if (audioInputRef.current) {
+                              audioInputRef.current.value = '';
+                            }
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="modal-two-col-grid">
                   <div>
                     <label
                       htmlFor="upload-pdf-input"
@@ -678,6 +977,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       Company PDF Report
                     </label>
                     <input
+                      ref={pdfInputRef}
                       id="upload-pdf-input"
                       type="file"
                       accept=".pdf,application/pdf"
@@ -693,6 +993,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                       Call Audio (MP3 / WAV)
                     </label>
                     <input
+                      ref={audioInputRef}
                       id="upload-audio-input"
                       type="file"
                       accept="audio/*,.wav,.mp3,.m4a"
@@ -724,6 +1025,12 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
           </div>
         </div>
       )}
+
+      <FilingVaultSearchModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+        onAttachSelection={handleAttachFromVault}
+      />
     </>
   );
 };

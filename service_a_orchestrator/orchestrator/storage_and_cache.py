@@ -277,16 +277,28 @@ def build_media_part(
     raw_bytes: bytes | None = None,
     local_path: str | Path | None = None,
     mime_type: str,
+    settings: Settings | None = None,
 ) -> types.Part:
-    """Build deterministic ``types.Part.from_uri`` when GCS URI is present, else ``from_bytes``."""
-    if gcs_uri and gcs_uri.startswith("gs://"):
-        return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
-    if raw_bytes is not None:
-        return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
-    if local_path is not None:
-        path_obj = Path(local_path)
-        if path_obj.is_file():
-            return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+    """Build deterministic ``types.Part.from_uri`` in Enterprise mode, or ``from_bytes`` in BYOK mode."""
+    cfg = settings or get_settings()
+    if cfg.effective_use_enterprise:
+        if gcs_uri and gcs_uri.startswith("gs://"):
+            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
+        if raw_bytes is not None:
+            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+        if local_path is not None:
+            path_obj = Path(local_path)
+            if path_obj.is_file():
+                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+    else:
+        if raw_bytes is not None:
+            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+        if local_path is not None:
+            path_obj = Path(local_path)
+            if path_obj.is_file():
+                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+        if gcs_uri and gcs_uri.startswith("gs://"):
+            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
     raise ValueError(f"No media source available for mime_type={mime_type}")
 
 
@@ -413,7 +425,33 @@ def load_audit_media_bytes(
         except Exception as exc:
             logger.warning("GCS media lookup failed for %s/%s: %s", audit_id, kind, exc)
 
-    # 4. Fallback to local showcase datasets (used in offline tests or if GCS object absent)
+    # 4. Check real full-length showcase_media bundles (HP Inc., Infosys, Fractal PDFs & MP3s)
+    showcase_candidates: list[str] = []
+    lower_audit_id = audit_id.lower()
+    if lower_audit_id in {"showcase_us_10q", "showcase_sebi_lodr", "showcase_ipo_drhp"}:
+        showcase_candidates.append(lower_audit_id)
+    if inferred_ds is not None:
+        canonical_sc = f"showcase_{inferred_ds.lower()}"
+        if canonical_sc not in showcase_candidates:
+            showcase_candidates.append(canonical_sc)
+
+    for showcase_id in showcase_candidates:
+        sc_dir = cfg.datasets_dir / "showcase_media" / showcase_id
+        if not sc_dir.is_dir():
+            continue
+        if kind == "pdf":
+            sc_pdf = sc_dir / "filing.pdf"
+            if sc_pdf.is_file():
+                return sc_pdf.read_bytes(), "application/pdf", f"{showcase_id}-filing.pdf"
+        else:
+            for audio_name in ("audio.mp3", "audio.wav"):
+                sc_audio = sc_dir / audio_name
+                if sc_audio.is_file():
+                    data = sc_audio.read_bytes()
+                    mime = detect_audio_mime_type(sc_audio.name, data)
+                    return data, mime, f"{showcase_id}-{sc_audio.name}"
+
+    # 5. Fallback to local golden dataset bundles (used when showcase_media/GCS object absent)
     if inferred_ds is not None:
         bundle = resolve_showcase_dataset_bundle(inferred_ds, settings=cfg)
         if kind == "pdf":

@@ -61,15 +61,39 @@ function friendlyAcousticMarker(m?: AcousticMarker): string {
 }
 
 function formatForensicDeltaStamp(card: DiscrepancyCard): string {
+  const ratios = card.verified_math.forensic_ratios || {};
+  const overstatementStr = ratios.bps_expansion_overstatement;
+  if (overstatementStr) {
+    const overNum = Number.parseFloat(String(overstatementStr));
+    if (Number.isFinite(overNum) && Math.abs(overNum) > 0) {
+      return `-${Math.abs(Math.round(overNum))} bps vs claim`;
+    }
+  }
+
   const bpsRaw = Number.parseFloat(String(card.verified_math.computed_bps_delta ?? '0'));
   const pctRaw = Number.parseFloat(String(card.verified_math.computed_pct_delta ?? '0'));
   const unitLower = String(card.filing_reality.unit || '').toLowerCase();
+
+  const claimedBpsMatch = String(card.audio_claim.claimed_value_raw || '').match(
+    /([+-]?\s*\d+(?:\.\d+)?)\s*(?:bps|basis points)/i,
+  );
+  if (claimedBpsMatch && Number.isFinite(bpsRaw)) {
+    const claimedBps = Number.parseFloat(claimedBpsMatch[1].replace(/\s+/g, ''));
+    if (Number.isFinite(claimedBps) && Math.abs(bpsRaw - claimedBps) >= 10) {
+      const diffVsClaim = Math.round(bpsRaw - claimedBps);
+      return `${diffVsClaim > 0 ? '+' : ''}${diffVsClaim} bps vs claim`;
+    }
+  }
+
   if (
     Number.isFinite(bpsRaw) &&
     Math.abs(bpsRaw) > 0 &&
     (unitLower.includes('%') || unitLower.includes('pct') || Math.abs(bpsRaw) <= 2500)
   ) {
-    return `${formatSignedBps(card.verified_math.computed_bps_delta)} gap`;
+    if (bpsRaw < 0) {
+      return `${formatSignedBps(card.verified_math.computed_bps_delta)} YoY`;
+    }
+    return `Actual ${formatSignedBps(card.verified_math.computed_bps_delta)}`;
   }
   if (Number.isFinite(pctRaw) && Math.abs(pctRaw) > 0) {
     return `${formatSignedPct(card.verified_math.computed_pct_delta)} YoY`;

@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Building2, Plus, Search, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  FileText,
+  Loader2,
+  Paperclip,
+  Plus,
+  Search,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  fetchFilingBlobAsFile,
+  searchRegulatoryFilings,
+  type FilingSearchItem,
+} from '../hooks/useAuditPipeline';
+import { resolveApiBaseUrl } from '../lib/firebase';
 import {
   DATASET_DESCRIPTORS,
   type AuditReport,
@@ -11,17 +27,35 @@ export interface PrefilledAddCompanyRequest {
   companyName?: string;
   ticker?: string;
   datasetKey?: DatasetKey;
+  fiscalPeriod?: string;
+  pdfFile?: File | null;
+  audioFile?: File | null;
+  source?: 'VERIFIED_BUNDLE' | 'SEC_EDGAR_LIVE';
 }
 
 interface CompanySearchOmnibarProps {
   activeReportId: string;
   availableReports: AuditReport[];
   onSelectExistingReport: (report: AuditReport) => void;
-  onOpenAddCompanyModal: (prefill?: {
-    companyName?: string;
-    ticker?: string;
-    datasetKey?: DatasetKey;
-  }) => void;
+  onOpenAddCompanyModal: (prefill?: Omit<PrefilledAddCompanyRequest, 'nonce'>) => void;
+}
+
+function inferAudioMimeType(filename: string | null | undefined): string {
+  const lower = (filename || '').toLowerCase();
+  if (lower.endsWith('.wav')) {
+    return 'audio/wav';
+  }
+  if (lower.endsWith('.m4a')) {
+    return 'audio/mp4';
+  }
+  return 'audio/mpeg';
+}
+
+function buildDownloadHref(apiBase: string, rawPath: string): string {
+  if (/^https?:\/\//i.test(rawPath)) {
+    return rawPath;
+  }
+  return `${apiBase}${rawPath}`;
 }
 
 function parseSmartCompanyInput(raw: string): {
@@ -83,8 +117,13 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [filingItems, setFilingItems] = useState<FilingSearchItem[]>([]);
+  const [attachingItemId, setAttachingItemId] = useState<string | null>(null);
+
+  const apiBase = useMemo(() => resolveApiBaseUrl(), []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const searchSeqRef = useRef<number>(0);
 
   // Global Cmd+K / Ctrl+K shortcut to jump straight to company search
   useEffect(() => {
@@ -111,6 +150,35 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
     document.addEventListener('mousedown', onDocMouseDown);
     return () => document.removeEventListener('mousedown', onDocMouseDown);
   }, []);
+
+  // Live regulatory filing & audio directory search directly inside the Omnibar
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setFilingItems([]);
+      return undefined;
+    }
+
+    const seq = ++searchSeqRef.current;
+    const timer = window.setTimeout(() => {
+      void searchRegulatoryFilings(trimmed, 6)
+        .then((items) => {
+          if (seq === searchSeqRef.current) {
+            setFilingItems(items);
+          }
+        })
+        .catch(() => {
+          if (seq === searchSeqRef.current) {
+            setFilingItems([]);
+          }
+        });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [isOpen, query]);
 
   const filteredReports = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -148,6 +216,52 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
     );
   };
 
+  const handleAttachFilingItem = async (item: FilingSearchItem) => {
+    setAttachingItemId(item.item_id);
+    try {
+      const pdfPromise =
+        item.has_pdf && item.pdf_download_url
+          ? fetchFilingBlobAsFile(
+              item.pdf_download_url,
+              item.pdf_filename || `${item.ticker}_Statutory_Filing.pdf`,
+              'application/pdf',
+            )
+          : Promise.resolve<File | null>(null);
+
+      const audioPromise =
+        item.has_audio && item.audio_download_url
+          ? fetchFilingBlobAsFile(
+              item.audio_download_url,
+              item.audio_filename || `${item.ticker}_Earnings_Call.mp3`,
+              inferAudioMimeType(item.audio_filename),
+            )
+          : Promise.resolve<File | null>(null);
+
+      const [pdfFile, audioFile] = await Promise.all([pdfPromise, audioPromise]);
+      setIsOpen(false);
+      onOpenAddCompanyModal({
+        datasetKey: item.dataset_key,
+        companyName: item.company_name,
+        ticker: item.ticker,
+        fiscalPeriod: item.fiscal_period,
+        pdfFile,
+        audioFile,
+        source: item.source,
+      });
+    } catch {
+      setIsOpen(false);
+      onOpenAddCompanyModal({
+        datasetKey: item.dataset_key,
+        companyName: item.company_name,
+        ticker: item.ticker,
+        fiscalPeriod: item.fiscal_period,
+        source: item.source,
+      });
+    } finally {
+      setAttachingItemId(null);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim() && filteredReports.length === 1) {
@@ -174,7 +288,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           type="text"
           data-testid="company-search-input"
           className="ev2-omnibar-input"
-          placeholder="Search audited companies (HP, Infosys, Fractal…) or type any company / ticker to add…"
+          placeholder="Search companies or filings (HP, Infosys, NVDA…) or type any ticker to audit…"
           value={query}
           onFocus={() => setIsOpen(true)}
           onChange={(e) => {
@@ -204,7 +318,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
         <button
           type="button"
           data-testid="omnibar-add-company-btn"
-          className="ev2-omnibar-cta"
+          className={`ev2-omnibar-cta ${query.trim() ? '' : 'is-idle-query'}`}
           onClick={handleLaunchAddWithQuery}
         >
           <Plus size={14} />
@@ -219,7 +333,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           aria-label="Company search suggestions"
           data-testid="company-search-dropdown"
         >
-          {/* If user typed a company query, put "+ Audit <query>" right at the top when no exact match */}
+          {/* If user typed a company query, put "+ Audit <query>" right at the top */}
           {query.trim() && (
             <button
               type="button"
@@ -246,10 +360,77 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
             </button>
           )}
 
+          {/* Direct In-Omnibar Regulatory Filing & Call Audio Downloads + 1-Click Attach */}
+          {query.trim() && filingItems.length > 0 && (
+            <div className="ev2-omnibar-group" style={{ borderBottom: '1px solid var(--border-1)' }}>
+              <div className="ev2-omnibar-group-label">
+                Official Filings &amp; Call Recordings (Download or 1-Click Attach)
+              </div>
+
+              {filingItems.map((item) => {
+                const isAttaching = attachingItemId === item.item_id;
+                return (
+                  <div
+                    key={item.item_id}
+                    className="ev2-omnibar-filing-row"
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div className="ev2-omnibar-company">
+                        <span>{item.company_name}</span>
+                        <span className="ev2-nav-ticker tabular-mono">{item.ticker}</span>
+                      </div>
+                      <div className="ev2-omnibar-meta tabular-mono">
+                        {item.identifier} · {item.jurisdiction_label} · {item.fiscal_period}
+                      </div>
+                    </div>
+
+                    <div className="ev2-omnibar-filing-actions">
+                      {item.has_pdf && item.pdf_download_url && (
+                        <a
+                          data-testid={`download-pdf-${item.item_id}`}
+                          href={buildDownloadHref(apiBase, item.pdf_download_url)}
+                          download={item.pdf_filename}
+                          className="btn-editorial"
+                          style={{ height: '28px', padding: '0 8px', fontSize: '11.5px' }}
+                        >
+                          <FileText size={12} />
+                          <span>PDF</span>
+                        </a>
+                      )}
+                      {item.has_audio && item.audio_download_url && (
+                        <a
+                          data-testid={`download-audio-${item.item_id}`}
+                          href={buildDownloadHref(apiBase, item.audio_download_url)}
+                          download={item.audio_filename ?? undefined}
+                          className="btn-editorial"
+                          style={{ height: '28px', padding: '0 8px', fontSize: '11.5px' }}
+                        >
+                          <Volume2 size={12} />
+                          <span>Audio</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        data-testid={`attach-item-${item.item_id}`}
+                        className="btn-editorial btn-editorial-primary"
+                        style={{ height: '28px', padding: '0 9px', fontSize: '11.5px' }}
+                        onClick={() => void handleAttachFilingItem(item)}
+                        disabled={attachingItemId !== null}
+                      >
+                        {isAttaching ? <Loader2 size={12} /> : <Paperclip size={12} />}
+                        <span>{isAttaching ? 'Attaching…' : 'Attach'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {filteredReports.length > 0 && (
             <div className="ev2-omnibar-group">
               <div className="ev2-omnibar-group-label">
-                {query.trim() ? 'Matching Audited Companies' : 'Ready-to-Explore Audited Companies'}
+                {query.trim() ? 'Matching Audited Companies' : 'Audited Company Reports'}
               </div>
 
               {filteredReports.map((rep) => {

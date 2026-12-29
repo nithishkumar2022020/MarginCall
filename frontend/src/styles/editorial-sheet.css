@@ -794,7 +794,7 @@ textarea:focus-visible {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: var(--main-pad-y) 28px 132px;
+  padding: var(--main-pad-y) 28px 140px;
 }
 
 /* First-Glance Company Search & Add Omnibar */
@@ -998,6 +998,29 @@ textarea:focus-visible {
 .ev2-omnibar-score {
   font-size: 11.5px;
   font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ev2-omnibar-filing-row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 120ms ease;
+}
+
+.ev2-omnibar-filing-row:hover {
+  background-color: var(--surface-2);
+}
+
+.ev2-omnibar-filing-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -2531,14 +2554,33 @@ textarea:focus-visible {
 
 .modal-sheet {
   width: 100%;
-  max-width: 560px;
+  max-width: 580px;
   max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   background-color: var(--surface-elevated);
   border: 1px solid var(--border-2);
   border-radius: 14px;
   box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.32);
+  overflow: hidden;
   animation: e2PanelGlide 180ms var(--ease-out-expo);
+}
+
+.modal-sheet .sheet-panel-body {
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.modal-two-col-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (max-width: 560px) {
+  .modal-two-col-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .copilot-drawer-panel {
@@ -2746,6 +2788,10 @@ textarea:focus-visible {
 }
 
 @media (max-width: 860px) {
+  .ev2-main {
+    padding-bottom: 168px;
+  }
+
   .ev2-hero-panel {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -2887,6 +2933,10 @@ textarea:focus-visible {
     font-size: 11.5px;
   }
 
+  .ev2-omnibar-cta.is-idle-query {
+    display: none;
+  }
+
   .ev2-deck-right {
     gap: 4px;
   }
@@ -2914,5 +2964,261 @@ textarea:focus-visible {
 
   .ev2-card.is-selected {
     border-color: var(--accent-brand);
+  }
+}
+
+/* ============================================================================
+   6. In-Website Regulatory Filing & Call Audio Search / Download Modal
+   ============================================================================ */
+.filing-vault-modal-sheet {
+  max-width: 720px;
+}
+
+.filing-vault-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.filing-vault-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.filing-vault-search-icon {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.filing-vault-search-input {
+  padding-left: 2rem;
+  padding-right: 2rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-spinner {
+  position: absolute;
+  right: 0.65rem;
+  color: var(--ink-muted);
+}
+
+.filing-vault-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.filing-vault-alert {
+  padding: 0.55rem 0.7rem;
+  border-radius: 3px;
+  border: 1px solid var(--sev-critical-border);
+  background-color: var(--sev-critical-bg);
+  color: var(--sev-critical-text);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: min(52vh, 430px);
+  overflow-y: auto;
+  min-width: 0;
+  padding-right: 0.15rem;
+}
+
+.filing-vault-empty {
+  padding: 1.35rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--border-2);
+  border-radius: 8px;
+  background-color: var(--surface-2);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-card {
+  padding: 0.8rem 0.9rem;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-1);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-vault-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.filing-vault-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.filing-ticker-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 5px;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-2);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.filing-company-title {
+  font-size: 0.88rem;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.filing-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filing-source-badge.is-bundle {
+  background-color: var(--verified-bg);
+  color: var(--verified-text);
+  border: 1px solid var(--verified-border);
+}
+
+.filing-source-badge.is-sec-live {
+  background-color: var(--sev-medium-bg);
+  color: var(--sev-medium-text);
+  border: 1px solid var(--sev-medium-border);
+}
+
+.filing-vault-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.48rem;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filing-vault-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filing-attach-btn {
+  margin-left: auto;
+}
+
+.filing-vault-footer {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-hairline);
+  overflow-wrap: anywhere;
+}
+
+/* Confirmation Badges for Attached PDF & Call Audio in Run Audit Modal */
+.attached-files-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.attached-file-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 3px;
+  background-color: var(--verified-bg);
+  border: 1px solid var(--verified-border);
+  color: var(--verified-text);
+  font-size: 0.73rem;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.attached-file-clear-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--verified-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 0.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.attached-file-clear-btn:hover {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 560px) {
+  .modal-backdrop {
+    padding: 0.55rem;
+  }
+
+  .sheet-panel-header,
+  .sheet-panel-body {
+    padding: 0.85rem;
+  }
+
+  .filing-attach-btn {
+    margin-left: 0;
+  }
+
+  .filing-vault-actions .btn-editorial,
+  #open-search-from-audit-modal,
+  [data-testid='open-search-from-audit-modal'] {
+    white-space: normal;
+    max-width: 100%;
   }
 }

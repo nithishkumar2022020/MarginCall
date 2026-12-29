@@ -15,7 +15,7 @@ interface LiveVoiceCopilotDrawerProps {
 const QUICK_PROMPTS_BY_DATASET: Record<string, string[]> = {
   US_10Q: [
     'In plain English, how does the CFO profit margin claim compare to the actual report?',
-    'What is going on with the inventory buildup and Note 14 supplier financing?',
+    'What is going on with the inventory buildup and Note 12 supplier financing on Page 9?',
     'Have executives used that same "temporary one-time" excuse in earlier quarters?',
   ],
   SEBI_LODR: [
@@ -75,8 +75,21 @@ export const LiveVoiceCopilotDrawer: React.FC<LiveVoiceCopilotDrawerProps> = ({
     return null;
   }
 
-  const quickPrompts =
-    QUICK_PROMPTS_BY_DATASET[report.dataset_key] ?? QUICK_PROMPTS_BY_DATASET.US_10Q;
+  const quickPrompts = React.useMemo(() => {
+    const cards = report.discrepancy_cards || [];
+    if (!report.is_showcase && cards.length > 0) {
+      const generated = cards.slice(0, 3).map((c) => {
+        const refPart = c.filing_reality.footnote_ref
+          ? `${c.filing_reality.footnote_ref} (Page ${c.filing_reality.page_number})`
+          : `Page ${c.filing_reality.page_number}`;
+        return `Compare the spoken claim on ${c.metric_name.trim()} against ${refPart} in ${report.company_name}'s filing.`;
+      });
+      if (generated.length >= 2) {
+        return generated;
+      }
+    }
+    return QUICK_PROMPTS_BY_DATASET[report.dataset_key] ?? QUICK_PROMPTS_BY_DATASET.US_10Q;
+  }, [report.company_name, report.dataset_key, report.discrepancy_cards, report.is_showcase]);
 
   const handleTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

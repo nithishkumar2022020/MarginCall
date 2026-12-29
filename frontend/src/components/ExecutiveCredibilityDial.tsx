@@ -73,10 +73,14 @@ export const ExecutiveCredibilityDial: React.FC<ExecutiveCredibilityDialProps> =
         : 'High Trust · Matches Report';
 
   const ringStroke =
-    score < 55 ? '#b91c1c' : score < 75 ? '#b45309' : '#047857';
+    score < 55
+      ? 'var(--accent-actual)'
+      : score < 75
+        ? 'var(--sev-high-text)'
+        : 'var(--accent-ok)';
   const trustToneColor =
     score < 55
-      ? '#991b1b'
+      ? 'var(--sev-critical-text)'
       : score < 75
         ? 'var(--sev-high-text)'
         : 'var(--verified-text)';

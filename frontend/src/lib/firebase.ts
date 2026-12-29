@@ -57,7 +57,13 @@ function resolveFirebaseConfig(): ResolvedFirebaseConfig {
   const appId =
     import.meta.env.VITE_FIREBASE_APP_ID?.trim() || infraFallback.appId || '';
 
-  const isConfigured = Boolean(apiKey && projectId);
+  const isPortlessLocalStaticHost =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'http:' &&
+    window.location.hostname === 'localhost' &&
+    window.location.port === '';
+
+  const isConfigured = Boolean(apiKey && projectId && !isPortlessLocalStaticHost);
 
   return {
     apiKey,
@@ -95,7 +101,7 @@ export interface TerminalSessionState {
   displayName: string | null;
   email: string | null;
   isAnonymous: boolean;
-  isSimulatedLocalGuest: boolean;
+  isLocalFallbackGuest: boolean;
   firebaseReady: boolean;
 }
 
@@ -124,7 +130,7 @@ export function subscribeToAuthSession(
       displayName: null,
       email: null,
       isAnonymous: false,
-      isSimulatedLocalGuest: false,
+      isLocalFallbackGuest: false,
       firebaseReady: false,
     });
     return () => undefined;
@@ -137,7 +143,7 @@ export function subscribeToAuthSession(
         displayName: user.displayName,
         email: user.email,
         isAnonymous: user.isAnonymous,
-        isSimulatedLocalGuest: false,
+        isLocalFallbackGuest: false,
         firebaseReady: true,
       });
     } else {
@@ -146,7 +152,7 @@ export function subscribeToAuthSession(
         displayName: null,
         email: null,
         isAnonymous: false,
-        isSimulatedLocalGuest: false,
+        isLocalFallbackGuest: false,
         firebaseReady: true,
       });
     }
@@ -166,7 +172,7 @@ export async function signInTerminalGuest(): Promise<TerminalSessionState> {
       displayName: 'Institutional Guest Terminal',
       email: null,
       isAnonymous: true,
-      isSimulatedLocalGuest: false,
+      isLocalFallbackGuest: false,
       firebaseReady: true,
     };
   }
@@ -177,7 +183,7 @@ export async function signInTerminalGuest(): Promise<TerminalSessionState> {
     displayName: 'Local Terminal Session',
     email: null,
     isAnonymous: true,
-    isSimulatedLocalGuest: true,
+    isLocalFallbackGuest: true,
     firebaseReady: false,
   };
 }
@@ -199,7 +205,7 @@ export async function signInInstitutionalGoogle(): Promise<TerminalSessionState>
     displayName: cred.user.displayName,
     email: cred.user.email,
     isAnonymous: cred.user.isAnonymous,
-    isSimulatedLocalGuest: false,
+    isLocalFallbackGuest: false,
     firebaseReady: true,
   };
 }
@@ -224,6 +230,25 @@ export async function getCurrentIdToken(forceRefresh = false): Promise<string | 
   } catch {
     return null;
   }
+}
+
+export async function ensureAuthenticatedIdToken(forceRefresh = false): Promise<string | null> {
+  if (firebaseAuth?.currentUser) {
+    try {
+      return await firebaseAuth.currentUser.getIdToken(forceRefresh);
+    } catch {
+      // Proceed to fresh anonymous sign-in if existing token refresh failed
+    }
+  }
+  if (firebaseAuth) {
+    try {
+      const cred = await signInAnonymously(firebaseAuth);
+      return await cred.user.getIdToken(forceRefresh);
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /**

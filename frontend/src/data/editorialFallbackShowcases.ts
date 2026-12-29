@@ -231,14 +231,14 @@ export const EDITORIAL_FALLBACK_SHOWCASES: Record<DatasetKey, AuditReport> = {
         filing_reality: {
           metric_id: 'met-us-dio-02',
           metric_name: 'Days Inventory Outstanding (DIO)',
-          statement_or_table: 'Condensed Consolidated Balance Sheets & Note 14',
+          statement_or_table: 'Condensed Consolidated Balance Sheets & Note 12',
           page_number: 6,
           current_period_value: '98.60',
           prior_period_value: '79.20',
           comparison_basis: 'YoY',
           unit: 'Days',
           accounting_standard: 'US-GAAP',
-          footnote_ref: 'Note 14 — Supplier Finance Program Obligations ($184.0M)',
+          footnote_ref: 'Note 12 — Supplier Finance Program Obligations ($184.0M)',
           footnote_disclosure_risk:
             '$184.0M confirmed supplier-finance obligations rolled 90 days, masking operating cash outflow.',
         },

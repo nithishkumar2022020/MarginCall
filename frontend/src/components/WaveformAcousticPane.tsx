@@ -565,9 +565,21 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
   const trackTitle = activeCard
     ? `${activeCard.audio_claim.speaker_role} · ${activeCard.metric_name}`
     : `${report.company_name} Earnings Call`;
-  const hesitationPct = activeCard
-    ? Math.round((activeCard.audio_claim.vocal_hedging_score || 0) * 100)
-    : 0;
+
+  const callAverageHedgingPct = useMemo(() => {
+    const claims =
+      report.all_audio_claims && report.all_audio_claims.length > 0
+        ? report.all_audio_claims
+        : (report.discrepancy_cards || []).map((c) => c.audio_claim);
+    if (claims.length === 0) return 0;
+    const sum = claims.reduce((acc, c) => acc + (c.vocal_hedging_score || 0), 0);
+    return Math.round((sum / claims.length) * 100);
+  }, [report.all_audio_claims, report.discrepancy_cards]);
+
+  const hesitationPct =
+    currentTime >= 0.5 && activeCard
+      ? Math.round((activeCard.audio_claim.vocal_hedging_score || 0) * 100)
+      : callAverageHedgingPct;
 
   return (
     <aside
@@ -597,11 +609,11 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
           <div className="ev2-track-meta">
             <div className="ev2-track-title">{trackTitle}</div>
             <div
-              className="ev2-track-sub tabular-mono"
+              className="ev2-track-sub waveform-time-readout tabular-mono"
               data-testid="waveform-timestamp-readout"
             >
               {formatMmSs(currentTime)} / {formatMmSs(effectiveTotalDuration)}
-              {activeCard ? ` · ${hesitationPct}% unsure tone` : ''}
+              {hesitationPct > 0 ? ` · ${hesitationPct}% unsure tone` : ''}
             </div>
           </div>
         </div>

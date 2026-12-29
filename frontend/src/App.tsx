@@ -26,6 +26,8 @@ import {
 } from './components/WaveformAcousticPane';
 import { useAuditPipeline } from './hooks/useAuditPipeline';
 import {
+  ensureAuthenticatedIdToken,
+  firebaseConfig,
   resolveAuditMediaUrl,
   signInInstitutionalGoogle,
   signInTerminalGuest,
@@ -130,7 +132,7 @@ export const App: React.FC = () => {
     displayName: null,
     email: null,
     isAnonymous: false,
-    isSimulatedLocalGuest: false,
+    isLocalFallbackGuest: false,
     firebaseReady: false,
   });
   const [authError, setAuthError] = useState<string | null>(null);
@@ -139,6 +141,9 @@ export const App: React.FC = () => {
     const unsub = subscribeToAuthSession((_user, state) => {
       setAuthSession(state);
     });
+    if (firebaseConfig.isConfigured) {
+      void ensureAuthenticatedIdToken();
+    }
     return () => unsub();
   }, []);
 
@@ -349,7 +354,7 @@ export const App: React.FC = () => {
       displayName: null,
       email: null,
       isAnonymous: false,
-      isSimulatedLocalGuest: false,
+      isLocalFallbackGuest: false,
     }));
   }, []);
 
@@ -527,7 +532,6 @@ export const App: React.FC = () => {
         onSignInGoogle={handleSignInGoogle}
         onSignOut={handleSignOut}
         previewState={previewState}
-        onSelectPreviewState={setPreviewState}
         addCompanyRequest={addCompanyRequest}
       />
 
@@ -579,6 +583,10 @@ export const App: React.FC = () => {
                 companyName: prefill?.companyName,
                 ticker: prefill?.ticker,
                 datasetKey: prefill?.datasetKey,
+                fiscalPeriod: prefill?.fiscalPeriod,
+                pdfFile: prefill?.pdfFile,
+                audioFile: prefill?.audioFile,
+                source: prefill?.source,
               })
             }
           />
