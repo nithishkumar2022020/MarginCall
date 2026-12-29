@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, ThumbsUp } from 'lucide-react';
 import {
+  CompanySearchOmnibar,
+  type PrefilledAddCompanyRequest,
+} from './components/CompanySearchOmnibar';
+import {
   DiscrepancyCardList,
   type EvidenceDeskTab,
 } from './components/DiscrepancyCardList';
@@ -84,6 +88,8 @@ export const App: React.FC = () => {
   const {
     selectedDataset,
     selectDataset,
+    availableReports,
+    selectExistingReport,
     report,
     sourceMode,
     isLoadingInitial,
@@ -108,6 +114,8 @@ export const App: React.FC = () => {
   const [previewState, setPreviewState] = useState<FriendlyStateKind | null>(
     detectInitialPreviewState,
   );
+  const [addCompanyRequest, setAddCompanyRequest] =
+    useState<PrefilledAddCompanyRequest | null>(null);
   const [pdfJumpTarget, setPdfJumpTarget] = useState<PdfJumpTarget>({
     page: 1,
     nonce: 0,
@@ -481,6 +489,7 @@ export const App: React.FC = () => {
         onSignOut={handleSignOut}
         previewState={previewState}
         onSelectPreviewState={setPreviewState}
+        addCompanyRequest={addCompanyRequest}
       />
 
       {/* Collapsible 7-Step Trail Banner */}
@@ -516,6 +525,25 @@ export const App: React.FC = () => {
         />
       ) : (
         <main className="ev2-main">
+          {/* 0. First-Glance Company Search & Add Omnibar */}
+          <CompanySearchOmnibar
+            activeReportId={effectiveReport.audit_id}
+            availableReports={availableReports}
+            onSelectExistingReport={(rep) => {
+              setPreviewState(null);
+              pulseTransientLoader();
+              selectExistingReport(rep);
+            }}
+            onOpenAddCompanyModal={(prefill) =>
+              setAddCompanyRequest({
+                nonce: Date.now(),
+                companyName: prefill?.companyName,
+                ticker: prefill?.ticker,
+                datasetKey: prefill?.datasetKey,
+              })
+            }
+          />
+
           {/* 1. Full-Width Frosted Hero Scorecard */}
           <ExecutiveCredibilityDial report={effectiveReport} />
 

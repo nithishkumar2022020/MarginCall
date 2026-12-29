@@ -2,17 +2,18 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import {
   CheckCircle2,
   ExternalLink,
-  FileUp,
   LogIn,
   LogOut,
   Moon,
   Play,
+  Plus,
   SlidersHorizontal,
   Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import type { HaloTheme } from '../App';
+import type { PrefilledAddCompanyRequest } from './CompanySearchOmnibar';
 import type { LedgerSourceMode, RunAuditParams } from '../hooks/useAuditPipeline';
 import type { TerminalSessionState } from '../lib/firebase';
 import {
@@ -44,6 +45,7 @@ interface InstitutionalHeaderProps {
   onSignOut: () => Promise<void>;
   previewState?: FriendlyStateKind | null;
   onSelectPreviewState?: (state: FriendlyStateKind | null) => void;
+  addCompanyRequest?: PrefilledAddCompanyRequest | null;
 }
 
 const COMPANY_NAV_TABS: Array<{
@@ -95,6 +97,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   onSignOut,
   previewState = null,
   onSelectPreviewState,
+  addCompanyRequest = null,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -166,6 +169,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     setModalDataset(selectedDataset);
     setIsModalOpen(true);
   };
+
+  useEffect(() => {
+    if (!addCompanyRequest) return;
+    setModalDataset(addCompanyRequest.datasetKey ?? selectedDataset);
+    setCompanyName(addCompanyRequest.companyName ?? '');
+    setTicker(addCompanyRequest.ticker ?? '');
+    setIsModalOpen(true);
+  }, [addCompanyRequest, selectedDataset]);
 
   const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,8 +307,8 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               onClick={openRunModal}
               disabled={isRunningAudit}
             >
-              {isRunningAudit ? <span className="e2-spinner" /> : <FileUp size={13} />}
-              <span>{isRunningAudit ? 'Checking Call…' : 'Check New Call'}</span>
+              {isRunningAudit ? <span className="e2-spinner" /> : <Plus size={14} />}
+              <span>{isRunningAudit ? 'Checking Call…' : 'Add Company'}</span>
             </button>
 
             <button

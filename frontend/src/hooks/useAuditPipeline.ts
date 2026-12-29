@@ -60,6 +60,7 @@ export function useAuditPipeline() {
   const [selectedDataset, setSelectedDataset] = useState<DatasetKey>('US_10Q');
   const [showcaseByDataset, setShowcaseByDataset] = useState<Partial<Record<DatasetKey, AuditReport>>>({});
   const [customAuditReport, setCustomAuditReport] = useState<AuditReport | null>(null);
+  const [customReportsHistory, setCustomReportsHistory] = useState<AuditReport[]>([]);
   const [activeAuditId, setActiveAuditId] = useState<string>('');
   const [sourceMode, setSourceMode] = useState<LedgerSourceMode>('OFFLINE_PREVIEW');
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
@@ -214,6 +215,14 @@ export function useAuditPipeline() {
     showcaseByDataset,
   ]);
 
+  const recordCustomReport = useCallback((rep: AuditReport) => {
+    setCustomAuditReport(rep);
+    setCustomReportsHistory((prev) => {
+      const rest = prev.filter((item) => item.audit_id !== rep.audit_id);
+      return [rep, ...rest].slice(0, 12);
+    });
+  }, []);
+
   // Attach live Firestore `onSnapshot` listener on `audits/{auditId}` whenever viewing a real audit
   useEffect(() => {
     const targetId = activeAuditId || activeReport.audit_id;
@@ -226,7 +235,7 @@ export function useAuditPipeline() {
       if (updated.is_showcase && updated.dataset_key) {
         setShowcaseByDataset((prev) => ({ ...prev, [updated.dataset_key]: updated }));
       } else {
-        setCustomAuditReport(updated);
+        recordCustomReport(updated);
       }
       if (updated.pipeline_events?.length) {
         setLiveStageEvents(updated.pipeline_events);
@@ -236,7 +245,30 @@ export function useAuditPipeline() {
     return () => {
       unsub();
     };
-  }, [activeAuditId, activeReport.audit_id]);
+  }, [activeAuditId, activeReport.audit_id, recordCustomReport]);
+
+  const availableReports: AuditReport[] = useMemo(() => {
+    const baseOrder: DatasetKey[] = ['US_10Q', 'SEBI_LODR', 'IPO_DRHP'];
+    const showcaseList = baseOrder.map(
+      (key) => showcaseByDataset[key] ?? EDITORIAL_FALLBACK_SHOWCASES[key],
+    );
+    const seenIds = new Set(showcaseList.map((r) => r.audit_id));
+    const extras = customReportsHistory.filter((r) => !seenIds.has(r.audit_id));
+    return [...extras, ...showcaseList];
+  }, [customReportsHistory, showcaseByDataset]);
+
+  const selectExistingReport = useCallback((rep: AuditReport) => {
+    setPipelineError(null);
+    if (rep.is_showcase || rep.audit_id.startsWith('showcase')) {
+      setSelectedDataset(rep.dataset_key);
+      setCustomAuditReport(null);
+      setActiveAuditId('');
+    } else {
+      setSelectedDataset(rep.dataset_key);
+      setCustomAuditReport(rep);
+      setActiveAuditId(rep.audit_id);
+    }
+  }, []);
 
   const selectDataset = useCallback((dataset: DatasetKey) => {
     setSelectedDataset(dataset);
@@ -470,7 +502,7 @@ export function useAuditPipeline() {
         const payload = (await res.json()) as Record<string, unknown>;
         if (isAuditReportShape(payload)) {
           setActiveAuditId(payload.audit_id);
-          setCustomAuditReport(payload);
+          recordCustomReport(payload);
           setLiveStageEvents(payload.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
@@ -480,7 +512,7 @@ export function useAuditPipeline() {
         if (isAuditReportShape(payload.report)) {
           const rep = payload.report;
           setActiveAuditId(rep.audit_id);
-          setCustomAuditReport(rep);
+          recordCustomReport(rep);
           setLiveStageEvents(rep.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
@@ -503,7 +535,7 @@ export function useAuditPipeline() {
         return false;
       }
     },
-    [apiBase, connectAuditSseStream],
+    [apiBase, connectAuditSseStream, recordCustomReport],
   );
 
   const submitFeedbackTag = useCallback(
@@ -578,6 +610,8 @@ export function useAuditPipeline() {
   return {
     selectedDataset,
     selectDataset,
+    availableReports,
+    selectExistingReport,
     report: activeReport,
     sourceMode,
     isLoadingInitial,
