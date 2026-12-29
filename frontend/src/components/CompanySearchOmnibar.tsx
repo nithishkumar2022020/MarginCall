@@ -327,7 +327,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           type="text"
           data-testid="company-search-input"
           className="ev2-omnibar-input"
-          placeholder="Search companies or filings (HP, Infosys, NVDA…) or type any ticker to audit…"
+          placeholder="Search any company, ticker, or filing (NVDA, Apple, Infosys…)"
           value={query}
           onFocus={() => setIsOpen(true)}
           onChange={(e) => {
@@ -354,15 +354,17 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           </kbd>
         )}
 
-        <button
-          type="button"
-          data-testid="omnibar-add-company-btn"
-          className={`ev2-omnibar-cta ${query.trim() ? '' : 'is-idle-query'}`}
-          onClick={handleLaunchAddWithQuery}
-        >
-          <Plus size={14} />
-          <span>{query.trim() ? `Audit "${query.trim().slice(0, 16)}"` : 'Add Company'}</span>
-        </button>
+        {query.trim().length > 0 && (
+          <button
+            type="button"
+            data-testid="omnibar-add-company-btn"
+            className="ev2-omnibar-cta"
+            onClick={handleLaunchAddWithQuery}
+          >
+            <Plus size={14} />
+            <span>{`Audit "${query.trim().slice(0, 16)}"`}</span>
+          </button>
+        )}
       </form>
 
       {isOpen && (

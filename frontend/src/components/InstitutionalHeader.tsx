@@ -303,10 +303,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     }
   };
 
-  const activeKicker =
-    HALO_THEME_OPTIONS.find((o) => o.key === haloTheme)?.kicker ??
-    'Gemini Porcelain + Crown Halo';
-
   const traceHref =
     report.cloud_trace_url ||
     'https://console.cloud.google.com/traces/list?project=gemini-sprints26hyd-1328';
@@ -315,7 +311,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
     <>
       <header className={`masthead-bar ${isScrolled ? 'is-scrolled' : ''}`}>
         <div className="ev2-header-inner">
-          {/* Left: Option E v2 Square Mark + Wordmark + Kicker */}
+          {/* Left: Clean Square Mark + Wordmark */}
           <div className="ev2-brand-group">
             <span className="ev2-mark" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -325,8 +321,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               </svg>
             </span>
             <h1 className="brand-wordmark">MarginCall</h1>
-            <span className="ev2-brand-sep" aria-hidden="true" />
-            <span className="ev2-brand-kicker">{activeKicker}</span>
           </div>
 
           {/* Center: Company Calls with Sliding 2px Indicator */}
@@ -373,7 +367,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
             <button
               type="button"
               data-testid="toggle-halo-theme"
-              className="btn-editorial"
+              className="btn-editorial btn-icon-only"
               aria-pressed={haloTheme === 'G3'}
               aria-label={
                 haloTheme === 'G3'
@@ -387,8 +381,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               }
               onClick={() => onChangeHaloTheme(haloTheme === 'G3' ? 'G1' : 'G3')}
             >
-              {haloTheme === 'G3' ? <Sun size={13} /> : <Moon size={13} />}
-              <span>{haloTheme === 'G3' ? 'Light' : 'Dark'}</span>
+              {haloTheme === 'G3' ? <Sun size={14} /> : <Moon size={14} />}
             </button>
 
             <button
@@ -419,7 +412,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
               onClick={onOpenCopilot}
             >
               <span className="e2-live-dot" aria-hidden="true" />
-              <span>Ask About This Call</span>
+              <span>Ask Copilot</span>
             </button>
 
             <div className="details-popover-wrap" ref={menuRef}>
