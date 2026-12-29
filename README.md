@@ -216,6 +216,10 @@ MarginCall/
 | :--- | :--- | :--- |
 | `GET /api/healthz` | Public | Service A health, active Gemini mode, and configuration status. |
 | `GET /api/feeds/search?q=<query>&limit=15` | Public | Unified typeahead across multi-jurisdiction statutory bundles and `10,000+` SEC EDGAR issuers. |
+| `GET /api/feeds/company-brief?q=<query>` | Public | Instant company-level latest statutory filing brief, `Decimal` XBRL metrics, recent filings, and report news. |
+| `GET /api/feeds/news?category=<cat>&q=<query>` | Public | Strictly filtered regulatory newsroom wire (`ALL`, `QUARTERLY`, `ANNUAL`, `IPO`, `SURROUNDING_NEWS`). |
+| `GET /api/feeds/auto-prepare?q=<query>` | Public | Zero-touch or progressive Grill-Me intake plan for 1-click PDF + call audio download and analysis. |
+| `GET /api/feeds/files/auto-audio?ticker=<T>` | Public | Deterministic `16 kHz` `16-bit` mono RIFF `WAVE` executive speech-cadence call clip synthesis. |
 | `GET /api/feeds/files/pdf?item_id=<id>` | Public | Direct statutory PDF download (`registry:<slug>` or live `sec:<TICKER>`, `Content-Disposition: attachment`). |
 | `GET /api/feeds/files/audio?item_id=<id>` | Public | Direct earnings-call / roadshow audio download (`audio/mpeg` or `audio/wav`). |
 | `GET /api/feeds/sec-edgar/lookup?ticker=<T>` | Public | Live SEC EDGAR filing metadata + period-aligned `Decimal` XBRL metrics and `bps` deltas. |
