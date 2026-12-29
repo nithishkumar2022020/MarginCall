@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
+import importlib
 import json
 import logging
-from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncGenerator
 
@@ -32,6 +33,10 @@ from orchestrator.auth import (
 from orchestrator.config import Settings, configure_genai_environment, get_settings
 from orchestrator.firestore_repo import AuditRepository, get_audit_repository
 from orchestrator.live_interrogator import handle_live_copilot_websocket
+from orchestrator.live_market_news_feed import (
+    InvalidNewsCategoryError,
+    get_live_filings_and_report_news_feed,
+)
 from orchestrator.live_regulatory_feed import (
     FeedItemNotFoundError,
     InvalidFeedItemIdError,
@@ -308,6 +313,71 @@ def create_app() -> FastAPI:
                 detail=str(exc),
             ) from exc
         except SecUpstreamUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+    @fastapi_app.get("/api/feeds/news")
+    async def live_filings_and_report_news(
+        category: str = "ALL",
+        q: str = "",
+        limit: int = 24,
+    ) -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        try:
+            return await get_live_filings_and_report_news_feed(
+                category=category,
+                query=q,
+                limit=limit,
+                client=sec_client,
+            )
+        except InvalidNewsCategoryError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+    @fastapi_app.get("/api/feeds/company-brief")
+    async def company_latest_filing_brief(
+        q: str = "",
+        settings: Settings = Depends(get_settings),
+    ) -> dict[str, Any]:
+        sec_client = getattr(fastapi_app.state, "sec_feed_http_client", None)
+        company_filing_brief: Any = importlib.import_module("orchestrator.company_filing_brief")
+        invalid_err: type[BaseException] = getattr(
+            company_filing_brief,
+            "CompanyBriefInvalidQueryError",
+            ValueError,
+        )
+        not_found_err: type[BaseException] = getattr(
+            company_filing_brief,
+            "CompanyBriefNotFoundError",
+            LookupError,
+        )
+        upstream_err: type[BaseException] = getattr(
+            company_filing_brief,
+            "CompanyBriefUpstreamError",
+            RuntimeError,
+        )
+        try:
+            result: dict[str, Any] = await company_filing_brief.get_company_latest_filing_brief(
+                q,
+                client=sec_client,
+                datasets_dir=settings.datasets_dir,
+            )
+            return result
+        except invalid_err as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except not_found_err as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except upstream_err as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=str(exc),

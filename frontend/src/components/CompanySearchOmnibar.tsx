@@ -38,6 +38,7 @@ interface CompanySearchOmnibarProps {
   availableReports: AuditReport[];
   onSelectExistingReport: (report: AuditReport) => void;
   onOpenAddCompanyModal: (prefill?: Omit<PrefilledAddCompanyRequest, 'nonce'>) => void;
+  onInspectCompanyFiling?: (queryOrTicker: string) => void;
 }
 
 function inferAudioMimeType(filename: string | null | undefined): string {
@@ -114,6 +115,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
   availableReports,
   onSelectExistingReport,
   onOpenAddCompanyModal,
+  onInspectCompanyFiling,
 }) => {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -262,12 +264,38 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
     }
   };
 
+  const scrollToAuditReportSection = () => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const anchor = document.getElementById('audit-report-anchor');
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const targetTop = Math.max(0, window.scrollY + rect.top - 68);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    });
+  };
+
+  const handleInspectFilingTarget = (rawTarget: string) => {
+    const cleaned = rawTarget.trim();
+    if (!cleaned || !onInspectCompanyFiling) return;
+    setIsOpen(false);
+    setQuery('');
+    onInspectCompanyFiling(cleaned);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim() && filteredReports.length === 1) {
+    const trimmed = query.trim();
+    if (trimmed && filteredReports.length === 1) {
       onSelectExistingReport(filteredReports[0]);
       setQuery('');
       setIsOpen(false);
+      scrollToAuditReportSection();
+      return;
+    }
+    if (trimmed && onInspectCompanyFiling) {
+      const preferredTarget = filingItems[0]?.ticker || trimmed;
+      handleInspectFilingTarget(preferredTarget);
       return;
     }
     handleLaunchAddWithQuery();
@@ -333,7 +361,36 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           aria-label="Company search suggestions"
           data-testid="company-search-dropdown"
         >
-          {/* If user typed a company query, put "+ Audit <query>" right at the top */}
+          {/* If user typed ANY company/ticker, offer 1-click Latest Filing Brief + Audit New Call */}
+          {query.trim() && onInspectCompanyFiling && (
+            <button
+              type="button"
+              data-testid="omnibar-inspect-from-query"
+              className="ev2-omnibar-add-row"
+              onClick={() =>
+                handleInspectFilingTarget(filingItems[0]?.ticker || query.trim())
+              }
+            >
+              <div className="ev2-omnibar-add-left">
+                <span className="ev2-omnibar-plus-badge">
+                  <FileText size={13} />
+                </span>
+                <div>
+                  <div style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>
+                    Open Latest Filing &amp; Report News for &ldquo;{query.trim()}&rdquo;
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}>
+                    Inspect most recent 10-Q, 10-K, S-1, or SEBI filing metrics &amp; surrounding news
+                  </div>
+                </div>
+              </div>
+              <span className="ev2-omnibar-go">
+                Latest Filing <ArrowRight size={12} />
+              </span>
+            </button>
+          )}
+
+          {/* If user typed a company query, put "+ Audit <query>" right below */}
           {query.trim() && (
             <button
               type="button"
@@ -364,17 +421,22 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
           {query.trim() && filingItems.length > 0 && (
             <div className="ev2-omnibar-group" style={{ borderBottom: '1px solid var(--border-1)' }}>
               <div className="ev2-omnibar-group-label">
-                Official Filings &amp; Call Recordings (Download or 1-Click Attach)
+                Official Filings &amp; Call Recordings (Inspect, Download or 1-Click Attach)
               </div>
 
               {filingItems.map((item) => {
                 const isAttaching = attachingItemId === item.item_id;
+                const inspectTarget = item.ticker || item.company_name;
                 return (
                   <div
                     key={item.item_id}
                     className="ev2-omnibar-filing-row"
                   >
-                    <div style={{ minWidth: 0 }}>
+                    <button
+                      type="button"
+                      className="ev2-omnibar-filing-select"
+                      onClick={() => handleInspectFilingTarget(inspectTarget)}
+                    >
                       <div className="ev2-omnibar-company">
                         <span>{item.company_name}</span>
                         <span className="ev2-nav-ticker tabular-mono">{item.ticker}</span>
@@ -382,9 +444,21 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
                       <div className="ev2-omnibar-meta tabular-mono">
                         {item.identifier} · {item.jurisdiction_label} · {item.fiscal_period}
                       </div>
-                    </div>
+                    </button>
 
                     <div className="ev2-omnibar-filing-actions">
+                      {onInspectCompanyFiling && (
+                        <button
+                          type="button"
+                          data-testid={`inspect-filing-${item.item_id}`}
+                          className="btn-editorial"
+                          style={{ height: '28px', padding: '0 8px', fontSize: '11.5px' }}
+                          onClick={() => handleInspectFilingTarget(inspectTarget)}
+                        >
+                          <span>Latest Filing</span>
+                          <ArrowRight size={11} />
+                        </button>
+                      )}
                       {item.has_pdf && item.pdf_download_url && (
                         <a
                           data-testid={`download-pdf-${item.item_id}`}
@@ -456,6 +530,7 @@ export const CompanySearchOmnibar: React.FC<CompanySearchOmnibarProps> = ({
                       onSelectExistingReport(rep);
                       setQuery('');
                       setIsOpen(false);
+                      scrollToAuditReportSection();
                     }}
                   >
                     <div className="ev2-omnibar-item-left">
