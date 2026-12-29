@@ -1,0 +1,504 @@
+name: Failover BYOK Deployment (Manual Switchover Only)
+run-name: "🔑 [BYOK-FAILOVER] ${{ inputs.dry_run && 'DRY-RUN' || 'LIVE SWITCHOVER' }} -> env:${{ inputs.environment_name || 'failover-byok' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_failover:
+        description: "Type exact string 'SWITCHOVER' to allow live GCP deployment when dry_run=false"
+        required: true
+        default: 'DRY_RUN'
+        type: string
+      dry_run:
+        description: 'Validate config, build containers & frontend, and dry-run seeder WITHOUT touching GCP'
+        required: false
+        default: true
+        type: boolean
+      seed_showcase_data:
+        description: 'Hydrate Firestore showcase reports, GCS media vault, and optional BigQuery corpus'
+        required: false
+        default: true
+        type: boolean
+      environment_name:
+        description: 'GitHub Environment holding BYOK failover Secrets and Variables'
+        required: false
+        default: 'failover-byok'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: byok-failover-${{ inputs.environment_name || 'failover-byok' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-failover-byok:
+    name: deploy-failover-byok
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment_name || 'failover-byok' }}
+    env:
+      TARGET_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || '' }}
+      TARGET_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      TARGET_VAULT_BUCKET: ${{ vars.GCS_VAULT_BUCKET || '' }}
+      FIREBASE_HOSTING_SITES: ${{ vars.FIREBASE_HOSTING_SITES || vars.GCP_PROJECT_ID || '' }}
+      GOOGLE_GENAI_USE_ENTERPRISE: ${{ vars.GOOGLE_GENAI_USE_ENTERPRISE || 'false' }}
+      EXTRACTION_MODEL: ${{ vars.EXTRACTION_MODEL || 'gemini-4-neon' }}
+      REASONING_MODEL: ${{ vars.REASONING_MODEL || 'gemini-4-carbon' }}
+      EXPLICIT_CACHE_MODEL: ${{ vars.EXPLICIT_CACHE_MODEL || 'gemini-3.8-flash' }}
+      LIVE_MODEL: ${{ vars.LIVE_MODEL || 'gemini-3.8-live' }}
+      MODEL_ARMOR_TEMPLATE: ${{ vars.MODEL_ARMOR_TEMPLATE || '' }}
+      ENABLE_CLOUD_DLP: ${{ vars.ENABLE_CLOUD_DLP || 'false' }}
+      ENABLE_CLOUD_TRACE: ${{ vars.ENABLE_CLOUD_TRACE || 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Evaluate safety interlock and authentication mode
+        id: gate
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_CONFIRM: ${{ inputs.confirm_failover }}
+          HAS_WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER != '' }}
+          HAS_DEPLOYER_SA: ${{ secrets.GCP_DEPLOYER_SA != '' }}
+          HAS_SA_KEY: ${{ secrets.GCP_SA_KEY != '' }}
+          HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+          HAS_TASK_SECRET: ${{ secrets.INTERNAL_TASK_SECRET != '' }}
+        run: |
+          AUTH_MODE="none"
+          if [[ "${HAS_WIF_PROVIDER}" == "true" && "${HAS_DEPLOYER_SA}" == "true" ]]; then
+            AUTH_MODE="wif"
+          elif [[ "${HAS_SA_KEY}" == "true" ]]; then
+            AUTH_MODE="sa_key"
+          fi
+          echo "auth_mode=${AUTH_MODE}" >> "${GITHUB_OUTPUT}"
+
+          if [[ "${INPUT_DRY_RUN}" == "true" ]]; then
+            echo "proceed_live=false" >> "${GITHUB_OUTPUT}"
+            echo "safety_halted=false" >> "${GITHUB_OUTPUT}"
+            MODE_SUMMARY="DRY-RUN (zero GCP mutations)"
+          elif [[ "${INPUT_CONFIRM}" != "SWITCHOVER" ]]; then
+            echo "proceed_live=false" >> "${GITHUB_OUTPUT}"
+            echo "safety_halted=true" >> "${GITHUB_OUTPUT}"
+            MODE_SUMMARY="HALTED BY SAFETY INTERLOCK (confirm_failover='${INPUT_CONFIRM}' != 'SWITCHOVER')"
+            echo "::notice::Safety interlock prevented live deployment because confirm_failover != 'SWITCHOVER'. Exiting cleanly without touching GCP."
+          else
+            MISSING=()
+            [[ -z "${TARGET_PROJECT_ID}" ]] && MISSING+=("vars.GCP_PROJECT_ID")
+            [[ -z "${TARGET_VAULT_BUCKET}" ]] && MISSING+=("vars.GCS_VAULT_BUCKET")
+            [[ "${AUTH_MODE}" == "none" ]] && MISSING+=("secrets.GCP_WIF_PROVIDER+GCP_DEPLOYER_SA or secrets.GCP_SA_KEY")
+            [[ "${HAS_GEMINI_KEY}" != "true" && "${GOOGLE_GENAI_USE_ENTERPRISE}" == "false" ]] && MISSING+=("secrets.GEMINI_API_KEY")
+            if (( ${#MISSING[@]} > 0 )); then
+              echo "::error::Cannot execute live BYOK failover: missing required environment config: ${MISSING[*]}"
+              exit 1
+            fi
+            echo "proceed_live=true" >> "${GITHUB_OUTPUT}"
+            echo "safety_halted=false" >> "${GITHUB_OUTPUT}"
+            MODE_SUMMARY="LIVE SWITCHOVER APPROVED"
+          fi
+
+          {
+            echo "## BYOK Failover Deployment Gate"
+            echo ""
+            echo "| Setting | Value |"
+            echo "|---|---|"
+            echo "| **Execution Mode** | \`${MODE_SUMMARY}\` |"
+            echo "| **GitHub Environment** | \`${{ inputs.environment_name || 'failover-byok' }}\` |"
+            echo "| **Target GCP Project** | \`${TARGET_PROJECT_ID:-(unset - dry-run fallback)}\` |"
+            echo "| **Target GCP Region** | \`${TARGET_REGION}\` |"
+            echo "| **Target GCS Vault** | \`${TARGET_VAULT_BUCKET:-(unset - dry-run fallback)}\` |"
+            echo "| **GCP Auth Method** | \`${AUTH_MODE}\` |"
+            echo "| **GEMINI_API_KEY Present** | \`${HAS_GEMINI_KEY}\` |"
+            echo "| **GOOGLE_GENAI_USE_ENTERPRISE** | \`${GOOGLE_GENAI_USE_ENTERPRISE}\` |"
+            echo ""
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Set up Python 3.12 and uv
+        if: steps.gate.outputs.safety_halted != 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Dry-run showcase snapshot & BYOK bootstrap validator
+        if: steps.gate.outputs.safety_halted != 'true'
+        run: |
+          uv venv --allow-existing --python 3.12 .venv
+          source .venv/bin/activate
+          uv pip install pydantic
+          uv pip install -e ./shared
+          python3 scripts/bootstrap_byok_project.py \
+            --dry-run \
+            --project-id "${TARGET_PROJECT_ID:-vericall-byok-dry-run}" \
+            --region "${TARGET_REGION}" \
+            --bucket "${TARGET_VAULT_BUCKET:-vericall-byok-dry-run-vault}"
+
+      - name: Set up Node.js 22
+        if: steps.gate.outputs.safety_halted != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Editorial Sheet frontend and stage temporary Firebase config
+        if: steps.gate.outputs.safety_halted != 'true'
+        env:
+          BYOK_VITE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || '' }}
+          BYOK_VITE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || vars.GCP_PROJECT_ID || '' }}
+          BYOK_VITE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || '' }}
+          BYOK_VITE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || '' }}
+          BYOK_VITE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || '' }}
+          BYOK_VITE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '' }}
+        run: |
+          pushd frontend > /dev/null
+          npm ci
+          if [[ -n "${BYOK_VITE_API_KEY}" ]]; then
+            export VITE_FIREBASE_API_KEY="${BYOK_VITE_API_KEY}"
+          fi
+          if [[ -n "${BYOK_VITE_PROJECT_ID}" ]]; then
+            export VITE_FIREBASE_PROJECT_ID="${BYOK_VITE_PROJECT_ID}"
+            export VITE_FIREBASE_AUTH_DOMAIN="${BYOK_VITE_AUTH_DOMAIN:-${BYOK_VITE_PROJECT_ID}.firebaseapp.com}"
+            export VITE_FIREBASE_STORAGE_BUCKET="${BYOK_VITE_STORAGE_BUCKET:-${BYOK_VITE_PROJECT_ID}.firebasestorage.app}"
+          fi
+          [[ -n "${BYOK_VITE_MESSAGING_SENDER_ID}" ]] && export VITE_FIREBASE_MESSAGING_SENDER_ID="${BYOK_VITE_MESSAGING_SENDER_ID}"
+          [[ -n "${BYOK_VITE_APP_ID}" ]] && export VITE_FIREBASE_APP_ID="${BYOK_VITE_APP_ID}"
+
+          npm run typecheck
+          npm run build
+          popd > /dev/null
+
+          mkdir -p /tmp/vericall-firebase-deploy
+          cp frontend/firestore.rules /tmp/vericall-firebase-deploy/firestore.rules
+          rm -rf /tmp/vericall-firebase-deploy/dist
+          cp -R frontend/dist /tmp/vericall-firebase-deploy/dist
+
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          region = os.environ.get("TARGET_REGION", "us-central1").strip() or "us-central1"
+          raw_sites = os.environ.get("FIREBASE_HOSTING_SITES", "").strip()
+          sites = [s.strip() for s in raw_sites.split(",") if s.strip()]
+
+          def hosting_block(site_id: str | None = None) -> dict:
+              entry: dict = {
+                  "public": "dist",
+                  "ignore": ["firebase*.json", "**/.*", "**/node_modules/**"],
+                  "rewrites": [
+                      {
+                          "source": "/api/**",
+                          "run": {"serviceId": "vericall-orchestrator", "region": region},
+                      },
+                      {
+                          "source": "/internal/**",
+                          "run": {"serviceId": "vericall-orchestrator", "region": region},
+                      },
+                      {"source": "**", "destination": "/index.html"},
+                  ],
+              }
+              if site_id:
+                  entry["site"] = site_id
+              return entry
+
+          if len(sites) <= 1:
+              hosting_cfg = hosting_block(sites[0] if sites else None)
+          else:
+              hosting_cfg = [hosting_block(s) for s in sites]
+
+          rendered = {
+              "firestore": {"rules": "firestore.rules"},
+              "hosting": hosting_cfg,
+          }
+          payload = json.dumps(rendered, indent=2) + "\n"
+          Path("/tmp/firebase.failover.json").write_text(payload, encoding="utf-8")
+          Path("/tmp/vericall-firebase-deploy/firebase.failover.json").write_text(
+              payload,
+              encoding="utf-8",
+          )
+          print("Rendered temporary Firebase failover config (/tmp/firebase.failover.json):")
+          print(payload)
+          PY
+
+          git diff --exit-code frontend/firebase.json frontend/.firebaserc
+
+      - name: Validate Service B and Service A Docker builds
+        if: steps.gate.outputs.safety_halted != 'true'
+        run: |
+          docker build -f service_b_verifier/Dockerfile -t vericall-math-verifier:local .
+          docker build -f service_a_orchestrator/Dockerfile -t vericall-orchestrator:local .
+
+      - name: Authenticate to GCP via Workload Identity Federation (Primary)
+        if: steps.gate.outputs.proceed_live == 'true' && steps.gate.outputs.auth_mode == 'wif'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - name: Authenticate to GCP via Service Account JSON Key (Fallback)
+        if: steps.gate.outputs.proceed_live == 'true' && steps.gate.outputs.auth_mode == 'sa_key'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Google Cloud SDK
+        if: steps.gate.outputs.proceed_live == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Enable APIs, provision Zero-Trust SAs, Vault, Firestore & Secret Manager
+        if: steps.gate.outputs.proceed_live == 'true'
+        env:
+          SECRET_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SECRET_INTERNAL_TASK: ${{ secrets.INTERNAL_TASK_SECRET }}
+        run: |
+          gcloud services enable \
+            run.googleapis.com \
+            artifactregistry.googleapis.com \
+            cloudbuild.googleapis.com \
+            secretmanager.googleapis.com \
+            firestore.googleapis.com \
+            storage.googleapis.com \
+            cloudtrace.googleapis.com \
+            logging.googleapis.com \
+            iam.googleapis.com \
+            iamcredentials.googleapis.com \
+            firebase.googleapis.com \
+            firebasehosting.googleapis.com \
+            identitytoolkit.googleapis.com \
+            --project="${TARGET_PROJECT_ID}" \
+            --quiet
+
+          ORCH_SA="vericall-orchestrator-sa@${TARGET_PROJECT_ID}.iam.gserviceaccount.com"
+          VERIF_SA="vericall-verifier-sa@${TARGET_PROJECT_ID}.iam.gserviceaccount.com"
+
+          if ! gcloud iam service-accounts describe "${ORCH_SA}" --project="${TARGET_PROJECT_ID}" --quiet >/dev/null 2>&1; then
+            gcloud iam service-accounts create vericall-orchestrator-sa \
+              --display-name="VeriCall Orchestrator Service Account" \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet
+          fi
+          if ! gcloud iam service-accounts describe "${VERIF_SA}" --project="${TARGET_PROJECT_ID}" --quiet >/dev/null 2>&1; then
+            gcloud iam service-accounts create vericall-verifier-sa \
+              --display-name="VeriCall Math Verifier Service Account" \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet
+          fi
+
+          for role in roles/datastore.user roles/storage.objectAdmin roles/cloudtrace.agent roles/logging.logWriter; do
+            gcloud projects add-iam-policy-binding "${TARGET_PROJECT_ID}" \
+              --member="serviceAccount:${ORCH_SA}" \
+              --role="${role}" \
+              --condition=None \
+              --quiet >/dev/null 2>&1 || true
+          done
+          for role in roles/cloudtrace.agent roles/logging.logWriter; do
+            gcloud projects add-iam-policy-binding "${TARGET_PROJECT_ID}" \
+              --member="serviceAccount:${VERIF_SA}" \
+              --role="${role}" \
+              --condition=None \
+              --quiet >/dev/null 2>&1 || true
+          done
+
+          if ! gcloud artifacts repositories describe vericall-images \
+            --location="${TARGET_REGION}" \
+            --project="${TARGET_PROJECT_ID}" \
+            --quiet >/dev/null 2>&1; then
+            gcloud artifacts repositories create vericall-images \
+              --location="${TARGET_REGION}" \
+              --repository-format=docker \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet
+          fi
+
+          if ! gcloud storage buckets describe "gs://${TARGET_VAULT_BUCKET}" --project="${TARGET_PROJECT_ID}" --quiet >/dev/null 2>&1; then
+            gcloud storage buckets create "gs://${TARGET_VAULT_BUCKET}" \
+              --location="${TARGET_REGION}" \
+              --uniform-bucket-level-access \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet
+          fi
+
+          EXISTING_DB="$(gcloud firestore databases list --project="${TARGET_PROJECT_ID}" --limit=1 --format='value(name)' --quiet)"
+          if [[ -z "${EXISTING_DB}" ]]; then
+            gcloud firestore databases create \
+              --location="${TARGET_REGION}" \
+              --type=firestore-native \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet
+          fi
+
+          upsert_secret() {
+            local secret_name="$1"
+            local secret_value="$2"
+            if ! gcloud secrets describe "${secret_name}" --project="${TARGET_PROJECT_ID}" --quiet >/dev/null 2>&1; then
+              gcloud secrets create "${secret_name}" \
+                --replication-policy="automatic" \
+                --project="${TARGET_PROJECT_ID}" \
+                --quiet
+            fi
+            printf '%s' "${secret_value}" | gcloud secrets versions add "${secret_name}" \
+              --data-file=- \
+              --project="${TARGET_PROJECT_ID}" \
+              --quiet >/dev/null
+          }
+
+          if [[ -n "${SECRET_GEMINI_API_KEY}" ]]; then
+            upsert_secret "vericall-gemini-api-key" "${SECRET_GEMINI_API_KEY}"
+            for sa in "${ORCH_SA}" "${VERIF_SA}"; do
+              gcloud secrets add-iam-policy-binding "vericall-gemini-api-key" \
+                --member="serviceAccount:${sa}" \
+                --role="roles/secretmanager.secretAccessor" \
+                --project="${TARGET_PROJECT_ID}" \
+                --quiet >/dev/null
+            done
+          fi
+
+          EFFECTIVE_TASK_SECRET="${SECRET_INTERNAL_TASK:-vericall-byok-internal-$(openssl rand -hex 12)}"
+          upsert_secret "vericall-internal-task-secret" "${EFFECTIVE_TASK_SECRET}"
+          gcloud secrets add-iam-policy-binding "vericall-internal-task-secret" \
+            --member="serviceAccount:${ORCH_SA}" \
+            --role="roles/secretmanager.secretAccessor" \
+            --project="${TARGET_PROJECT_ID}" \
+            --quiet >/dev/null
+
+      - name: Push Service B and Service A images to Artifact Registry
+        if: steps.gate.outputs.proceed_live == 'true'
+        run: |
+          gcloud auth configure-docker "${TARGET_REGION}-docker.pkg.dev" --quiet
+          AR_PREFIX="${TARGET_REGION}-docker.pkg.dev/${TARGET_PROJECT_ID}/vericall-images"
+
+          docker tag vericall-math-verifier:local "${AR_PREFIX}/vericall-math-verifier:${GITHUB_SHA}"
+          docker tag vericall-math-verifier:local "${AR_PREFIX}/vericall-math-verifier:latest"
+          docker push "${AR_PREFIX}/vericall-math-verifier:${GITHUB_SHA}"
+          docker push "${AR_PREFIX}/vericall-math-verifier:latest"
+
+          docker tag vericall-orchestrator:local "${AR_PREFIX}/vericall-orchestrator:${GITHUB_SHA}"
+          docker tag vericall-orchestrator:local "${AR_PREFIX}/vericall-orchestrator:latest"
+          docker push "${AR_PREFIX}/vericall-orchestrator:${GITHUB_SHA}"
+          docker push "${AR_PREFIX}/vericall-orchestrator:latest"
+
+      - name: Deploy Private Zero-Trust Service B (vericall-math-verifier) & OIDC Invoker IAM
+        id: service_b
+        if: steps.gate.outputs.proceed_live == 'true'
+        env:
+          HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          AR_PREFIX="${TARGET_REGION}-docker.pkg.dev/${TARGET_PROJECT_ID}/vericall-images"
+          ORCH_SA="vericall-orchestrator-sa@${TARGET_PROJECT_ID}.iam.gserviceaccount.com"
+          VERIF_SA="vericall-verifier-sa@${TARGET_PROJECT_ID}.iam.gserviceaccount.com"
+
+          DEPLOY_B_ARGS=(
+            "run" "deploy" "vericall-math-verifier"
+            "--image=${AR_PREFIX}/vericall-math-verifier:${GITHUB_SHA}"
+            "--region=${TARGET_REGION}"
+            "--project=${TARGET_PROJECT_ID}"
+            "--service-account=${VERIF_SA}"
+            "--no-allow-unauthenticated"
+            "--port=8081"
+            "--cpu=2"
+            "--memory=2Gi"
+            "--timeout=300"
+            "--set-env-vars=GOOGLE_GENAI_USE_ENTERPRISE=${GOOGLE_GENAI_USE_ENTERPRISE},GOOGLE_CLOUD_PROJECT=${TARGET_PROJECT_ID},GCP_PROJECT_ID=${TARGET_PROJECT_ID},ENABLE_CLOUD_TRACE=${ENABLE_CLOUD_TRACE}"
+            "--quiet"
+          )
+          if [[ "${HAS_GEMINI_KEY}" == "true" ]]; then
+            DEPLOY_B_ARGS+=("--set-secrets=GEMINI_API_KEY=vericall-gemini-api-key:latest")
+          fi
+
+          gcloud "${DEPLOY_B_ARGS[@]}"
+
+          SERVICE_B_URL="$(gcloud run services describe vericall-math-verifier \
+            --region="${TARGET_REGION}" \
+            --project="${TARGET_PROJECT_ID}" \
+            --format='value(status.url)')"
+          echo "url=${SERVICE_B_URL}" >> "${GITHUB_OUTPUT}"
+
+          gcloud run services add-iam-policy-binding vericall-math-verifier \
+            --region="${TARGET_REGION}" \
+            --project="${TARGET_PROJECT_ID}" \
+            --member="serviceAccount:${ORCH_SA}" \
+            --role="roles/run.invoker" \
+            --quiet >/dev/null
+
+      - name: Deploy Public Gateway Service A (vericall-orchestrator)
+        id: service_a
+        if: steps.gate.outputs.proceed_live == 'true'
+        env:
+          HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+          SERVICE_B_URL: ${{ steps.service_b.outputs.url }}
+        run: |
+          AR_PREFIX="${TARGET_REGION}-docker.pkg.dev/${TARGET_PROJECT_ID}/vericall-images"
+          ORCH_SA="vericall-orchestrator-sa@${TARGET_PROJECT_ID}.iam.gserviceaccount.com"
+
+          SECRETS_SPEC="INTERNAL_TASK_SECRET=vericall-internal-task-secret:latest"
+          if [[ "${HAS_GEMINI_KEY}" == "true" ]]; then
+            SECRETS_SPEC="GEMINI_API_KEY=vericall-gemini-api-key:latest,${SECRETS_SPEC}"
+          fi
+
+          ENV_VARS=(
+            "GCP_PROJECT_ID=${TARGET_PROJECT_ID}"
+            "GOOGLE_CLOUD_PROJECT=${TARGET_PROJECT_ID}"
+            "GCP_REGION=${TARGET_REGION}"
+            "GCS_VAULT_BUCKET=${TARGET_VAULT_BUCKET}"
+            "SERVICE_B_URL=${SERVICE_B_URL}"
+            "GOOGLE_GENAI_USE_ENTERPRISE=${GOOGLE_GENAI_USE_ENTERPRISE}"
+            "EXTRACTION_MODEL=${EXTRACTION_MODEL}"
+            "REASONING_MODEL=${REASONING_MODEL}"
+            "EXPLICIT_CACHE_MODEL=${EXPLICIT_CACHE_MODEL}"
+            "LIVE_MODEL=${LIVE_MODEL}"
+            "MODEL_ARMOR_TEMPLATE=${MODEL_ARMOR_TEMPLATE}"
+            "ENABLE_CLOUD_DLP=${ENABLE_CLOUD_DLP}"
+            "ENABLE_CLOUD_TRACE=${ENABLE_CLOUD_TRACE}"
+          )
+          JOINED_ENV_VARS="$(IFS=','; echo "${ENV_VARS[*]}")"
+
+          gcloud run deploy vericall-orchestrator \
+            --image="${AR_PREFIX}/vericall-orchestrator:${GITHUB_SHA}" \
+            --region="${TARGET_REGION}" \
+            --project="${TARGET_PROJECT_ID}" \
+            --service-account="${ORCH_SA}" \
+            --allow-unauthenticated \
+            --port=8080 \
+            --cpu=2 \
+            --memory=2Gi \
+            --timeout=600 \
+            --set-env-vars="${JOINED_ENV_VARS}" \
+            --set-secrets="${SECRETS_SPEC}" \
+            --quiet
+
+          SERVICE_A_URL="$(gcloud run services describe vericall-orchestrator \
+            --region="${TARGET_REGION}" \
+            --project="${TARGET_PROJECT_ID}" \
+            --format='value(status.url)')"
+          echo "url=${SERVICE_A_URL}" >> "${GITHUB_OUTPUT}"
+
+      - name: Deploy Firestore security rules & Firebase Hosting
+        if: steps.gate.outputs.proceed_live == 'true'
+        env:
+          FIREBASE_TOKEN_SECRET: ${{ secrets.FIREBASE_TOKEN || '' }}
+        working-directory: /tmp/vericall-firebase-deploy
+        run: |
+          FB_ARGS=(
+            "deploy"
+            "--config" "/tmp/vericall-firebase-deploy/firebase.failover.json"
+            "--project" "${TARGET_PROJECT_ID}"
+            "--only" "firestore:rules,hosting"
+            "--non-interactive"
+          )
+          if [[ -n "${FIREBASE_TOKEN_SECRET}" ]]; then
+            FB_ARGS+=("--token" "${FIREBASE_TOKEN_SECRET}")
+          fi
+          npx --yes firebase-tools@latest "${FB_ARGS[@]}"
+
+      - name: Hydrate Showcase Firestore Reports, GCS Vault & Optional BigQuery Corpus
+        if: steps.gate.outputs.proceed_live == 'true' && inputs.seed_showcase_data == true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SERVICE_A_URL: ${{ steps.service_a.outputs.url }}
+        run: |
+          source .venv/bin/activate
+          uv pip install google-cloud-firestore google-cloud-storage google-cloud-bigquery google-genai
+          python3 scripts/bootstrap_byok_project.py \
+            --project-id "${TARGET_PROJECT_ID}" \
+            --region "${TARGET_REGION}" \
+            --bucket "${TARGET_VAULT_BUCKET}" \
+            --orchestrator-url "${SERVICE_A_URL}"

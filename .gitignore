@@ -36,6 +36,8 @@ ui-debug.log*
 .env
 .env.local
 .env.*.local
+.env.byok
+*.env.byok
 !.env.production
 !.env.example
 *service-account*.json
@@ -55,6 +57,7 @@ datasets/**/scratch_*
 # Explicit allowlist for deterministic golden dataset code, metadata & compact (<5MB) fixtures
 !datasets/*.py
 !datasets/manifest.json
+!datasets/showcase_seed_snapshot.json
 !datasets/*/ground_truth.json
 !datasets/*/history_q1_q2.jsonl
 !datasets/*/filing.pdf
