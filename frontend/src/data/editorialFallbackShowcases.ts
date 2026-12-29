@@ -127,6 +127,90 @@ export const EDITORIAL_FALLBACK_SHOWCASES: Record<DatasetKey, AuditReport> = {
         claimed_value_raw: '$28.0M temporary one-off',
         comparison_basis: 'QoQ',
       },
+      {
+        claim_id: 'clm-us-04',
+        speaker_role: 'CEO',
+        verbatim_quote:
+          'Personal Systems net revenue reached 9,380 million dollars this quarter, growing 5.20 percent year-over-year compared to 8,916 million dollars in the prior-year period.',
+        timestamp_mm_ss: '00:08',
+        audio_timestamp_sec: 8,
+        audio_end_sec: 17,
+        vocal_hedging_score: 0.08,
+        acoustic_markers: [],
+        metric_target: 'Personal Systems Net Revenue',
+        claimed_value_raw: '$9,380M (+5.20% YoY vs $8,916M)',
+        comparison_basis: 'YoY',
+      },
+    ],
+    verified_proofs: [
+      {
+        card_id: 'vproof-us-psrev-01',
+        headline:
+          'CEO Personal Systems Revenue figure ($9,380M, +5.20% YoY) matches Segment Disaggregation Table on Page 6.',
+        metric_name: 'Personal Systems Net Revenue',
+        audio_claim: {
+          claim_id: 'clm-us-04',
+          speaker_role: 'CEO',
+          verbatim_quote:
+            'Personal Systems net revenue reached 9,380 million dollars this quarter, growing 5.20 percent year-over-year compared to 8,916 million dollars in the prior-year period.',
+          timestamp_mm_ss: '00:08',
+          audio_timestamp_sec: 8,
+          audio_end_sec: 17,
+          vocal_hedging_score: 0.08,
+          acoustic_markers: [],
+          metric_target: 'Personal Systems Net Revenue',
+          claimed_value_raw: '$9,380M (+5.20% YoY vs $8,916M)',
+          comparison_basis: 'YoY',
+        },
+        filing_reality: {
+          metric_id: 'met-us-psrev-01',
+          metric_name: 'Personal Systems Net Revenue',
+          statement_or_table: 'Note 4 — Segment Disaggregation of Net Revenue',
+          page_number: 6,
+          current_period_value: '9380.00',
+          prior_period_value: '8916.00',
+          comparison_basis: 'YoY',
+          unit: 'USD_MILLIONS',
+          accounting_standard: 'US-GAAP',
+          footnote_ref: 'Note 4 — Commercial & Consumer Personal Systems Revenue',
+          footnote_disclosure_risk: null,
+        },
+        verified_math: {
+          pair_id: 'pair-us-psrev-01',
+          claim_id: 'clm-us-04',
+          metric_id: 'met-us-psrev-01',
+          metric_name: 'Personal Systems Net Revenue',
+          computed_pct_delta: '5.20',
+          computed_bps_delta: 520,
+          forensic_ratios: {
+            yoy_pct_growth: '+5.20%',
+            claim_to_filing_gap_bps: '0 bps',
+          },
+          discrepancy_detected: false,
+          materiality_summary:
+            'Spoken Personal Systems net revenue ($9,380.00M, +5.20% YoY) reconciles to the exact cent with Form 10-Q Note 4 on Page 6.',
+          python_code_executed:
+            "from decimal import Decimal, ROUND_HALF_UP\ncurr = Decimal('9380.00')\nprior = Decimal('8916.00')\npct = ((curr - prior) / prior * Decimal('100')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\nbps = int((pct * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nprint({'current_musd': str(curr), 'prior_musd': str(prior), 'pct_delta': str(pct), 'bps_delta': bps})",
+          sandbox_stdout:
+            "{'current_musd': '9380.00', 'prior_musd': '8916.00', 'pct_delta': '5.20', 'bps_delta': 520}",
+          sha256_proof_hash:
+            '2514d18a75859a9ff0fd90607b4ad1e18836a001d7beaf7e6b2fcc589cb728f7',
+        },
+        historical_drift: [
+          {
+            prior_period: 'Q2 FY2026',
+            speaker_or_section: 'Note 4 Segment Reporting · p. 6',
+            prior_quote:
+              'Personal Systems segment revenue recognized on consistent US-GAAP transfer-of-control basis.',
+            prior_reported_value: 9120.0,
+            unit: 'USD_MILLIONS',
+            cosine_similarity: 0.94,
+            drift_classification: 'CONSISTENT',
+          },
+        ],
+        forensic_analysis:
+          'Spoken Personal Systems net revenue of $9,380.00M (+5.20% YoY vs $8,916.00M prior period) reconciles with zero variance against Form 10-Q Page 6 segment disclosures and Service B Python Decimal SHA-256 verification.',
+      },
     ],
     discrepancy_cards: [
       {
@@ -378,6 +462,89 @@ export const EDITORIAL_FALLBACK_SHOWCASES: Record<DatasetKey, AuditReport> = {
         claimed_value_raw: '+95 bps YoY (24.6%)',
         comparison_basis: 'YoY',
       },
+      {
+        claim_id: 'clm-in-02',
+        speaker_role: 'CFO',
+        verbatim_quote:
+          'Trailing twelve-month voluntary attrition in IT services improved to 12.3 percent this quarter, down 140 basis points year-on-year from 13.7 percent, with total headcount at 337,034.',
+        timestamp_mm_ss: '01:03',
+        audio_timestamp_sec: 63,
+        audio_end_sec: 80,
+        vocal_hedging_score: 0.08,
+        acoustic_markers: [],
+        metric_target: 'Voluntary Attrition (TTM) & Headcount',
+        claimed_value_raw: '12.3% (-140 bps YoY vs 13.7%); headcount 337,034',
+        comparison_basis: 'YoY',
+      },
+    ],
+    verified_proofs: [
+      {
+        card_id: 'vproof-in-attr-01',
+        headline:
+          'CFO IT Services Attrition & Headcount figure (12.3%, -140 bps YoY) matches Reg 33 Fact Sheet on Page 2.',
+        metric_name: 'IT Services Voluntary Attrition (TTM %)',
+        audio_claim: {
+          claim_id: 'clm-in-02',
+          speaker_role: 'CFO',
+          verbatim_quote:
+            'Trailing twelve-month voluntary attrition in IT services improved to 12.3 percent this quarter, down 140 basis points year-on-year from 13.7 percent, with total headcount at 337,034.',
+          timestamp_mm_ss: '01:03',
+          audio_timestamp_sec: 63,
+          audio_end_sec: 80,
+          vocal_hedging_score: 0.08,
+          acoustic_markers: [],
+          metric_target: 'Voluntary Attrition (TTM) & Headcount',
+          claimed_value_raw: '12.3% (-140 bps YoY vs 13.7%); headcount 337,034',
+          comparison_basis: 'YoY',
+        },
+        filing_reality: {
+          metric_id: 'met-in-attr-01',
+          metric_name: 'IT Services Voluntary Attrition (TTM %)',
+          statement_or_table: 'SEBI Reg 33 Operating Metrics Annexure',
+          page_number: 2,
+          current_period_value: '12.30',
+          prior_period_value: '13.70',
+          comparison_basis: 'YoY',
+          unit: 'PCT',
+          accounting_standard: 'Ind-AS',
+          footnote_ref: 'Operating Annexure — Total Headcount 337,034 & Large Deal TCV',
+          footnote_disclosure_risk: null,
+        },
+        verified_math: {
+          pair_id: 'pair-in-attr-01',
+          claim_id: 'clm-in-02',
+          metric_id: 'met-in-attr-01',
+          metric_name: 'IT Services Voluntary Attrition (TTM %)',
+          computed_pct_delta: '-10.22',
+          computed_bps_delta: -140,
+          forensic_ratios: {
+            attrition_bps_change: '-140 bps',
+            verified_headcount: '337,034',
+          },
+          discrepancy_detected: false,
+          materiality_summary:
+            'Spoken TTM voluntary attrition (12.30% vs 13.70% prior year, -140 bps YoY) matches SEBI Reg 33 Annexure on Page 2.',
+          python_code_executed:
+            "from decimal import Decimal, ROUND_HALF_UP\ncurr = Decimal('12.30')\nprior = Decimal('13.70')\nbps = int(((curr - prior) * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\npct = ((curr - prior) / prior * Decimal('100')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\nprint({'current_pct': str(curr), 'prior_pct': str(prior), 'bps_delta': bps, 'pct_delta': str(pct)})",
+          sandbox_stdout:
+            "{'current_pct': '12.30', 'prior_pct': '13.70', 'bps_delta': -140, 'pct_delta': '-10.22'}",
+          sha256_proof_hash:
+            'd45e99ccf25ad2ef20e85ed85a44ce70cc0f39178a2bfd00fa8fad1094d3d575',
+        },
+        historical_drift: [
+          {
+            prior_period: 'Q2 FY2026',
+            speaker_or_section: 'Reg 33 Operating Metrics · p. 2',
+            prior_quote: 'Trailing twelve-month IT services voluntary attrition stood at 12.9%.',
+            prior_reported_value: 12.9,
+            unit: '%',
+            cosine_similarity: 0.95,
+            drift_classification: 'CONSISTENT',
+          },
+        ],
+        forensic_analysis:
+          'Management accurately reported trailing 12-month voluntary attrition at 12.30% (-140 bps YoY from 13.70%) alongside 337,034 headcount, matching SEBI Reg 33 Operating Annexure Page 2 with zero discrepancy.',
+      },
     ],
     discrepancy_cards: [
       {
@@ -541,6 +708,90 @@ export const EDITORIAL_FALLBACK_SHOWCASES: Record<DatasetKey, AuditReport> = {
         metric_target: 'Restated Days Sales Outstanding (DSO)',
         claimed_value_raw: '~68 days steady DSO',
         comparison_basis: 'Restated_DRHP',
+      },
+      {
+        claim_id: 'clm-drhp-02',
+        speaker_role: 'CEO',
+        verbatim_quote:
+          'Restated consolidated revenue from operations reached 3,300 crore rupees in fiscal 26, representing 19.33 percent year-on-year growth over 2,765.40 crore rupees in fiscal 25.',
+        timestamp_mm_ss: '00:08',
+        audio_timestamp_sec: 8,
+        audio_end_sec: 21,
+        vocal_hedging_score: 0.09,
+        acoustic_markers: [],
+        metric_target: 'Restated Revenue from Operations',
+        claimed_value_raw: '₹3,300.00 Cr (+19.33% YoY vs ₹2,765.40 Cr)',
+        comparison_basis: 'Restated_DRHP',
+      },
+    ],
+    verified_proofs: [
+      {
+        card_id: 'vproof-drhp-rev-01',
+        headline:
+          'CEO Restated Revenue figure (₹3,300.00 Cr, +19.33% YoY) matches Restated Statement of Profit & Loss on Page 4.',
+        metric_name: 'Restated Revenue from Operations',
+        audio_claim: {
+          claim_id: 'clm-drhp-02',
+          speaker_role: 'CEO',
+          verbatim_quote:
+            'Restated consolidated revenue from operations reached 3,300 crore rupees in fiscal 26, representing 19.33 percent year-on-year growth over 2,765.40 crore rupees in fiscal 25.',
+          timestamp_mm_ss: '00:08',
+          audio_timestamp_sec: 8,
+          audio_end_sec: 21,
+          vocal_hedging_score: 0.09,
+          acoustic_markers: [],
+          metric_target: 'Restated Revenue from Operations',
+          claimed_value_raw: '₹3,300.00 Cr (+19.33% YoY vs ₹2,765.40 Cr)',
+          comparison_basis: 'Restated_DRHP',
+        },
+        filing_reality: {
+          metric_id: 'met-drhp-rev-01',
+          metric_name: 'Restated Revenue from Operations',
+          statement_or_table: 'Annexure II — Restated Consolidated Statement of Profit and Loss',
+          page_number: 4,
+          current_period_value: '3300.00',
+          prior_period_value: '2765.40',
+          comparison_basis: 'Restated_DRHP',
+          unit: 'INR_CRORES',
+          accounting_standard: 'Ind-AS',
+          footnote_ref: 'Annexure II — Enterprise AI & Analytics Revenue Recognition',
+          footnote_disclosure_risk: null,
+        },
+        verified_math: {
+          pair_id: 'pair-drhp-rev-01',
+          claim_id: 'clm-drhp-02',
+          metric_id: 'met-drhp-rev-01',
+          metric_name: 'Restated Revenue from Operations',
+          computed_pct_delta: '19.33',
+          computed_bps_delta: 1933,
+          forensic_ratios: {
+            restated_yoy_growth: '+19.33%',
+            claim_to_drhp_gap_bps: '0 bps',
+          },
+          discrepancy_detected: false,
+          materiality_summary:
+            'Spoken FY26 restated revenue (₹3,300.00 Cr vs ₹2,765.40 Cr in FY25, +19.33% YoY) matches DRHP Annexure II on Page 4.',
+          python_code_executed:
+            "from decimal import Decimal, ROUND_HALF_UP\ncurr = Decimal('3300.00')\nprior = Decimal('2765.40')\npct = ((curr - prior) / prior * Decimal('100')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\nbps = int((pct * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))\nprint({'current_cr': str(curr), 'prior_cr': str(prior), 'pct_delta': str(pct), 'bps_delta': bps})",
+          sandbox_stdout:
+            "{'current_cr': '3300.00', 'prior_cr': '2765.40', 'pct_delta': '19.33', 'bps_delta': 1933}",
+          sha256_proof_hash:
+            '79514ffb1fdd07804b8570067d0c7b2395fe8a1b94076664feeca3b83fafcdd6',
+        },
+        historical_drift: [
+          {
+            prior_period: 'FY2025 Restated',
+            speaker_or_section: 'DRHP Annexure II · p. 4',
+            prior_quote:
+              'Restated revenue from operations grew from ₹2,196.30 Cr in FY24 to ₹2,765.40 Cr in FY25.',
+            prior_reported_value: 2765.4,
+            unit: 'INR_CRORES',
+            cosine_similarity: 0.96,
+            drift_classification: 'CONSISTENT',
+          },
+        ],
+        forensic_analysis:
+          'Top-line restated consolidated revenue of ₹3,300.00 Cr (+19.33% YoY vs ₹2,765.40 Cr in FY25) reconciles cleanly with DRHP Annexure II Page 4 and Service B Python Decimal SHA-256 verification.',
       },
     ],
     discrepancy_cards: [
