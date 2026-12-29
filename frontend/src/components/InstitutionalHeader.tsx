@@ -220,10 +220,26 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   };
 
   const handleFetchSecEdgar = async () => {
+    const targetTicker = (ticker.trim() || 'HPQ').toUpperCase();
+    // Immediately clear stale attached files from any prior company before network await
+    setPdfFile(null);
+    if (pdfInputRef.current) {
+      pdfInputRef.current.value = '';
+    }
+    setAudioFile((prevAudio) => {
+      if (!prevAudio) return null;
+      if (prevAudio.name.toUpperCase().startsWith(`${targetTicker}_`)) {
+        return prevAudio;
+      }
+      if (audioInputRef.current) {
+        audioInputRef.current.value = '';
+      }
+      return null;
+    });
+    setUseLiveSecFeed(true);
     setIsFetchingSecFeed(true);
     setSecFeedError(null);
     try {
-      const targetTicker = ticker.trim() || 'HPQ';
       const fetched = await lookupSecEdgarFiling(targetTicker);
       setSecFeedPreview(fetched);
       setModalDataset('US_10Q');
@@ -232,11 +248,6 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
       setFiscalPeriod(fetched.fiscalPeriodLabel);
       setUseLiveSecFeed(true);
 
-      // Clear any stale attached PDF/Audio from a previous company so files never cross-contaminate
-      setPdfFile(null);
-      if (pdfInputRef.current) {
-        pdfInputRef.current.value = '';
-      }
       const upperFetched = fetched.ticker.trim().toUpperCase();
       setAudioFile((prevAudio) => {
         if (!prevAudio) return null;
