@@ -506,39 +506,15 @@ def _measure_horizontal_overflow_px(page: Any) -> dict[str, Any]:
     return result
 
 
-def _set_halo_theme(page: Any, theme_key: str) -> None:
-    menu_btn = page.locator('[data-testid="audit-details-menu-btn"]').first
-    preset_btn = page.locator(f'[data-testid="halo-preset-{theme_key}"]').first
-    if not preset_btn.is_visible():
-        menu_btn.click()
-        preset_btn.wait_for(state="visible", timeout=4_000)
-    preset_btn.click()
-    # Close popover if still open so underlying surface is unobstructed
-    popover = page.locator('.details-popover[role="dialog"]')
-    if popover.count() > 0 and popover.first.is_visible():
-        menu_btn.click()
-
-    # Wait until haloTheme attribute and computed background-color settle (eliminating CSS fade races)
-    page.wait_for_function(
-        """(expectedTheme) => {
-          if ((document.body.dataset.haloTheme || '') !== expectedTheme) return false;
-          const root = document.querySelector('[data-testid="editorial-sheet-root"]') || document.body;
-          const bg = getComputedStyle(root).backgroundColor || '';
-          const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
-          if (!m) return false;
-          const r = Number(m[1]);
-          return expectedTheme === 'G3' ? r < 50 : r > 210;
-        }""",
-        arg=theme_key,
-        timeout=5_000,
-    )
-    bg_first = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
-    page.wait_for_timeout(100)
-    bg_second = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
-    if bg_first != bg_second:
-        page.wait_for_timeout(250)
+def _assert_g1_porcelain_invariants(page: Any) -> None:
     active_theme = page.evaluate("() => document.body.dataset.haloTheme || ''")
-    assert active_theme == theme_key, f"Expected haloTheme={theme_key}, got {active_theme!r}"
+    assert active_theme == "G1", f"Expected permanently finalized haloTheme='G1', got {active_theme!r}"
+    body_bg = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+    assert body_bg == "rgb(246, 244, 239)", f"Expected G1 Porcelain canvas, got {body_bg!r}"
+    assert page.locator('[data-testid="toggle-halo-theme"]').count() == 0
+    assert page.locator('[data-testid^="halo-preset-"]').count() == 0
+    assert page.locator('.masthead-bar [data-testid="density-comfortable"]').count() == 0
+    assert page.locator('.masthead-bar [data-testid="density-compact"]').count() == 0
 
 
 def _fulfill_newsroom_and_wizard_routes(
@@ -792,7 +768,7 @@ def _fulfill_newsroom_and_wizard_routes(
 
 @pytest.mark.e2e_ui
 def test_newsroom_wire_company_brief_and_grill_me_wizard_playwright_e2e() -> None:
-    """Verify Newsroom Wire, CompanyFilingBriefView, GrillMeIntakeWizard, G1/G2/G3 WCAG & 375px."""
+    """Verify Welcome Landing, Newsroom Wire, CompanyFilingBriefView, GrillMeIntakeWizard, G1 WCAG & 375px."""
     playwright_sync = pytest.importorskip(
         "playwright.sync_api",
         reason="Install playwright (`uv pip install playwright && playwright install chromium`).",
@@ -880,8 +856,17 @@ def test_newsroom_wire_company_brief_and_grill_me_wizard_playwright_e2e() -> Non
             page.add_style_tag(content="*, *::before, *::after { transition-duration: 0s !important; }")
 
             # ------------------------------------------------------------------
-            # 1. Newsroom Edition & Live Wire (`LiveFilingsFeedLanding`)
+            # 1. Welcome Landing Hero + Newsroom Edition (`LiveFilingsFeedLanding`)
             # ------------------------------------------------------------------
+            _assert_g1_porcelain_invariants(page)
+
+            welcome_hero = page.locator('[data-testid="welcome-landing-hero"]')
+            welcome_hero.wait_for(state="visible", timeout=10_000)
+            assert "Verify every spoken earnings claim against the official filing." in (
+                welcome_hero.inner_text()
+            )
+            assert page.locator('[data-testid="discrepancy-card-0"]').count() == 0
+
             hub = page.locator('[data-testid="live-filings-feed-hub"]')
             hub.wait_for(state="visible", timeout=10_000)
 
@@ -952,14 +937,26 @@ def test_newsroom_wire_company_brief_and_grill_me_wizard_playwright_e2e() -> Non
                 f"Expected focus restored to feed-auto-analyze-0 after Escape, got {restored_tid!r}"
             )
 
-            # WCAG contrast across G1, G2, G3 on Newsroom Wire
-            for theme in ("G1", "G2", "G3"):
-                _set_halo_theme(page, theme)
-                newsroom_contrast_issues = page.evaluate(WCAG_SCAN_JS)
-                assert newsroom_contrast_issues == [], (
-                    f"Newsroom WCAG contrast issues in {theme}: {newsroom_contrast_issues}"
-                )
-            _set_halo_theme(page, "G1")
+            # WCAG contrast in permanently finalized G1 Porcelain across Welcome Landing + Newsroom Wire
+            _assert_g1_porcelain_invariants(page)
+            newsroom_contrast_issues = page.evaluate(WCAG_SCAN_JS)
+            assert newsroom_contrast_issues == [], (
+                f"Welcome Landing & Newsroom WCAG contrast issues in G1: {newsroom_contrast_issues}"
+            )
+
+            # Verify Polished Add Company Modal studio intake dropcards & G1 WCAG contrast
+            page.locator('[data-testid="welcome-add-company-btn"]').click()
+            add_modal = page.locator('.modal-backdrop[role="dialog"]')
+            add_modal.first.wait_for(state="visible", timeout=5_000)
+            assert page.locator(".ev2-upload-dropcard").count() >= 2
+            assert page.locator("#upload-pdf-input").count() == 1
+            assert page.locator("#upload-audio-input").count() == 1
+            add_modal_contrast = page.evaluate(WCAG_SCAN_JS)
+            assert add_modal_contrast == [], (
+                f"Polished Add Company Modal WCAG contrast issues in G1: {add_modal_contrast}"
+            )
+            page.keyboard.press("Escape")
+            playwright_sync.expect(add_modal.first).to_be_hidden(timeout=4_000)
 
             # Mobile 375x812 overflow check on Newsroom Wire
             page.set_viewport_size({"width": 375, "height": 812})
@@ -987,6 +984,11 @@ def test_newsroom_wire_company_brief_and_grill_me_wizard_playwright_e2e() -> Non
             brief_text = brief_view.inner_text()
             assert "NVIDIA" in brief_text.upper()
             assert "Key Numbers in Latest Filing" in brief_text
+
+            brief_contrast_issues = page.evaluate(WCAG_SCAN_JS)
+            assert brief_contrast_issues == [], (
+                f"CompanyFilingBriefView WCAG contrast issues in G1: {brief_contrast_issues}"
+            )
 
             # Mobile 375x812 overflow check on CompanyFilingBriefView
             page.set_viewport_size({"width": 375, "height": 812})
@@ -1034,21 +1036,18 @@ def test_newsroom_wire_company_brief_and_grill_me_wizard_playwright_e2e() -> Non
             assert brief_auto_btn.is_enabled()
 
             # ------------------------------------------------------------------
-            # 4. Themes (`G1`, `G2`, `G3`) Contrast & `375x812` Overflow on Wizard + Launch
+            # 4. G1 Porcelain WCAG Contrast & `375x812` Overflow on Wizard + Launch
             # ------------------------------------------------------------------
-            for theme in ("G1", "G2", "G3"):
-                _set_halo_theme(page, theme)
-                brief_auto_btn.click()
-                wizard.wait_for(state="visible", timeout=6_000)
-                page.wait_for_timeout(120)
-                wiz_contrast_issues = page.evaluate(WCAG_SCAN_JS)
-                assert wiz_contrast_issues == [], (
-                    f"GrillMeIntakeWizard WCAG contrast issues in {theme}: {wiz_contrast_issues}"
-                )
-                page.keyboard.press("Escape")
-                playwright_sync.expect(wizard).to_be_hidden(timeout=4_000)
-
-            _set_halo_theme(page, "G1")
+            _assert_g1_porcelain_invariants(page)
+            brief_auto_btn.click()
+            wizard.wait_for(state="visible", timeout=6_000)
+            page.wait_for_timeout(120)
+            wiz_contrast_issues = page.evaluate(WCAG_SCAN_JS)
+            assert wiz_contrast_issues == [], (
+                f"GrillMeIntakeWizard WCAG contrast issues in G1: {wiz_contrast_issues}"
+            )
+            page.keyboard.press("Escape")
+            playwright_sync.expect(wizard).to_be_hidden(timeout=4_000)
 
             # Re-open wizard, verify 375x812 mobile zero-overflow, then launch full analysis
             brief_auto_btn.click()

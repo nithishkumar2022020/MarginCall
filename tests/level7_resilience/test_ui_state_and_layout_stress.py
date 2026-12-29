@@ -323,10 +323,13 @@ def test_pdf_viewer_density_and_responsive_css_contracts() -> None:
     assert "Math.max(1, jumpTarget.page || 1)" in pdf_tsx
     assert "Number.isFinite(parsed) && parsed >= 1" in pdf_tsx
 
-    # Density mode contract
+    # Density & finalized G1 Porcelain contract (Reading Density & Halo picker removed from Settings)
     assert "data-density={density}" in app_tsx
-    assert 'data-testid="density-comfortable"' in header_tsx
-    assert 'data-testid="density-compact"' in header_tsx
+    assert 'data-testid="density-comfortable"' not in header_tsx
+    assert 'data-testid="density-compact"' not in header_tsx
+    assert "Reading Density" not in header_tsx
+    assert 'data-testid="toggle-halo-theme"' not in header_tsx
+    assert "halo-preset-" not in header_tsx
     assert ".theme-paper[data-density='compact']" in css_text
 
     # Multi-viewport responsive media queries
@@ -680,11 +683,18 @@ def test_e2e_zero_console_errors_and_rapid_dataset_tab_thrashing() -> None:
 
 @pytest.mark.e2e_ui
 def test_e2e_boundary_navigation_seek_pdf_clamping_and_proof_drawer_stress() -> None:
-    """Stress every [MM:SS] seek pill, PDF page boundary inputs, SHA-256 drawers, & density toggle."""
+    """Stress every [MM:SS] seek pill, PDF page boundary inputs, SHA-256 drawers, & G1 invariants."""
     with _open_monitored_playwright_page((1440, 960)) as (page, target_url, telemetry):
         page.goto(target_url, wait_until="domcontentloaded", timeout=30_000)
         root = page.locator('[data-testid="editorial-sheet-root"]')
         root.wait_for(state="visible", timeout=15_000)
+
+        welcome_hero = page.locator('[data-testid="welcome-landing-hero"]')
+        welcome_hero.wait_for(state="visible", timeout=10_000)
+        assert welcome_hero.is_visible()
+        assert page.locator('[data-testid="discrepancy-card-0"]').count() == 0
+
+        page.locator('[data-testid="dataset-pill-US_10Q"]').click()
 
         page.wait_for_function(
             "() => { const b = document.querySelector("
@@ -758,12 +768,26 @@ def test_e2e_boundary_navigation_seek_pdf_clamping_and_proof_drawer_stress() -> 
         pdf_form.evaluate("f => f.requestSubmit()")
         assert "#page=1" in page.locator('[data-testid="pdf-active-citation-banner"]').inner_text()
 
-        # 3. Density toggle stress (comfortable <-> compact)
-        compact_btn = page.locator('[data-testid="density-compact"]')
-        comfortable_btn = page.locator('[data-testid="density-comfortable"]')
-        compact_btn.click()
-        assert root.get_attribute("data-density") == "compact"
-        comfortable_btn.click()
+        # 3. Verify permanently finalized G1 Porcelain & Settings cleanup, plus inline card density
+        assert page.evaluate("() => document.body.dataset.haloTheme || ''") == "G1"
+        assert page.locator('[data-testid="toggle-halo-theme"]').count() == 0
+        assert page.locator('[data-testid^="halo-preset-"]').count() == 0
+
+        page.locator('[data-testid="audit-details-menu-btn"]').click()
+        popover = page.locator('.details-popover[role="dialog"]')
+        popover.wait_for(state="visible", timeout=4_000)
+        assert "Reading Density" not in popover.inner_text()
+        assert "Halo Atmosphere" not in popover.inner_text()
+        assert popover.locator('[data-testid="density-compact"]').count() == 0
+        assert popover.locator('[data-testid="density-comfortable"]').count() == 0
+        page.keyboard.press("Escape")
+
+        inline_compact = page.locator('.density-inline-switch [data-testid="density-compact"]')
+        inline_comfortable = page.locator('.density-inline-switch [data-testid="density-comfortable"]')
+        if inline_compact.count() > 0:
+            inline_compact.click()
+            assert root.get_attribute("data-density") == "compact"
+            inline_comfortable.click()
         assert root.get_attribute("data-density") == "comfortable"
 
         # 4. Expand & collapse EVERY SandboxProofInspector drawer across all 3 datasets & verify SHA-256
@@ -820,6 +844,11 @@ def test_e2e_multi_viewport_layout_resilience(width: int, height: int, label: st
         root.wait_for(state="visible", timeout=15_000)
         page.wait_for_timeout(150)
 
+        welcome_hero = page.locator('[data-testid="welcome-landing-hero"]')
+        welcome_hero.wait_for(state="visible", timeout=10_000)
+        assert welcome_hero.is_visible(), f"Welcome landing hero not visible at {label}"
+        assert page.locator('[data-testid="discrepancy-card-0"]').count() == 0
+
         metrics = page.evaluate(
             """() => {
                 const iw = window.innerWidth;
@@ -845,17 +874,11 @@ def test_e2e_multi_viewport_layout_resilience(width: int, height: int, label: st
             metrics["innerWidth"]
         )
         assert overflow_px <= 2, (
-            f"Catastrophic horizontal document overflow (+{overflow_px}px) at {label}: {metrics}"
+            f"Catastrophic horizontal document overflow (+{overflow_px}px) on Welcome Landing at {label}: {metrics}"
         )
 
-        # Verify critical interactive controls remain attached, visible, and clickable
-        for testid in (
-            "dataset-pill-SEBI_LODR",
-            "dataset-pill-US_10Q",
-            "density-compact",
-            "density-comfortable",
-            "discrepancy-card-0",
-        ):
+        # Verify dataset pills are visible, switch to SEBI_LODR, and re-verify overflow in Audit Workspace
+        for testid in ("dataset-pill-SEBI_LODR", "dataset-pill-US_10Q"):
             loc = page.locator(f'[data-testid="{testid}"]')
             loc.scroll_into_view_if_needed()
             assert loc.is_visible(), f"Control {testid} not visible at {label}"
@@ -863,6 +886,20 @@ def test_e2e_multi_viewport_layout_resilience(width: int, height: int, label: st
         page.locator('[data-testid="dataset-pill-SEBI_LODR"]').click()
         assert "is-active" in (
             page.locator('[data-testid="dataset-pill-SEBI_LODR"]').get_attribute("class") or ""
+        )
+
+        card0 = page.locator('[data-testid="discrepancy-card-0"]')
+        card0.wait_for(state="visible", timeout=8_000)
+        card0.scroll_into_view_if_needed()
+        assert card0.is_visible(), f"discrepancy-card-0 not visible at {label}"
+
+        audit_overflow_px = int(
+            page.evaluate(
+                "() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth"
+            )
+        )
+        assert audit_overflow_px <= 2, (
+            f"Horizontal overflow (+{audit_overflow_px}px) in Audit Workspace at {label}"
         )
 
         first_proof = page.locator('[data-testid^="proof-drawer-toggle-"]').first
