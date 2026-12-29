@@ -42,6 +42,7 @@ from orchestrator.storage_and_cache import (
 from vericall_shared.hashing import deterministic_id, verify_proof_hash
 from vericall_shared.otel import (
     build_cloud_trace_url,
+    flush_otel,
     get_current_trace_id,
     get_tracer,
     setup_otel,
@@ -697,6 +698,17 @@ async def execute_forensic_audit_pipeline(
 
         stage_history = repo.get_recorded_stage_events(resolved_audit_id)
         model_armor_status: ModelArmorStatus = security_res.status
+        media_base = cfg.ORCHESTRATOR_PUBLIC_URL.strip().rstrip("/")
+        audio_media_url = (
+            f"{media_base}/api/audits/{resolved_audit_id}/media/audio"
+            if media_base
+            else f"/api/audits/{resolved_audit_id}/media/audio"
+        )
+        pdf_media_url = (
+            f"{media_base}/api/audits/{resolved_audit_id}/media/pdf"
+            if media_base
+            else f"/api/audits/{resolved_audit_id}/media/pdf"
+        )
 
         report = AuditReport(
             audit_id=resolved_audit_id,
@@ -708,8 +720,8 @@ async def execute_forensic_audit_pipeline(
             fiscal_period=str(sealed_output["fiscal_period"]),
             executive_credibility_index=int(sealed_output["executive_credibility_index"]),
             executive_summary=str(sealed_output["executive_summary"]),
-            audio_url=f"/api/audits/{resolved_audit_id}/media/audio",
-            pdf_url=f"/api/audits/{resolved_audit_id}/media/pdf",
+            audio_url=audio_media_url,
+            pdf_url=pdf_media_url,
             discrepancy_cards=[
                 DiscrepancyCard.model_validate(c) for c in sealed_output["discrepancy_cards"]
             ],
@@ -724,4 +736,6 @@ async def execute_forensic_audit_pipeline(
         )
 
         saved_report = await repo.save_audit_report(report)
-        return saved_report
+
+    flush_otel(timeout_millis=3000)
+    return saved_report

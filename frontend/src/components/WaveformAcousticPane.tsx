@@ -233,9 +233,31 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
     wsRef.current = ws;
     regionsRef.current = regions;
 
+    let isDisposed = false;
     let fallbackAttempted = false;
 
+    const isAbortError = (err: unknown): boolean => {
+      if (!err) {
+        return false;
+      }
+      const errName =
+        typeof err === 'object' && 'name' in err
+          ? String((err as { name?: unknown }).name ?? '')
+          : '';
+      const errMsg =
+        typeof err === 'object' && 'message' in err
+          ? String((err as { message?: unknown }).message ?? '')
+          : String(err);
+      return (
+        errName === 'AbortError' ||
+        /signal is aborted|aborted a request|user aborted|abort/i.test(errMsg)
+      );
+    };
+
     ws.on('ready', (dur) => {
+      if (isDisposed) {
+        return;
+      }
       setDuration(dur);
       setIsReady(true);
       ws.setPlaybackRate(playbackRate);
@@ -253,20 +275,44 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
       }
     });
 
-    ws.on('timeupdate', (time) => setCurrentTime(time));
-    ws.on('play', () => setIsPlaying(true));
-    ws.on('pause', () => setIsPlaying(false));
-    ws.on('finish', () => setIsPlaying(false));
+    ws.on('timeupdate', (time) => {
+      if (!isDisposed) {
+        setCurrentTime(time);
+      }
+    });
+    ws.on('play', () => {
+      if (!isDisposed) {
+        setIsPlaying(true);
+      }
+    });
+    ws.on('pause', () => {
+      if (!isDisposed) {
+        setIsPlaying(false);
+      }
+    });
+    ws.on('finish', () => {
+      if (!isDisposed) {
+        setIsPlaying(false);
+      }
+    });
 
-    ws.on('error', () => {
+    ws.on('error', (err) => {
+      if (isDisposed || isAbortError(err)) {
+        return;
+      }
       if (!fallbackAttempted) {
         fallbackAttempted = true;
         const synthetic = buildSilentWavDataUrl(estimatedDuration);
-        void ws.load(synthetic.url, [synthetic.peaks], estimatedDuration);
+        void ws
+          .load(synthetic.url, [synthetic.peaks], estimatedDuration)
+          .catch(() => undefined);
       }
     });
 
     regions.on('region-clicked', (region, e) => {
+      if (isDisposed) {
+        return;
+      }
       e.stopPropagation();
       ws.setTime(region.start);
       setCurrentTime(region.start);
@@ -282,12 +328,22 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
       }
     });
 
-    void ws.load(resolvedAudioUrl);
+    void ws.load(resolvedAudioUrl).catch(() => undefined);
 
     return () => {
-      ws.destroy();
+      isDisposed = true;
       wsRef.current = null;
       regionsRef.current = null;
+      try {
+        ws.unAll();
+      } catch {
+        // Ignore listener teardown errors
+      }
+      try {
+        ws.destroy();
+      } catch {
+        // Ignore WaveSurfer abort errors on rapid tab switching
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedAudioUrl, report.audit_id]);
@@ -318,7 +374,7 @@ export const WaveformAcousticPane: React.FC<WaveformAcousticPaneProps> = ({
 
   const handleTogglePlay = () => {
     if (wsRef.current && isReady) {
-      void wsRef.current.playPause();
+      void wsRef.current.playPause().catch(() => undefined);
     }
   };
 

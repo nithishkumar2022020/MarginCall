@@ -19,6 +19,7 @@ from google.genai import types
 from orchestrator.auth import GoogleIdTokenAuth
 from orchestrator.config import Settings, get_settings
 from vericall_shared.hashing import compute_proof_hash, deterministic_id, verify_proof_hash
+from vericall_shared.otel import get_tracer
 from vericall_shared.schemas import (
     AudioClaim,
     AudioExtractionResult,
@@ -629,80 +630,102 @@ async def invoke_service_b_math_verifier(
        and merges ``VerifiedMath`` items back in exact input order.
     3. Cryptographically verifies every ``sha256_proof_hash`` via ``verify_proof_hash``.
     """
-    if not batch_input.pairs:
-        return VerifiedMathBatch(results=[], verifier_service_identity="vericall-math-verifier")
-
     cfg = settings or get_settings()
     base_url = cfg.SERVICE_B_URL.rstrip("/")
     a2a_endpoint = f"{base_url}/a2a/math_verifier"
     card_url = f"{a2a_endpoint}{AGENT_CARD_WELL_KNOWN_PATH}"
 
-    owns_client = http_client is None
-    auth = GoogleIdTokenAuth(base_url)
-    client = http_client or httpx.AsyncClient(auth=auth, timeout=A2A_SHARD_TIMEOUT_SEC)
+    tracer = get_tracer("vericall.a2a_client")
+    with tracer.start_as_current_span("a2a.math_verifier.invoke") as span:
+        span.set_attribute("service.name", cfg.SERVICE_NAME)
+        span.set_attribute("a2a.pairs_count", len(batch_input.pairs))
 
-    try:
-        card_available = False
-        card_host_reachable = False
+        if not batch_input.pairs:
+            if (
+                base_url.lower().startswith("https://")
+                and not cfg.VERICALL_USE_MEMORY_STORE
+                and not cfg.ADK_EVAL_MODE
+            ):
+                owns_probe = http_client is None
+                probe_client = http_client or httpx.AsyncClient(
+                    auth=GoogleIdTokenAuth(base_url),
+                    timeout=15.0,
+                )
+                try:
+                    await probe_client.get(card_url, timeout=15.0)
+                except Exception as exc:
+                    logger.debug("Empty-batch Service B AgentCard trace handshake skipped: %s", exc)
+                finally:
+                    if owns_probe:
+                        await probe_client.aclose()
+            return VerifiedMathBatch(results=[], verifier_service_identity="vericall-math-verifier")
+
+        owns_client = http_client is None
+        auth = GoogleIdTokenAuth(base_url)
+        client = http_client or httpx.AsyncClient(auth=auth, timeout=A2A_SHARD_TIMEOUT_SEC)
+
         try:
-            card_resp = await client.get(card_url, timeout=15.0)
-            if card_resp.status_code == 200:
-                card_available = True
-                card_data = card_resp.json()
-                declared_url = str(card_data.get("url") or "") if isinstance(card_data, dict) else ""
-                card_host_reachable = not (
-                    any(h in declared_url for h in ("0.0.0.0", "127.0.0.1", "localhost"))
-                    and not any(h in base_url for h in ("0.0.0.0", "127.0.0.1", "localhost"))
+            card_available = False
+            card_host_reachable = False
+            try:
+                card_resp = await client.get(card_url, timeout=15.0)
+                if card_resp.status_code == 200:
+                    card_available = True
+                    card_data = card_resp.json()
+                    declared_url = str(card_data.get("url") or "") if isinstance(card_data, dict) else ""
+                    card_host_reachable = not (
+                        any(h in declared_url for h in ("0.0.0.0", "127.0.0.1", "localhost"))
+                        and not any(h in base_url for h in ("0.0.0.0", "127.0.0.1", "localhost"))
+                    )
+            except Exception as exc:
+                logger.debug("AgentCard probe skipped; using JSON-RPC / fast-path: %s", exc)
+
+            pair_chunks = [
+                batch_input.pairs[i : i + MAX_PAIRS_PER_A2A_SHARD]
+                for i in range(0, len(batch_input.pairs), MAX_PAIRS_PER_A2A_SHARD)
+            ]
+
+            semaphore = asyncio.Semaphore(MAX_CONCURRENT_A2A_SHARDS)
+
+            async def _bounded_shard_call(
+                idx: int, chunk: list[MathVerificationPairInput]
+            ) -> VerifiedMathBatch:
+                shard_req = MathVerificationBatchInput(
+                    audit_id=batch_input.audit_id,
+                    pairs=chunk,
                 )
-        except Exception as exc:
-            logger.debug("AgentCard probe skipped; using JSON-RPC / fast-path: %s", exc)
+                async with semaphore:
+                    return await _invoke_service_b_single_shard(
+                        shard_req,
+                        shard_index=idx,
+                        base_url=base_url,
+                        a2a_endpoint=a2a_endpoint,
+                        card_url=card_url,
+                        card_available=card_available,
+                        card_host_reachable=card_host_reachable,
+                        client=client,
+                        allow_local_fallback=allow_local_fallback,
+                    )
 
-        pair_chunks = [
-            batch_input.pairs[i : i + MAX_PAIRS_PER_A2A_SHARD]
-            for i in range(0, len(batch_input.pairs), MAX_PAIRS_PER_A2A_SHARD)
-        ]
+            if len(pair_chunks) == 1:
+                single_res = await _bounded_shard_call(0, pair_chunks[0])
+                return single_res
 
-        semaphore = asyncio.Semaphore(MAX_CONCURRENT_A2A_SHARDS)
-
-        async def _bounded_shard_call(
-            idx: int, chunk: list[MathVerificationPairInput]
-        ) -> VerifiedMathBatch:
-            shard_req = MathVerificationBatchInput(
-                audit_id=batch_input.audit_id,
-                pairs=chunk,
+            shard_batches = await asyncio.gather(
+                *(_bounded_shard_call(idx, chunk) for idx, chunk in enumerate(pair_chunks))
             )
-            async with semaphore:
-                return await _invoke_service_b_single_shard(
-                    shard_req,
-                    shard_index=idx,
-                    base_url=base_url,
-                    a2a_endpoint=a2a_endpoint,
-                    card_url=card_url,
-                    card_available=card_available,
-                    card_host_reachable=card_host_reachable,
-                    client=client,
-                    allow_local_fallback=allow_local_fallback,
-                )
 
-        if len(pair_chunks) == 1:
-            single_res = await _bounded_shard_call(0, pair_chunks[0])
-            return single_res
+            merged_results: list[VerifiedMath] = []
+            verifier_id = "vericall-math-verifier"
+            for sb in shard_batches:
+                merged_results.extend(sb.results)
+                if sb.verifier_service_identity:
+                    verifier_id = sb.verifier_service_identity
 
-        shard_batches = await asyncio.gather(
-            *(_bounded_shard_call(idx, chunk) for idx, chunk in enumerate(pair_chunks))
-        )
-
-        merged_results: list[VerifiedMath] = []
-        verifier_id = "vericall-math-verifier"
-        for sb in shard_batches:
-            merged_results.extend(sb.results)
-            if sb.verifier_service_identity:
-                verifier_id = sb.verifier_service_identity
-
-        return VerifiedMathBatch(
-            results=merged_results,
-            verifier_service_identity=verifier_id,
-        )
-    finally:
-        if owns_client:
-            await client.aclose()
+            return VerifiedMathBatch(
+                results=merged_results,
+                verifier_service_identity=verifier_id,
+            )
+        finally:
+            if owns_client:
+                await client.aclose()
