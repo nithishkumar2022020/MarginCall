@@ -99,11 +99,13 @@ def load_and_validate_showcase_snapshot(
     target_bucket: str,
     target_project_id: str,
     orchestrator_url: str = "",
+    datasets_dir: Path | None = None,
 ) -> list[tuple[AuditReport, dict[str, Any]]]:
     """Load `showcase_seed_snapshot.json`, rewrite target URIs, and validate schemas & SHA-256."""
     if not snapshot_path.is_file():
         raise FileNotFoundError(f"Showcase snapshot file not found: {snapshot_path}")
 
+    effective_datasets_dir = datasets_dir or snapshot_path.parent
     raw_items = json.loads(snapshot_path.read_text(encoding="utf-8"))
     if not isinstance(raw_items, list) or not raw_items:
         raise ValueError(f"Expected non-empty JSON array in {snapshot_path}")
@@ -129,9 +131,17 @@ def load_and_validate_showcase_snapshot(
                     f"SHA-256 non-repudiation mismatch in {report.audit_id} card {card.card_id}"
                 )
 
+        showcase_dir = effective_datasets_dir / "showcase_media" / report.audit_id
+        has_showcase_mp3 = (showcase_dir / "filing.pdf").is_file() and (
+            showcase_dir / "audio.mp3"
+        ).is_file()
+        audio_object_ext = "mp3" if has_showcase_mp3 else "wav"
+
         firestore_doc = report.model_dump(mode="json")
         firestore_doc["gcs_pdf_uri"] = f"gs://{target_bucket}/audits/{report.audit_id}/filing.pdf"
-        firestore_doc["gcs_audio_uri"] = f"gs://{target_bucket}/audits/{report.audit_id}/audio.wav"
+        firestore_doc["gcs_audio_uri"] = (
+            f"gs://{target_bucket}/audits/{report.audit_id}/audio.{audio_object_ext}"
+        )
         validated.append((report, firestore_doc))
 
     return validated
@@ -147,18 +157,30 @@ def collect_showcase_media_uploads(
         folder_name = DATASET_FOLDER_BY_KEY.get(report.dataset_key)
         if not folder_name:
             raise ValueError(f"Unsupported dataset_key in snapshot: {report.dataset_key}")
-        bundle_dir = datasets_dir / folder_name
-        pdf_path = bundle_dir / "filing.pdf"
-        audio_path = bundle_dir / "audio.wav"
-        if not pdf_path.is_file():
-            raise FileNotFoundError(f"Missing showcase PDF fixture: {pdf_path}")
-        if not audio_path.is_file():
-            raise FileNotFoundError(f"Missing showcase WAV fixture: {audio_path}")
 
-        uploads.append((pdf_path, f"audits/{report.audit_id}/filing.pdf", "application/pdf"))
-        uploads.append((audio_path, f"audits/{report.audit_id}/audio.wav", "audio/wav"))
-        uploads.append((pdf_path, f"datasets/{folder_name}/filing.pdf", "application/pdf"))
-        uploads.append((audio_path, f"datasets/{folder_name}/audio.wav", "audio/wav"))
+        showcase_dir = datasets_dir / "showcase_media" / report.audit_id
+        showcase_pdf = showcase_dir / "filing.pdf"
+        showcase_mp3 = showcase_dir / "audio.mp3"
+
+        bundle_dir = datasets_dir / folder_name
+        bundle_pdf = bundle_dir / "filing.pdf"
+        bundle_wav = bundle_dir / "audio.wav"
+
+        if showcase_pdf.is_file() and showcase_mp3.is_file():
+            uploads.append((showcase_pdf, f"audits/{report.audit_id}/filing.pdf", "application/pdf"))
+            uploads.append((showcase_mp3, f"audits/{report.audit_id}/audio.mp3", "audio/mpeg"))
+        else:
+            if not bundle_pdf.is_file():
+                raise FileNotFoundError(f"Missing showcase PDF fixture: {bundle_pdf}")
+            if not bundle_wav.is_file():
+                raise FileNotFoundError(f"Missing showcase WAV fixture: {bundle_wav}")
+            uploads.append((bundle_pdf, f"audits/{report.audit_id}/filing.pdf", "application/pdf"))
+            uploads.append((bundle_wav, f"audits/{report.audit_id}/audio.wav", "audio/wav"))
+
+        if bundle_pdf.is_file():
+            uploads.append((bundle_pdf, f"datasets/{folder_name}/filing.pdf", "application/pdf"))
+        if bundle_wav.is_file():
+            uploads.append((bundle_wav, f"datasets/{folder_name}/audio.wav", "audio/wav"))
     return uploads
 
 
@@ -404,6 +426,7 @@ def main(argv: list[str] | None = None) -> int:
         target_bucket=bucket_name,
         target_project_id=project_id,
         orchestrator_url=args.orchestrator_url,
+        datasets_dir=datasets_dir,
     )
     reports = [pair[0] for pair in validated_docs]
     uploads = collect_showcase_media_uploads(datasets_dir, reports)

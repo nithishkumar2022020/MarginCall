@@ -58,7 +58,7 @@ export const App: React.FC = () => {
     displayName: null,
     email: null,
     isAnonymous: false,
-    isSimulatedLocalGuest: false,
+    isLocalFallbackGuest: false,
     firebaseReady: false,
   });
   const [authError, setAuthError] = useState<string | null>(null);
@@ -184,7 +184,7 @@ export const App: React.FC = () => {
       displayName: null,
       email: null,
       isAnonymous: false,
-      isSimulatedLocalGuest: false,
+      isLocalFallbackGuest: false,
     }));
   }, []);
 

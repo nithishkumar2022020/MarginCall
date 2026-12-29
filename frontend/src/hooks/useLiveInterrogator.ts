@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getCurrentIdToken, resolveWsBaseUrl, signInTerminalGuest } from '../lib/firebase';
+import { ensureAuthenticatedIdToken, resolveWsBaseUrl } from '../lib/firebase';
 
 export type CopilotConnectionStatus = 'DISCONNECTED' | 'CONNECTING' | 'READY' | 'ERROR';
 
@@ -59,8 +59,8 @@ function base64ToFloat32Pcm(b64: string): Float32Array {
   const sampleCount = byteLen / 2;
   const float32 = new Float32Array(sampleCount);
   for (let i = 0; i < sampleCount; i += 1) {
-    const sample = view.getInt16(i * 2, true);
-    float32[i] = sample / 32768;
+    const pcmFrame = view.getInt16(i * 2, true);
+    float32[i] = pcmFrame / 32768;
   }
   return float32;
 }
@@ -218,15 +218,7 @@ export function useLiveInterrogator(auditId: string, isOpen: boolean) {
     setErrorMessage(null);
     setStatus('CONNECTING');
 
-    let token = await getCurrentIdToken();
-    if (!token) {
-      try {
-        await signInTerminalGuest();
-        token = await getCurrentIdToken();
-      } catch {
-        // Proceed with empty token if offline preview
-      }
-    }
+    const token = await ensureAuthenticatedIdToken();
 
     const wsBase = resolveWsBaseUrl();
     const url = `${wsBase}/api/audits/${encodeURIComponent(auditId)}/live?token=${encodeURIComponent(token ?? '')}`;

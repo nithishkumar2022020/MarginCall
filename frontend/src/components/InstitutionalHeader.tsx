@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Database,
   ExternalLink,
   FileUp,
+  Loader2,
   LogIn,
   LogOut,
   Mic,
@@ -10,7 +12,12 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import type { LedgerSourceMode, RunAuditParams } from '../hooks/useAuditPipeline';
+import {
+  lookupSecEdgarFiling,
+  type LedgerSourceMode,
+  type RunAuditParams,
+  type SecEdgarLookupResult,
+} from '../hooks/useAuditPipeline';
 import type { TerminalSessionState } from '../lib/firebase';
 import {
   DATASET_DESCRIPTORS,
@@ -75,6 +82,10 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
   const [fiscalPeriod, setFiscalPeriod] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [useLiveSecFeed, setUseLiveSecFeed] = useState<boolean>(false);
+  const [secFeedPreview, setSecFeedPreview] = useState<SecEdgarLookupResult | null>(null);
+  const [isFetchingSecFeed, setIsFetchingSecFeed] = useState<boolean>(false);
+  const [secFeedError, setSecFeedError] = useState<string | null>(null);
   const [isAuthBusy, setIsAuthBusy] = useState(false);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -106,7 +117,29 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
 
   const openRunModal = () => {
     setModalDataset(selectedDataset);
+    setSecFeedError(null);
     setIsModalOpen(true);
+  };
+
+  const handleFetchSecEdgar = async () => {
+    setIsFetchingSecFeed(true);
+    setSecFeedError(null);
+    try {
+      const targetTicker = ticker.trim() || 'HPQ';
+      const fetched = await lookupSecEdgarFiling(targetTicker);
+      setSecFeedPreview(fetched);
+      setModalDataset('US_10Q');
+      setTicker(fetched.ticker);
+      setCompanyName(fetched.companyName);
+      setFiscalPeriod(fetched.fiscalPeriodLabel);
+      setUseLiveSecFeed(true);
+    } catch (err) {
+      setSecFeedError(
+        (err as Error).message || 'Unable to fetch SEC EDGAR submission feed.',
+      );
+    } finally {
+      setIsFetchingSecFeed(false);
+    }
   };
 
   const handleModalSubmit = async (e: React.FormEvent) => {
@@ -119,6 +152,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
       fiscalPeriod,
       pdfFile,
       audioFile,
+      useLiveSecFeed,
     });
     if (started) {
       setIsModalOpen(false);
@@ -260,6 +294,12 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                           : sourceMode === 'LIVE_REST'
                             ? 'Live Server'
                             : 'Verified Snapshot'}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span>Regulatory Registry</span>
+                      <strong style={{ color: 'var(--ink-primary)', textAlign: 'right' }}>
+                        SEC EDGAR XBRL · NSE/BSE Reg 33 · SEBI ICDR
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -430,16 +470,193 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              {/* Live SEC EDGAR XBRL / 10-Q / 10-K Regulatory Feed Panel */}
+              <div
+                data-testid="sec-edgar-feed-panel"
+                style={{
+                  padding: '0.8rem 0.9rem',
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: '1px solid var(--border-hairline)',
+                  borderRadius: '3px',
+                  marginBottom: '0.9rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    marginBottom: '0.45rem',
+                  }}
+                >
+                  <span
+                    className="form-label"
+                    style={{
+                      marginBottom: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <Database size={13} />
+                    Live SEC EDGAR Regulatory Feed (data.sec.gov · XBRL US-GAAP)
+                  </span>
+
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      fontSize: '0.74rem',
+                      fontWeight: 500,
+                      color: 'var(--ink-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid="use-live-sec-feed-toggle"
+                      checked={useLiveSecFeed}
+                      onChange={(e) => setUseLiveSecFeed(e.target.checked)}
+                    />
+                    <span>Pull live SEC EDGAR filing on run</span>
+                  </label>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.45rem',
+                    alignItems: 'center',
+                  }}
+                >
+                  <input
+                    type="text"
+                    data-testid="sec-edgar-ticker-input"
+                    aria-label="SEC EDGAR Ticker Symbol"
+                    className="form-input tabular-mono"
+                    style={{ flex: '1 1 130px', minWidth: 0 }}
+                    placeholder="Ticker (e.g. HPQ, NVDA, AAPL)"
+                    value={ticker}
+                    onChange={(e) => setTicker(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    data-testid="sec-edgar-fetch-btn"
+                    className="btn-editorial"
+                    onClick={() => void handleFetchSecEdgar()}
+                    disabled={isFetchingSecFeed}
+                  >
+                    {isFetchingSecFeed ? <Loader2 size={13} /> : <Database size={13} />}
+                    {isFetchingSecFeed ? 'Fetching SEC EDGAR…' : 'Pull Live SEC EDGAR'}
+                  </button>
+                </div>
+
+                {secFeedError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: '0.45rem',
+                      fontSize: '0.74rem',
+                      color: 'var(--sev-critical-text)',
+                    }}
+                  >
+                    {secFeedError}
+                  </div>
+                )}
+
+                {secFeedPreview && (
+                  <div
+                    style={{
+                      marginTop: '0.6rem',
+                      padding: '0.55rem 0.65rem',
+                      backgroundColor: 'var(--surface-primary)',
+                      border: '1px solid var(--border-hairline)',
+                      borderRadius: '3px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.4rem',
+                        marginBottom: '0.35rem',
+                        fontSize: '0.75rem',
+                      }}
+                    >
+                      <strong>
+                        {secFeedPreview.companyName} ({secFeedPreview.ticker})
+                      </strong>
+                      <a
+                        href={secFeedPreview.secFilingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="tabular-mono"
+                        style={{
+                          fontSize: '0.72rem',
+                          color: 'var(--ink-primary)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                      >
+                        sec.gov Filing <ExternalLink size={11} />
+                      </a>
+                    </div>
+
+                    <table className="clean-kv-table statutory-table">
+                      <tbody>
+                        <tr>
+                          <th>SEC CIK / Form</th>
+                          <td className="tabular-mono num">
+                            CIK {secFeedPreview.cik || '—'} · Form {secFeedPreview.form}
+                          </td>
+                        </tr>
+                        <tr>
+                          <th>Filing Date / Accession</th>
+                          <td className="tabular-mono num">
+                            {secFeedPreview.filingDate || '—'}
+                            {secFeedPreview.accessionNumber
+                              ? ` · ${secFeedPreview.accessionNumber}`
+                              : ''}
+                          </td>
+                        </tr>
+                        <tr>
+                          <th>XBRL GAAP Revenue</th>
+                          <td className="tabular-mono num">{secFeedPreview.revenueSummary}</td>
+                        </tr>
+                        <tr>
+                          <th>XBRL Gross Margin / Profit</th>
+                          <td className="tabular-mono num">{secFeedPreview.grossMarginSummary}</td>
+                        </tr>
+                        <tr>
+                          <th>XBRL Operating Income</th>
+                          <td className="tabular-mono num">
+                            {secFeedPreview.operatingIncomeSummary}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-two-col-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-company-input">
-                    Company Name (Optional for sample run)
+                    Company Name
                   </label>
                   <input
                     id="audit-company-input"
                     type="text"
                     className="form-input"
-                    placeholder="e.g. Apple Inc."
+                    placeholder="e.g. HP Inc."
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                   />
@@ -452,14 +669,14 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                     id="audit-ticker-input"
                     type="text"
                     className="form-input tabular-mono"
-                    placeholder="e.g. AAPL"
+                    placeholder="e.g. HPQ"
                     value={ticker}
                     onChange={(e) => setTicker(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="modal-two-col-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="audit-period-input">
                     Reporting Period
@@ -475,7 +692,7 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 </div>
                 <div className="form-field">
                   <label className="form-label">Review Depth</label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className={`btn-editorial ${auditMode === 'thorough' ? 'btn-editorial-primary' : ''}`}
@@ -504,9 +721,9 @@ export const InstitutionalHeader: React.FC<InstitutionalHeaderProps> = ({
                 }}
               >
                 <div className="form-label" style={{ marginBottom: '0.45rem' }}>
-                  Upload Files (Leave empty to re-verify the sample {DATASET_DESCRIPTORS[modalDataset].pillLabel} bundle live)
+                  Statutory Filing &amp; Call Audio (Optional if using Live SEC EDGAR Feed or Verified Registry Filing)
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="modal-two-col-grid">
                   <div>
                     <label
                       htmlFor="upload-pdf-input"

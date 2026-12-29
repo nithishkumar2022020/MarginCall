@@ -58,6 +58,10 @@ datasets/**/scratch_*
 !datasets/*.py
 !datasets/manifest.json
 !datasets/showcase_seed_snapshot.json
+!datasets/showcase_media/
+!datasets/showcase_media/*/
+!datasets/showcase_media/*/*.pdf
+!datasets/showcase_media/*/*.mp3
 !datasets/*/ground_truth.json
 !datasets/*/history_q1_q2.jsonl
 !datasets/*/filing.pdf
