@@ -397,6 +397,17 @@ class DiscrepancyCard(BaseModel):
     forensic_analysis: str
 
 
+class VerifiedClaimProof(BaseModel):
+    card_id: str
+    headline: str
+    metric_name: str
+    audio_claim: AudioClaim
+    filing_reality: FilingMetric
+    verified_math: VerifiedMath
+    historical_drift: list[HistoricalClaimMatch] = Field(default_factory=list)
+    forensic_analysis: str
+
+
 class AuditReport(BaseModel):
     audit_id: str
     owner_uid: str = "PUBLIC_SHOWCASE"
@@ -410,6 +421,7 @@ class AuditReport(BaseModel):
     audio_url: str
     pdf_url: str
     discrepancy_cards: list[DiscrepancyCard]
+    verified_proofs: list[VerifiedClaimProof] = Field(default_factory=list)
     all_audio_claims: list[AudioClaim] = Field(default_factory=list)
     pipeline_events: list[PipelineStageEvent] = Field(default_factory=list)
     critic_passes_completed: int = 1

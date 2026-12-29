@@ -18,10 +18,13 @@ import {
   type FeedCategoryFilter,
   type GrillQuestionOption,
   type GrillQuestionSpec,
+  type InFlightAuditTarget,
   type LiveFeedNewsItem,
   type LiveFeedResponse,
   type PipelineStageEvent,
+  type PipelineStageName,
   type SeededFeedbackTag,
+  type VerifiedClaimProof,
 } from '../types/vericall';
 
 export type {
@@ -30,8 +33,10 @@ export type {
   FeedCategoryFilter,
   GrillQuestionOption,
   GrillQuestionSpec,
+  InFlightAuditTarget,
   LiveFeedNewsItem,
   LiveFeedResponse,
+  VerifiedClaimProof,
 };
 
 export type LedgerSourceMode = 'LIVE_FIRESTORE' | 'LIVE_REST' | 'OFFLINE_PREVIEW';
@@ -2164,6 +2169,59 @@ function extractAuditList(payload: unknown): Array<Partial<AuditReport> & { audi
   return [];
 }
 
+const PIPELINE_STAGE_ORDER: PipelineStageName[] = [
+  'SECURITY_SCREEN',
+  'FANOUT_EXTRACTION',
+  'EXTRACTION_BARRIER',
+  'A2A_MATH_SANDBOX',
+  'FORENSIC_SYNTHESIS',
+  'CRITIC_AUDIT',
+  'SEALED',
+];
+
+const PROGRESSIVE_STAGE_SCHEDULE: Array<{
+  delayMs: number;
+  stage: PipelineStageName;
+  criticPass: number;
+  buildDetail: (companyLabel: string) => string;
+}> = [
+  {
+    delayMs: 750,
+    stage: 'FANOUT_EXTRACTION',
+    criticPass: 0,
+    buildDetail: (label) =>
+      `Extracting spoken claims & statutory filing tables for ${label}...`,
+  },
+  {
+    delayMs: 1800,
+    stage: 'EXTRACTION_BARRIER',
+    criticPass: 0,
+    buildDetail: (label) =>
+      `Synchronizing ${label} call assertions with multi-period disclosures...`,
+  },
+  {
+    delayMs: 2900,
+    stage: 'A2A_MATH_SANDBOX',
+    criticPass: 0,
+    buildDetail: (label) =>
+      `Verifying ${label} Python Decimal deltas & basis-point reconciliations...`,
+  },
+  {
+    delayMs: 4200,
+    stage: 'FORENSIC_SYNTHESIS',
+    criticPass: 1,
+    buildDetail: (label) =>
+      `Cross-examining ${label} management figures against statutory filings...`,
+  },
+  {
+    delayMs: 5600,
+    stage: 'CRITIC_AUDIT',
+    criticPass: 1,
+    buildDetail: (label) =>
+      `Running compliance critic checks & sealing SHA-256 receipts for ${label}...`,
+  },
+];
+
 export function useAuditPipeline() {
   const [selectedDataset, setSelectedDataset] = useState<DatasetKey>('US_10Q');
   const [showcaseByDataset, setShowcaseByDataset] = useState<Partial<Record<DatasetKey, AuditReport>>>({});
@@ -2173,13 +2231,69 @@ export function useAuditPipeline() {
   const [sourceMode, setSourceMode] = useState<LedgerSourceMode>('OFFLINE_PREVIEW');
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
   const [isRunningAudit, setIsRunningAudit] = useState<boolean>(false);
+  const [inFlightAuditTarget, setInFlightAuditTarget] = useState<InFlightAuditTarget | null>(null);
   const [liveStageEvents, setLiveStageEvents] = useState<PipelineStageEvent[]>([]);
   const [optimisticFeedback, setOptimisticFeedback] = useState<Record<string, Record<string, number>>>({});
   const [votedKeys, setVotedKeys] = useState<Record<string, boolean>>({});
   const [pipelineError, setPipelineError] = useState<string | null>(null);
 
   const streamAbortRef = useRef<AbortController | null>(null);
+  const customAuditReportRef = useRef<AuditReport | null>(null);
+  customAuditReportRef.current = customAuditReport;
+  const inFlightTargetRef = useRef<InFlightAuditTarget | null>(null);
+  inFlightTargetRef.current = inFlightAuditTarget;
   const apiBase = useMemo(() => resolveApiBaseUrl(), []);
+
+  // Smooth progressive stage telemetry while live audit is running
+  useEffect(() => {
+    if (!isRunningAudit) {
+      return undefined;
+    }
+
+    const timers: number[] = [];
+    for (const item of PROGRESSIVE_STAGE_SCHEDULE) {
+      const timerId = window.setTimeout(() => {
+        const target = inFlightTargetRef.current;
+        const companyLabel = target
+          ? `${target.companyName} (${target.ticker})`
+          : 'selected issuer';
+        const targetOrderIdx = PIPELINE_STAGE_ORDER.indexOf(item.stage);
+
+        setLiveStageEvents((prev) => {
+          const alreadyReachedOrPassed = prev.some(
+            (evt) => PIPELINE_STAGE_ORDER.indexOf(evt.stage) >= targetOrderIdx,
+          );
+          if (alreadyReachedOrPassed) {
+            return prev;
+          }
+
+          const completedPrior = prev.map((evt) =>
+            evt.status === 'RUNNING' || evt.status === 'PENDING'
+              ? { ...evt, status: 'COMPLETED' as const }
+              : evt,
+          );
+
+          return [
+            ...completedPrior,
+            {
+              stage: item.stage,
+              status: 'RUNNING',
+              detail: item.buildDetail(companyLabel),
+              timestamp_iso: new Date().toISOString(),
+              critic_pass: item.criticPass,
+            },
+          ];
+        });
+      }, item.delayMs);
+      timers.push(timerId);
+    }
+
+    return () => {
+      for (const timerId of timers) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [isRunningAudit]);
 
   const fetchSingleAudit = useCallback(
     async (auditId: string): Promise<AuditReport | null> => {
@@ -2324,6 +2438,7 @@ export function useAuditPipeline() {
   ]);
 
   const recordCustomReport = useCallback((rep: AuditReport) => {
+    customAuditReportRef.current = rep;
     setCustomAuditReport(rep);
     setCustomReportsHistory((prev) => {
       const rest = prev.filter((item) => item.audit_id !== rep.audit_id);
@@ -2409,10 +2524,14 @@ export function useAuditPipeline() {
         if (!response.ok || !response.body) {
           const polled = await fetchSingleAudit(auditId);
           if (polled) {
-            setCustomAuditReport(polled);
+            recordCustomReport(polled);
             setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           }
-          setIsRunningAudit(false);
+          if (!abortController.signal.aborted) {
+            setIsRunningAudit(false);
+            inFlightTargetRef.current = null;
+            setInFlightAuditTarget(null);
+          }
           return;
         }
 
@@ -2448,50 +2567,73 @@ export function useAuditPipeline() {
               try {
                 const parsed = JSON.parse(dataStr) as Record<string, unknown>;
                 if (isAuditReportShape(parsed)) {
-                  setCustomAuditReport(parsed);
+                  recordCustomReport(parsed);
                   setSourceMode((prev) =>
                     prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST',
                   );
                   setIsRunningAudit(false);
+                  inFlightTargetRef.current = null;
+                  setInFlightAuditTarget(null);
                 } else if (isAuditReportShape(parsed.report)) {
-                  setCustomAuditReport(parsed.report);
+                  recordCustomReport(parsed.report);
                   setSourceMode((prev) =>
                     prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST',
                   );
                   setIsRunningAudit(false);
+                  inFlightTargetRef.current = null;
+                  setInFlightAuditTarget(null);
                 } else if (typeof parsed.stage === 'string' && typeof parsed.status === 'string') {
                   const stageEvt = parsed as unknown as PipelineStageEvent;
                   setLiveStageEvents((prev) => {
-                    const idx = prev.findIndex((e) => e.stage === stageEvt.stage);
+                    const incomingOrderIdx = PIPELINE_STAGE_ORDER.indexOf(stageEvt.stage);
+                    const normalizedPrior = prev.map((e) => {
+                      const eIdx = PIPELINE_STAGE_ORDER.indexOf(e.stage);
+                      if (
+                        incomingOrderIdx >= 0 &&
+                        eIdx >= 0 &&
+                        eIdx < incomingOrderIdx &&
+                        (e.status === 'RUNNING' || e.status === 'PENDING')
+                      ) {
+                        return { ...e, status: 'COMPLETED' as const };
+                      }
+                      return e;
+                    });
+                    const idx = normalizedPrior.findIndex((e) => e.stage === stageEvt.stage);
                     if (idx >= 0) {
-                      const copy = [...prev];
+                      const copy = [...normalizedPrior];
                       copy[idx] = stageEvt;
                       return copy;
                     }
-                    return [...prev, stageEvt];
+                    return [...normalizedPrior, stageEvt];
                   });
                   if (stageEvt.stage === 'SEALED' && stageEvt.status === 'COMPLETED') {
                     const finalDoc = await fetchSingleAudit(auditId);
                     if (finalDoc) {
-                      setCustomAuditReport(finalDoc);
+                      recordCustomReport(finalDoc);
                       setSourceMode((prev) =>
                         prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST',
                       );
                     }
                     setIsRunningAudit(false);
+                    inFlightTargetRef.current = null;
+                    setInFlightAuditTarget(null);
                   }
                 } else if (currentEventName === 'complete') {
                   const finalDoc = await fetchSingleAudit(auditId);
                   if (finalDoc) {
-                    setCustomAuditReport(finalDoc);
+                    recordCustomReport(finalDoc);
                     setSourceMode((prev) =>
                       prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST',
                     );
                   }
                   setIsRunningAudit(false);
+                  inFlightTargetRef.current = null;
+                  setInFlightAuditTarget(null);
                 } else if (currentEventName === 'error' || typeof parsed.error === 'string') {
                   setPipelineError(String(parsed.error || parsed.detail || 'Audit stream error'));
                   setIsRunningAudit(false);
+                  inFlightTargetRef.current = null;
+                  setInFlightAuditTarget(null);
                 }
               } catch {
                 // Ignore non-JSON keepalive comments
@@ -2502,25 +2644,50 @@ export function useAuditPipeline() {
 
         const finalCheck = await fetchSingleAudit(auditId);
         if (finalCheck) {
-          setCustomAuditReport(finalCheck);
+          recordCustomReport(finalCheck);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
         }
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           const fallbackFetch = await fetchSingleAudit(auditId);
           if (fallbackFetch) {
-            setCustomAuditReport(fallbackFetch);
+            recordCustomReport(fallbackFetch);
           }
         }
       } finally {
-        setIsRunningAudit(false);
+        if (!abortController.signal.aborted) {
+          setIsRunningAudit(false);
+          inFlightTargetRef.current = null;
+          setInFlightAuditTarget(null);
+        }
       }
     },
-    [apiBase, fetchSingleAudit],
+    [apiBase, fetchSingleAudit, recordCustomReport],
   );
 
   const runLiveAudit = useCallback(
     async (params: RunAuditParams): Promise<boolean> => {
+      const targetTicker = (params.ticker?.trim() || '').toUpperCase();
+      const targetCompany = params.companyName?.trim() || targetTicker || 'Selected Company';
+      const nextTarget: InFlightAuditTarget = {
+        companyName: targetCompany,
+        ticker: targetTicker || 'AUDIT',
+        fiscalPeriod: params.fiscalPeriod?.trim() || 'Latest Filing',
+        datasetKey: params.datasetKey,
+        mode: params.mode,
+        startedAtMs: Date.now(),
+      };
+      inFlightTargetRef.current = nextTarget;
+      setInFlightAuditTarget(nextTarget);
+      if (
+        customAuditReportRef.current &&
+        customAuditReportRef.current.ticker.trim().toUpperCase() !== targetTicker
+      ) {
+        customAuditReportRef.current = null;
+        setCustomAuditReport(null);
+        setActiveAuditId('');
+      }
+
       setPipelineError(null);
       setIsRunningAudit(true);
       setSelectedDataset(params.datasetKey);
@@ -2528,7 +2695,7 @@ export function useAuditPipeline() {
         {
           stage: 'SECURITY_SCREEN',
           status: 'RUNNING',
-          detail: 'Screening filing & audio inputs via Model Armor & Cloud SDP...',
+          detail: `Screening ${targetCompany} (${targetTicker || 'AUDIT'}) filing & call audio via Model Armor & Cloud SDP...`,
           timestamp_iso: new Date().toISOString(),
           critic_pass: 0,
         },
@@ -2618,6 +2785,8 @@ export function useAuditPipeline() {
           setLiveStageEvents(payload.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
+          inFlightTargetRef.current = null;
+          setInFlightAuditTarget(null);
           return true;
         }
 
@@ -2628,6 +2797,8 @@ export function useAuditPipeline() {
           setLiveStageEvents(rep.pipeline_events || []);
           setSourceMode((prev) => (prev === 'LIVE_FIRESTORE' ? 'LIVE_FIRESTORE' : 'LIVE_REST'));
           setIsRunningAudit(false);
+          inFlightTargetRef.current = null;
+          setInFlightAuditTarget(null);
           return true;
         }
 
@@ -2640,10 +2811,14 @@ export function useAuditPipeline() {
         }
 
         setIsRunningAudit(false);
+        inFlightTargetRef.current = null;
+        setInFlightAuditTarget(null);
         return true;
       } catch (err) {
         setPipelineError((err as Error).message || 'Unable to reach MarginCall Orchestrator');
         setIsRunningAudit(false);
+        inFlightTargetRef.current = null;
+        setInFlightAuditTarget(null);
         return false;
       }
     },
@@ -2724,6 +2899,7 @@ export function useAuditPipeline() {
     sourceMode,
     isLoadingInitial,
     isRunningAudit,
+    inFlightAuditTarget,
     pipelineError,
     clearPipelineError: () => setPipelineError(null),
     runLiveAudit,

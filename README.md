@@ -1,8 +1,12 @@
 # MarginCall — Institutional Forensic Filing & Earnings Audit Terminal
 
-**Live Production Terminal:** https://gemini-sprints26hyd-1328.web.app  
-**Orchestrator API (`vericall-orchestrator`):** https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app  
-**Zero-Trust Math Verifier (`vericall-math-verifier`, Private IAM):** https://vericall-math-verifier-zvkg5tsg6a-uc.a.run.app
+<p align="center">
+  <img src="docs/screenshots/00_margincall_banner.png" alt="MarginCall — Institutional Forensic Filing & Earnings Audit Terminal" width="560" />
+</p>
+
+**Live Production Terminal:** https://margincall-live.web.app · **Mirror:** https://gdp-event-kswtao.web.app · **Sprint Archive:** https://gemini-sprints26hyd-1328.web.app  
+**Orchestrator API (`vericall-orchestrator`):** https://vericall-orchestrator-tx2qyvlmwa-uc.a.run.app · **Sprint Archive:** https://vericall-orchestrator-zvkg5tsg6a-uc.a.run.app  
+**Zero-Trust Math Verifier (`vericall-math-verifier`, Private IAM):** https://vericall-math-verifier-tx2qyvlmwa-uc.a.run.app · **Sprint Archive:** https://vericall-math-verifier-zvkg5tsg6a-uc.a.run.app
 
 **MarginCall** is an institutional multi-agent forensic platform built on **Google Cloud** and **Google ADK 2.x** that cross-examines executive earnings-call and IPO roadshow audio against statutory financial filings (**SEC Form 10-Q / 10-K / 20-F**, **NSE/BSE SEBI LODR Regulation 33**, and **SEBI ICDR Draft Red Herring Prospectuses**). Every quantitative claim is reconciled in an isolated Zero-Trust **Cloud Run** Python `Decimal` (`ROUND_HALF_UP`) execution sandbox over **A2A**, cryptographically sealed with a reproducible **64-hex `SHA-256` proof digest**, checked for multi-quarter narrative drift via **BigQuery 768-dim `VECTOR_SEARCH`**, screened by **Google Cloud Model Armor** + **Cloud DLP**, and paired with a real-time **Gemini 3.8 Live** (`16kHz PCM → 24kHz PCM`) voice cross-examination copilot.
 
@@ -17,7 +21,43 @@
 
 ---
 
+## Live Product Visual Tour
+
+### 1. Live Regulatory Filings Newsroom & Wire (`IPO · 10-Q · 10-K · SEBI Reg 33`)
+Real-time multi-jurisdiction regulatory wire indexing SEC EDGAR submissions, XBRL company facts, NSE/BSE Regulation 33 releases, and SEBI ICDR prospectuses with instant company briefs.
+
+![Live Regulatory Filings Newsroom & Wire](docs/screenshots/01_live_editorial_newsroom_wire.png)
+
+### 2. Guided 1-Question-at-a-Time Intake & 1-Click PDF + Audio Auto-Packager
+Progressive intake workflow that resolves any public ticker or statutory bundle, auto-packages official PDF filings with executive earnings-call audio, and launches verification with zero manual file hunting.
+
+![Guided Intake & 1-Click PDF + Audio Auto-Packager](docs/screenshots/02_grill_me_guided_intake_wizard.png)
+
+### 3. Zero-Stale Live 6-Stage Cross-Examination Verification Studio (`MSFT`)
+Clean, zero-stale streaming verification studio tracking Model Armor screening, parallel multimodal extraction, BigQuery `VECTOR_SEARCH` drift checks, and isolated Cloud Run A2A math execution in real time.
+
+![Zero-Stale Live 6-Stage Cross-Examination Verification Studio](docs/screenshots/03_msft_live_verification_studio.png)
+
+### 4. Full `SHA-256` Verified Proof Cards & Side-by-Side Proof Sheet (`MSFT`, `95/100` High Trust)
+Cryptographically sealed `Decimal` (`ROUND_HALF_UP`) reconciliation cards paired with a full side-by-side statutory proof sheet, exact sandbox Python code, stdout, and 64-hex `SHA-256` non-repudiation digests.
+
+![Full SHA-256 Verified Proof Cards & Side-by-Side Proof Sheet](docs/screenshots/04_msft_verified_sha256_proofs_and_sheet.png)
+
+### 5. Contradiction Red-Flag Ledger, Acoustic Waveform Seek & `#page=N` Statutory PDF Sync (`HP Inc.`)
+Synchronized multimodal evidence desk linking material basis-point and footnote contradictions directly to `wavesurfer.js` `[MM:SS]` vocal hedging timestamps and `#page=N` statutory PDF disclosures.
+
+![Contradiction Red-Flag Ledger, Acoustic Waveform Seek & Statutory PDF Sync](docs/screenshots/05_contradiction_red_flags_and_pdf_sync.png)
+
+### 6. Real-Time `gemini-3.8-live` Bidirectional Voice Cross-Examination Copilot
+Low-latency `16kHz PCM → 24kHz PCM` spoken and text analyst interrogation grounded strictly on the sealed `AuditReport`, footnote citations, and verified `SHA-256` calculation proofs.
+
+![Real-Time gemini-3.8-live Bidirectional Voice Cross-Examination Copilot](docs/screenshots/06_live_voice_copilot_drawer.png)
+
+---
+
 ## Table of Contents
+
+- [Live Product Visual Tour](#live-product-visual-tour)
 
 1. [Why Institutional Analysts Need MarginCall](#1-why-institutional-analysts-need-margincall)
 2. [System Architecture & Zero-Trust A2A Topology](#2-system-architecture--zero-trust-a2a-topology)
@@ -197,6 +237,7 @@ MarginCall/
 ├── infra/                                 # Idempotent GCP bootstrap, BigQuery DDL, Model Armor & Cloud Build
 ├── scripts/                               # Eval scorecard generator & BYOK standby project bootstrap
 ├── docs/
+│   ├── screenshots/                       # Live production visual tour snapshots (00..06)
 │   ├── EVAL_BENCHMARK_REPORT.md           # Reproducible 20-case ADK & 22-digest SHA-256 benchmark report
 │   └── FAILOVER_BYOK_DEPLOY.md            # Zero-downtime GEMINI_API_KEY failover deployment guide
 ├── tests/                                 # L0-L7 progressive verification suites + AST/Design/Rules linters

@@ -611,6 +611,16 @@ def create_app() -> FastAPI:
             fiscal_period = fiscal_period or (
                 f"{sec_form} ({sec_period_date})" if sec_period_date else sec_form
             )
+            if (
+                uploaded_audio_bytes is None
+                and not settings.ADK_EVAL_MODE
+                and ticker.strip().upper() not in {"HPQ", "INFY", "FRACTAL", "LSCC", "DIXON", "ATHER"}
+            ):
+                uploaded_audio_bytes, _, audio_filename = await build_auto_earnings_call_wav(
+                    ticker,
+                    custom_quote=custom_prompt,
+                    client=sec_client,
+                )
 
         # Resolve showcase dataset bundle as defaults if custom PDF or audio wasn't uploaded
         bundle = resolve_showcase_dataset_bundle(dataset_key, settings=settings)
@@ -708,7 +718,16 @@ def create_app() -> FastAPI:
             }
 
         try:
-            workflow_overrides: dict[str, Any] = getattr(fastapi_app.state, "workflow_overrides", {})
+            workflow_overrides: dict[str, Any] = dict(
+                getattr(fastapi_app.state, "workflow_overrides", {})
+            )
+            if "allow_local_math_fallback" not in workflow_overrides and (
+                settings.VERICALL_USE_MEMORY_STORE
+                or settings.SERVICE_B_URL.strip()
+                .lower()
+                .startswith(("http://localhost", "http://127.0.0.1", "http://0.0.0.0"))
+            ):
+                workflow_overrides["allow_local_math_fallback"] = True
             report = await execute_forensic_audit_pipeline(
                 dataset_key=dataset_key,
                 pdf_bytes=uploaded_pdf_bytes,

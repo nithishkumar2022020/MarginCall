@@ -382,7 +382,7 @@ export const GrillMeIntakeWizard: React.FC<GrillMeIntakeWizardProps> = ({
     setStepIdx((prev) => Math.max(prev - 1, 0));
   }, [clearAutoAdvanceTimer, isExecuting]);
 
-  const handleLaunchAnalysis = useCallback(async () => {
+  const executeCompletion = useCallback(async () => {
     if (!plan || isExecuting) return;
 
     const currentErr = validateStepSelection(currentQuestion, selectedValue);
@@ -436,57 +436,71 @@ export const GrillMeIntakeWizard: React.FC<GrillMeIntakeWizardProps> = ({
       }
     }
     const combinedCustomNote = customQuoteNotes.join(' | ');
-    const audioQuoteSeed =
+    const customQuoteText = (
       answersByQuestionId.audio_source === 'CUSTOM_QUOTE' ||
       isPasteNotesOption(answersByQuestionId.files_upload || '')
-        ? (
-            customTextByQuestionId.audio_source ||
-            customTextByQuestionId.files_upload ||
-            combinedCustomNote
-          ).trim()
-        : combinedCustomNote;
+        ? customTextByQuestionId.audio_source ||
+          customTextByQuestionId.files_upload ||
+          combinedCustomNote
+        : combinedCustomNote
+    ).trim();
+
+    const audioChoice = answersByQuestionId.audio_source;
+    const planTickerUpper = (plan.ticker || '').trim().toUpperCase();
 
     try {
-      // Step 1: Official Filing PDF Download
       setExecutionPhase('STEP_1_PDF');
-      let finalPdfFile: File | null = uploadedPdfFile;
-      if (!finalPdfFile && plan.pdf_download_url) {
+
+      const resolvePdfFile = async (): Promise<File | null> => {
+        if (uploadedPdfFile) {
+          return uploadedPdfFile;
+        }
+        if (!plan.pdf_download_url) {
+          return null;
+        }
         const pdfUrl =
           companyChoiceAnswer &&
           companyChoiceAnswer !== OTHER_OPTION_VALUE &&
-          companyChoiceAnswer.toUpperCase() !== plan.ticker.toUpperCase()
+          companyChoiceAnswer.toUpperCase() !== planTickerUpper
             ? `/api/feeds/files/pdf?item_id=sec:${encodeURIComponent(resolvedTicker)}`
             : plan.pdf_download_url;
         const pdfName =
           plan.pdf_filename || `${resolvedTicker}_Official_Statutory_Filing.pdf`;
-        finalPdfFile = await fetchFilingBlobAsFile(pdfUrl, pdfName, 'application/pdf');
-      }
-      if (finalPdfFile) {
-        triggerBrowserFileDownload(finalPdfFile, finalPdfFile.name);
-      }
+        return fetchFilingBlobAsFile(pdfUrl, pdfName, 'application/pdf');
+      };
 
-      // Step 2: Earnings Call Audio Clip Preparation & Download
-      setExecutionPhase('STEP_2_AUDIO');
-      let finalAudioFile: File | null = uploadedAudioFile;
-      const audioChoice = answersByQuestionId.audio_source;
-      if (!finalAudioFile) {
+      const resolveAudioFile = async (): Promise<File | null> => {
+        if (uploadedAudioFile) {
+          return uploadedAudioFile;
+        }
         if (
           plan.audio_ready &&
           plan.audio_download_url &&
           audioChoice !== 'CUSTOM_QUOTE'
         ) {
-          finalAudioFile = await fetchFilingBlobAsFile(
+          return fetchFilingBlobAsFile(
             plan.audio_download_url,
             plan.audio_filename || `${resolvedTicker}_Earnings_Call.wav`,
             'audio/wav',
           );
-        } else {
-          finalAudioFile = await fetchAutoAudioClipAsFile(
-            resolvedTicker,
-            audioQuoteSeed || undefined,
-          );
         }
+        return fetchAutoAudioClipAsFile(
+          resolvedTicker,
+          customQuoteText || undefined,
+        );
+      };
+
+      // Fetch PDF and Audio in parallel via Promise.all
+      const [finalPdfFile, finalAudioFile] = await Promise.all([
+        resolvePdfFile(),
+        resolveAudioFile(),
+      ]);
+
+      if (finalPdfFile) {
+        triggerBrowserFileDownload(finalPdfFile, finalPdfFile.name);
       }
+
+      setExecutionPhase('STEP_2_AUDIO');
       if (finalAudioFile) {
         triggerBrowserFileDownload(finalAudioFile, finalAudioFile.name);
       }
@@ -530,6 +544,8 @@ export const GrillMeIntakeWizard: React.FC<GrillMeIntakeWizardProps> = ({
     uploadedPdfFile,
     validateStepSelection,
   ]);
+
+  const handleLaunchAnalysis = executeCompletion;
 
   // Modal keyboard handler: Escape, Tab focus trap, and 1/2/3/4 quick-select keys
   useEffect(() => {

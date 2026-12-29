@@ -190,6 +190,17 @@ export interface DiscrepancyCard {
   forensic_analysis: string;
 }
 
+export interface VerifiedClaimProof {
+  card_id: string;
+  headline: string;
+  metric_name: string;
+  audio_claim: AudioClaim;
+  filing_reality: FilingMetric;
+  verified_math: VerifiedMath;
+  historical_drift: HistoricalClaimMatch[];
+  forensic_analysis: string;
+}
+
 export interface AuditReport {
   audit_id: string;
   owner_uid: string;
@@ -203,6 +214,7 @@ export interface AuditReport {
   audio_url: string;
   pdf_url: string;
   discrepancy_cards: DiscrepancyCard[];
+  verified_proofs?: VerifiedClaimProof[];
   all_audio_claims: AudioClaim[];
   pipeline_events: PipelineStageEvent[];
   critic_passes_completed: number;
@@ -211,6 +223,15 @@ export interface AuditReport {
   cloud_trace_url: string;
   feedback_counts: Record<string, number>;
   created_at_iso: string;
+}
+
+export interface InFlightAuditTarget {
+  companyName: string;
+  ticker: string;
+  fiscalPeriod: string;
+  datasetKey: DatasetKey;
+  mode: 'fast' | 'thorough';
+  startedAtMs: number;
 }
 
 export const FEEDBACK_TAGS_SEEDED = [
