@@ -475,6 +475,13 @@ def test_editorial_sheet_playwright_chromium_e2e() -> None:
             canvas_bg = root.evaluate("el => getComputedStyle(el).backgroundColor")
             assert canvas_bg == "rgb(246, 244, 239)"
 
+            welcome_hero = page.locator('[data-testid="welcome-landing-hero"]')
+            welcome_hero.wait_for(state="visible", timeout=10_000)
+            assert welcome_hero.is_visible()
+            assert page.locator('[data-testid="discrepancy-card-0"]').count() == 0
+
+            page.locator('[data-testid="dataset-pill-US_10Q"]').click()
+
             first_card = page.locator('[data-testid="discrepancy-card-0"]')
             first_card.wait_for(state="visible", timeout=10_000)
             card_bg = first_card.evaluate("el => getComputedStyle(el).backgroundColor")
@@ -548,6 +555,11 @@ def test_editorial_sheet_playwright_chromium_e2e() -> None:
             assert hash_match is not None, (
                 f"Expected 64-char SHA-256 digest in expanded proof drawer, got: {drawer_text!r}"
             )
+
+            page.locator('[data-testid="brand-home-btn"]').click()
+            welcome_hero.wait_for(state="visible", timeout=5_000)
+            assert welcome_hero.is_visible()
+            assert page.locator('[data-testid="discrepancy-card-0"]').count() == 0
         finally:
             context.close()
             browser.close()
