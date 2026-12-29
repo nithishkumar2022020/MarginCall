@@ -6,6 +6,7 @@ import {
   type PrefilledAddCompanyRequest,
 } from './components/CompanySearchOmnibar';
 import {
+  buildVerifiedProofCards,
   DiscrepancyCardList,
   type EvidenceDeskTab,
 } from './components/DiscrepancyCardList';
@@ -18,6 +19,10 @@ import {
 import { GrillMeIntakeWizard } from './components/GrillMeIntakeWizard';
 import { HistoricalDriftTimeline } from './components/HistoricalDriftTimeline';
 import { InstitutionalHeader } from './components/InstitutionalHeader';
+import {
+  LiveAuditLoadingStudio,
+  type LiveAuditTargetInfo,
+} from './components/LiveAuditLoadingStudio';
 import { LiveFilingsFeedLanding } from './components/LiveFilingsFeedLanding';
 import { LiveVoiceCopilotDrawer } from './components/LiveVoiceCopilotDrawer';
 import { PdfDeepViewer, type PdfJumpTarget } from './components/PdfDeepViewer';
@@ -49,6 +54,7 @@ import {
   formatSignedBps,
   formatSignedPct,
   formatUnitDisplay,
+  type AuditReport,
   type AutoPreparePlan,
   type DatasetKey,
   type DensityMode,
@@ -107,6 +113,7 @@ export const App: React.FC = () => {
     sourceMode,
     isLoadingInitial,
     isRunningAudit,
+    inFlightAuditTarget: hookInFlightTarget,
     pipelineError,
     clearPipelineError,
     runLiveAudit,
@@ -130,9 +137,11 @@ export const App: React.FC = () => {
   const [activeFilingBriefQuery, setActiveFilingBriefQuery] = useState<string | null>(
     null,
   );
-  const [isAutoPreparingCompany, setIsAutoPreparingCompany] = useState<string | null>(
+  const [preparingTargetLabel, setPreparingTargetLabel] = useState<string | null>(
     null,
   );
+  const [localLaunchTarget, setLocalLaunchTarget] =
+    useState<LiveAuditTargetInfo | null>(null);
   const [grillWizardState, setGrillWizardState] = useState<{
     isOpen: boolean;
     initialQuery: string;
@@ -203,32 +212,93 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const effectiveReport = useMemo(() => {
+  // Resolve active in-flight target across hook state + synchronous pre-launch handoff
+  const activeInFlightTarget: LiveAuditTargetInfo | null = useMemo(() => {
+    if (isRunningAudit && hookInFlightTarget) {
+      return hookInFlightTarget;
+    }
+    if (localLaunchTarget) {
+      return localLaunchTarget;
+    }
+    if (isRunningAudit) {
+      return {
+        companyName: report.company_name || 'Selected Company',
+        ticker: report.ticker || 'AUDIT',
+        fiscalPeriod: report.fiscal_period || 'Latest Filing',
+        datasetKey: selectedDataset,
+        mode: 'fast',
+        startedAtMs: Date.now(),
+      };
+    }
+    return null;
+  }, [
+    hookInFlightTarget,
+    isRunningAudit,
+    localLaunchTarget,
+    report.company_name,
+    report.fiscal_period,
+    report.ticker,
+    selectedDataset,
+  ]);
+
+  const effectiveReport = useMemo<AuditReport>(() => {
     if (previewState === 'CLEAN_REPORT') {
       return {
         ...report,
         executive_credibility_index: 96,
         discrepancy_cards: [],
+        all_audio_claims: [],
       };
     }
     return report;
   }, [previewState, report]);
 
-  // Sync first contradiction & filing page when switching company reports
+  // Clean display stub passed to InstitutionalHeader & WaveformAcousticPane while loading
+  // (keeps existing audit_id & audio_url so WaveSurfer never triggers a 404 fetch while in-flight!)
+  const chromeDisplayReport = useMemo<AuditReport>(() => {
+    if (!activeInFlightTarget) {
+      return effectiveReport;
+    }
+    return {
+      ...effectiveReport,
+      dataset_key: activeInFlightTarget.datasetKey,
+      company_name: activeInFlightTarget.companyName,
+      ticker: activeInFlightTarget.ticker,
+      fiscal_period: activeInFlightTarget.fiscalPeriod,
+      discrepancy_cards: [],
+      all_audio_claims: [],
+    };
+  }, [activeInFlightTarget, effectiveReport]);
+
+  const verifiedProofCards = useMemo(() => {
+    if (previewState === 'CLEAN_REPORT') {
+      return [];
+    }
+    return buildVerifiedProofCards(effectiveReport);
+  }, [effectiveReport, previewState]);
+
+  // Sync first contradiction (or first verified proof on clean reports) & filing page when switching reports
   useEffect(() => {
-    const firstCard = effectiveReport.discrepancy_cards?.[0] ?? null;
-    if (firstCard) {
-      setFocusedCardId(firstCard.card_id);
+    const firstDiscrepancy = effectiveReport.discrepancy_cards?.[0] ?? null;
+    const firstVerified =
+      !firstDiscrepancy && previewState !== 'CLEAN_REPORT'
+        ? buildVerifiedProofCards(effectiveReport)[0] ?? null
+        : null;
+    const initialCard = firstDiscrepancy ?? firstVerified;
+
+    if (initialCard) {
+      setFocusedCardId(initialCard.card_id);
       setDeskTab('filing');
       setPdfJumpTarget({
-        page: firstCard.filing_reality.page_number || 1,
-        citationLabel: `${firstCard.filing_reality.statement_or_table} · Page ${firstCard.filing_reality.page_number}`,
+        page: initialCard.filing_reality.page_number || 1,
+        citationLabel: `${initialCard.filing_reality.statement_or_table} · Page ${initialCard.filing_reality.page_number}`,
         nonce: Date.now(),
       });
     } else {
       setFocusedCardId(null);
       setPdfJumpTarget({ page: 1, nonce: Date.now() });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveReport.audit_id, previewState]);
 
   const pulseTransientLoader = useCallback(() => {
@@ -264,12 +334,29 @@ export const App: React.FC = () => {
   }, [effectiveReport.discrepancy_cards]);
 
   const { activeCard, activeCardIndex } = useMemo(() => {
-    const idx = sortedCards.findIndex((c) => c.card_id === focusedCardId);
-    if (idx >= 0) {
-      return { activeCard: sortedCards[idx], activeCardIndex: idx };
+    if (focusedCardId) {
+      const flaggedIdx = sortedCards.findIndex((c) => c.card_id === focusedCardId);
+      if (flaggedIdx >= 0) {
+        return { activeCard: sortedCards[flaggedIdx], activeCardIndex: flaggedIdx };
+      }
+      const verifiedIdx = verifiedProofCards.findIndex(
+        (c) => c.card_id === focusedCardId,
+      );
+      if (verifiedIdx >= 0) {
+        return {
+          activeCard: verifiedProofCards[verifiedIdx],
+          activeCardIndex: verifiedIdx,
+        };
+      }
     }
-    return { activeCard: sortedCards[0] ?? null, activeCardIndex: 0 };
-  }, [focusedCardId, sortedCards]);
+    if (sortedCards.length > 0) {
+      return { activeCard: sortedCards[0], activeCardIndex: 0 };
+    }
+    if (verifiedProofCards.length > 0) {
+      return { activeCard: verifiedProofCards[0], activeCardIndex: 0 };
+    }
+    return { activeCard: null, activeCardIndex: 0 };
+  }, [focusedCardId, sortedCards, verifiedProofCards]);
 
   const handleSelectCardEvidence = useCallback(
     (card: DiscrepancyCard, targetTab?: EvidenceDeskTab, scrollToProof = false) => {
@@ -386,6 +473,7 @@ export const App: React.FC = () => {
   const resetToHomeSummary = useCallback(() => {
     setPreviewState(null);
     setActiveFilingBriefQuery(null);
+    setLocalLaunchTarget(null);
     clearPipelineError();
     setAuthError(null);
     if (
@@ -426,6 +514,7 @@ export const App: React.FC = () => {
     (ds: DatasetKey, auditId?: string | null) => {
       setPreviewState(null);
       setActiveFilingBriefQuery(null);
+      setLocalLaunchTarget(null);
       pulseTransientLoader();
       if (auditId) {
         const matched = availableReports.find((r) => r.audit_id === auditId);
@@ -454,7 +543,7 @@ export const App: React.FC = () => {
       if (!cleaned) return;
       setPreviewState(null);
       clearPipelineError();
-      setIsAutoPreparingCompany(
+      setPreparingTargetLabel(
         `Auto-downloading ${cleaned.toUpperCase()} PDF + Call Audio & starting analysis…`,
       );
 
@@ -478,9 +567,19 @@ export const App: React.FC = () => {
               ? 'audio/mp4'
               : 'audio/mpeg';
 
-          setIsAutoPreparingCompany(
+          setPreparingTargetLabel(
             `Auto-downloading ${plan.ticker} PDF + Call Audio & starting analysis…`,
           );
+          setLocalLaunchTarget({
+            companyName: plan.company_name || plan.ticker,
+            ticker: (plan.ticker || cleaned).toUpperCase(),
+            fiscalPeriod: plan.fiscal_period || 'Latest Filing',
+            datasetKey: plan.dataset_key,
+            mode: plan.recommended_mode,
+            startedAtMs: Date.now(),
+          });
+          setActiveFilingBriefQuery(null);
+          scrollToAuditReportAnchor();
 
           const [pdfFile, audioFile] = await Promise.all([
             fetchFilingBlobAsFile(
@@ -498,34 +597,37 @@ export const App: React.FC = () => {
           triggerBrowserFileDownload(pdfFile, pdfFile.name);
           triggerBrowserFileDownload(audioFile, audioFile.name);
 
-          setIsAutoPreparingCompany(null);
-          setActiveFilingBriefQuery(null);
-          scrollToAuditReportAnchor();
+          setPreparingTargetLabel(null);
           if (typeof window !== 'undefined') {
             window.setTimeout(() => scrollToAuditReportAnchor(), 75);
           }
 
-          await runLiveAudit({
-            datasetKey: plan.dataset_key,
-            mode: plan.recommended_mode,
-            companyName: plan.company_name,
-            ticker: plan.ticker,
-            fiscalPeriod: plan.fiscal_period,
-            pdfFile,
-            audioFile,
-            useLiveSecFeed: false,
-          });
+          try {
+            await runLiveAudit({
+              datasetKey: plan.dataset_key,
+              mode: plan.recommended_mode,
+              companyName: plan.company_name,
+              ticker: plan.ticker,
+              fiscalPeriod: plan.fiscal_period,
+              pdfFile,
+              audioFile,
+              useLiveSecFeed: false,
+            });
+          } finally {
+            setLocalLaunchTarget(null);
+          }
           return;
         }
 
-        setIsAutoPreparingCompany(null);
+        setPreparingTargetLabel(null);
         setGrillWizardState({
           isOpen: true,
           initialQuery: cleaned,
           preloadedPlan: plan,
         });
       } catch {
-        setIsAutoPreparingCompany(null);
+        setPreparingTargetLabel(null);
+        setLocalLaunchTarget(null);
         setGrillWizardState({
           isOpen: true,
           initialQuery: cleaned,
@@ -539,18 +641,19 @@ export const App: React.FC = () => {
   const driftCount = activeCard?.historical_drift?.length ?? 0;
   const totalReportDriftCount = useMemo(
     () =>
-      (effectiveReport.discrepancy_cards || []).reduce(
+      [...sortedCards, ...verifiedProofCards].reduce(
         (acc, c) => acc + (c.historical_drift?.length || 0),
         0,
       ),
-    [effectiveReport.discrepancy_cards],
+    [sortedCards, verifiedProofCards],
   );
   const displayedDriftBadge = driftCount > 0 ? driftCount : totalReportDriftCount;
   const isKineticActive =
     isRunningAudit ||
     isLoadingInitial ||
     isTransientSeeking ||
-    Boolean(isAutoPreparingCompany);
+    Boolean(preparingTargetLabel) ||
+    Boolean(activeInFlightTarget);
 
   const fullScreenFriendlyError = useMemo(() => {
     if (previewState === 'NOT_FOUND') {
@@ -605,6 +708,10 @@ export const App: React.FC = () => {
     }
     return null;
   }, [authError, pipelineError, previewState]);
+
+  const isActiveCardVerified = Boolean(
+    activeCard && !activeCard.verified_math.discrepancy_detected,
+  );
 
   return (
     <div
@@ -678,11 +785,14 @@ export const App: React.FC = () => {
 
       {/* Option E v2 56px Top Command Header */}
       <InstitutionalHeader
-        report={effectiveReport}
-        selectedDataset={selectedDataset}
+        report={chromeDisplayReport}
+        selectedDataset={
+          activeInFlightTarget ? activeInFlightTarget.datasetKey : selectedDataset
+        }
         onSelectDataset={(ds) => {
           setPreviewState(null);
           setActiveFilingBriefQuery(null);
+          setLocalLaunchTarget(null);
           pulseTransientLoader();
           selectDataset(ds);
         }}
@@ -695,7 +805,21 @@ export const App: React.FC = () => {
         isScrolled={isHeaderScrolled}
         onRunAudit={async (params) => {
           setActiveFilingBriefQuery(null);
-          return runLiveAudit(params);
+          const cleanTicker = (params.ticker?.trim() || 'AUDIT').toUpperCase();
+          setLocalLaunchTarget({
+            companyName: params.companyName?.trim() || cleanTicker,
+            ticker: cleanTicker,
+            fiscalPeriod: params.fiscalPeriod?.trim() || 'Latest Filing',
+            datasetKey: params.datasetKey,
+            mode: params.mode,
+            startedAtMs: Date.now(),
+          });
+          scrollToAuditReportAnchor();
+          try {
+            return await runLiveAudit(params);
+          } finally {
+            setLocalLaunchTarget(null);
+          }
         }}
         onOpenCopilot={() => setIsCopilotOpen(true)}
         onTogglePipelineDrawer={() => setIsPipelineDrawerOpen((prev) => !prev)}
@@ -710,7 +834,7 @@ export const App: React.FC = () => {
 
       {/* Collapsible 7-Step Trail Banner */}
       <PipelineGraphStepper
-        events={report.pipeline_events || []}
+        events={isRunningAudit ? report.pipeline_events || [] : report.pipeline_events || []}
         criticPassesCompleted={report.critic_passes_completed || 1}
         isRunning={isRunningAudit}
         isOpenWhenIdle={isPipelineDrawerOpen}
@@ -743,11 +867,12 @@ export const App: React.FC = () => {
         <main className="ev2-main">
           {/* 0. First-Glance Company Search & Add Omnibar */}
           <CompanySearchOmnibar
-            activeReportId={effectiveReport.audit_id}
+            activeReportId={chromeDisplayReport.audit_id}
             availableReports={availableReports}
             onSelectExistingReport={(rep) => {
               setPreviewState(null);
               setActiveFilingBriefQuery(null);
+              setLocalLaunchTarget(null);
               pulseTransientLoader();
               selectExistingReport(rep);
               scrollToAuditReportAnchor();
@@ -768,7 +893,7 @@ export const App: React.FC = () => {
             }
           />
 
-          {isAutoPreparingCompany && (
+          {preparingTargetLabel && (
             <div
               className="ev2-auto-prepare-pill"
               role="status"
@@ -777,7 +902,7 @@ export const App: React.FC = () => {
             >
               <div className="ev2-auto-prepare-pill-left">
                 <span className="e2-spinner" aria-hidden="true" />
-                <span>{isAutoPreparingCompany}</span>
+                <span>{preparingTargetLabel}</span>
               </div>
               <span
                 className="tabular-mono"
@@ -794,7 +919,7 @@ export const App: React.FC = () => {
               onBackToFeed={() => setActiveFilingBriefQuery(null)}
               onOpenCompletedAudit={handleOpenAuditedDataset}
               onAutoAnalyzeCompany={(q) => void handleAutoAnalyzeCompany(q)}
-              isAutoAnalyzing={Boolean(isAutoPreparingCompany)}
+              isAutoAnalyzing={Boolean(preparingTargetLabel)}
               onStartAuditWithFiling={(prefill) =>
                 setAddCompanyRequest({
                   nonce: Date.now(),
@@ -821,359 +946,511 @@ export const App: React.FC = () => {
                 <div className="ev2-audit-divider-bar">
                   <div className="ev2-audit-divider-left">
                     <span className="ev2-audit-divider-kicker">
-                      Featured Call-vs-Filing Audit Reports
+                      {activeInFlightTarget
+                        ? 'Live Call-vs-Filing Verification In Progress'
+                        : 'Featured Call-vs-Filing Audit Reports'}
                     </span>
                     <span className="ev2-audit-divider-sub">
-                      Spoken executive claims cross-checked against statutory filings
+                      {activeInFlightTarget
+                        ? `${activeInFlightTarget.companyName} (${activeInFlightTarget.ticker}) · ${activeInFlightTarget.fiscalPeriod}`
+                        : 'Spoken executive claims cross-checked against statutory filings'}
                     </span>
                   </div>
 
-                  <div
-                    className="ev2-audit-switcher"
-                    role="group"
-                    aria-label="Featured audited company switcher"
-                  >
-                    {(
-                      [
-                        { key: 'US_10Q' as DatasetKey, label: 'HP Inc.', ticker: 'HPQ' },
-                        { key: 'SEBI_LODR' as DatasetKey, label: 'Infosys', ticker: 'INFY' },
-                        { key: 'IPO_DRHP' as DatasetKey, label: 'Fractal', ticker: 'FRAC' },
-                      ] as const
-                    ).map((item) => {
-                      const isSelected = selectedDataset === item.key && !previewState;
+                  {activeInFlightTarget ? (
+                    <span className="ev2-status-chip tabular-mono">
+                      Auditing {activeInFlightTarget.ticker}
+                    </span>
+                  ) : (
+                    (() => {
+                      const activeTickerUpper = (effectiveReport.ticker || '')
+                        .trim()
+                        .toUpperCase();
+                      const isCustomReportActive =
+                        Boolean(activeTickerUpper) &&
+                        !['HPQ', 'INFY', 'FRAC', 'FRACTAL'].includes(
+                          activeTickerUpper,
+                        ) &&
+                        !previewState;
+                      const rawCustomLabel = (
+                        effectiveReport.company_name || activeTickerUpper
+                      )
+                        .replace(
+                          /\s+(Limited|Ltd\.?|Corporation|Corp\.?|Incorporated|Inc\.?|PLC)$/i,
+                          '',
+                        )
+                        .trim();
+                      const shortCustomLabel =
+                        rawCustomLabel.length > 18
+                          ? `${rawCustomLabel.slice(0, 17).trimEnd()}…`
+                          : rawCustomLabel || activeTickerUpper;
+
                       return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          className={`ev2-audit-switch-pill ${
-                            isSelected ? 'is-active' : ''
-                          }`}
-                          onClick={() => {
-                            setPreviewState(null);
-                            pulseTransientLoader();
-                            selectDataset(item.key);
-                          }}
+                        <div
+                          className="ev2-audit-switcher"
+                          role="group"
+                          aria-label="Featured audited company switcher"
                         >
-                          <span>{item.label}</span>
-                          <span className="tabular-mono ev2-audit-switch-ticker">
-                            {item.ticker}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 1. Full-Width Frosted Hero Scorecard */}
-                <ExecutiveCredibilityDial report={effectiveReport} />
-
-                {/* 2. 2×2 Compact Finding Cards Grid */}
-                <DiscrepancyCardList
-                  report={effectiveReport}
-                  density={density}
-                  onChangeDensity={setDensity}
-                  focusedCardId={focusedCardId}
-                  onSelectCardEvidence={handleSelectCardEvidence}
-                  onPlayAudioAtSec={handlePlayAudioAtSec}
-                  onJumpPdfPage={(page, label, cardId) => {
-                    handleJumpPdfPage(page, label, cardId);
-                    setDeskTab('pdf');
-                    scrollToProofSheet();
-                  }}
-                  onOpenEvidenceTab={handleOpenEvidenceTab}
-                  onScrollToProofSheet={scrollToProofSheet}
-                  onResetCleanPreview={
-                    previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
-                  }
-                />
-
-                {/* 3. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid */}
-                {activeCard && (
-                  <section
-                    ref={proofSheetRef}
-                    className={`ev2-evidence-sheet evidence-desk-pane ${
-                      isProofLockedPulse ? 'is-locked-pulse' : ''
-                    }`}
-                    aria-label="Side-by-Side Proof"
-                  >
-              <div className="ev2-sheet-head desk-top-header">
-                <div>
-                  <div className="ev2-sheet-kicker">
-                    Side-by-Side Proof · Official Report Page{' '}
-                    {activeCard.filing_reality.page_number}
-                  </div>
-                  <h2 className="ev2-sheet-title">
-                    {activeCard.filing_reality.statement_or_table}
-                  </h2>
-                </div>
-
-                <div className="ev2-seg-group" role="tablist" aria-label="Evidence Views">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={deskTab === 'filing'}
-                    data-testid="desk-tab-filing"
-                    className={`ev2-seg-btn ${deskTab === 'filing' ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setDeskTab('filing');
-                      ensureProofSheetVisible();
-                    }}
-                  >
-                    Numbers in Report
-                  </button>
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={deskTab === 'pdf'}
-                    data-testid="desk-tab-pdf"
-                    className={`ev2-seg-btn ${deskTab === 'pdf' ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setDeskTab('pdf');
-                      ensureProofSheetVisible();
-                    }}
-                  >
-                    Official Filing PDF (Page {pdfJumpTarget.page})
-                  </button>
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={deskTab === 'history'}
-                    data-testid="desk-tab-history"
-                    className={`ev2-seg-btn ${deskTab === 'history' ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setDeskTab('history');
-                      ensureProofSheetVisible();
-                    }}
-                  >
-                    What They Said Past Quarters
-                    {displayedDriftBadge > 0 ? ` (${displayedDriftBadge})` : ''}
-                  </button>
-
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={deskTab === 'proof'}
-                    data-testid="desk-tab-proof"
-                    className={`ev2-seg-btn ${deskTab === 'proof' ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setDeskTab('proof');
-                      ensureProofSheetVisible();
-                    }}
-                  >
-                    Math Double-Check
-                  </button>
-                </div>
-              </div>
-
-              {/* Always-mounted Citation & Page Jump Strip (keeps #page=N synced) */}
-              <PdfDeepViewer
-                report={effectiveReport}
-                jumpTarget={pdfJumpTarget}
-                onManualPageChange={(nextPage) => handleJumpPdfPage(nextPage)}
-                showFrame={false}
-                onRequestOpenPdfTab={() => setDeskTab('pdf')}
-              />
-
-              <div className="ev2-sheet-body">
-                <div className="ev2-evidence-split">
-                  {/* Left: Verbatim Spoken Quote + Plain-English Explanation + Clarity Tags */}
-                  <div>
-                    <div className="ev2-quote-box">
-                      <div
-                        style={{
-                          fontSize: '11.5px',
-                          color: 'var(--ink-muted)',
-                          marginBottom: '6px',
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                        }}
-                      >
-                        <span>
-                          What {activeCard.audio_claim.speaker_role} said at{' '}
-                          {activeCard.audio_claim.timestamp_mm_ss}:
-                        </span>
-                        <button
-                          type="button"
-                          className="ev2-time-pill tabular-mono"
-                          onClick={() =>
-                            handlePlayAudioAtSec(
-                              activeCard.audio_claim.audio_timestamp_sec,
-                              activeCard.card_id,
-                              { autoplay: true },
-                            )
-                          }
-                        >
-                          <Play size={10} />
-                          Hear Clip ({activeCard.audio_claim.timestamp_mm_ss})
-                        </button>
-                      </div>
-                      <blockquote className="ev2-quote-text">
-                        &ldquo;{activeCard.audio_claim.verbatim_quote}&rdquo;
-                      </blockquote>
-                    </div>
-
-                    <p className="ev2-analysis-text">{activeCard.forensic_analysis}</p>
-
-                    <div className="ev2-feedback-row">
-                      <span style={{ fontSize: '11px', color: 'var(--ink-muted)', marginRight: '2px' }}>
-                        Was this clear?
-                      </span>
-                      {FEEDBACK_TAGS_SEEDED.map((tag) => {
-                        const count = effectiveReport.feedback_counts?.[tag] ?? 0;
-                        const voteKey = `${effectiveReport.audit_id}:${activeCard.card_id}:${tag}`;
-                        const hasVoted = Boolean(votedKeys[voteKey]);
-                        const tagSlug = tag.toLowerCase().replace(/\s+/g, '-');
-
-                        return (
-                          <button
-                            key={tag}
-                            type="button"
-                            data-testid={`feedback-tag-${activeCardIndex}-${tagSlug}`}
-                            className={`feedback-tag-btn ${hasVoted ? 'is-voted' : ''}`}
-                            onClick={() => submitFeedbackTag(tag, activeCard.card_id)}
-                          >
-                            <ThumbsUp size={10} />
-                            <span>{tag}</span>
-                            {count > 0 && (
-                              <span className="tabular-mono" style={{ fontWeight: 600 }}>
-                                {count}
+                          {isCustomReportActive && (
+                            <button
+                              type="button"
+                              data-testid={`custom-audit-pill-${activeTickerUpper}`}
+                              className="ev2-audit-switch-pill is-active"
+                              onClick={() => scrollToAuditReportAnchor()}
+                            >
+                              <span>{shortCustomLabel}</span>
+                              <span className="tabular-mono ev2-audit-switch-ticker">
+                                {activeTickerUpper}
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                            </button>
+                          )}
 
-                  {/* Right: Segmented Tab Content (Numbers in Report / PDF / Drift / Math Proof) */}
-                  <div
-                    key={`${activeCard.card_id}-${deskTab}`}
-                    className="desk-tab-panel ev2-tab-glide"
-                  >
-                    {deskTab === 'filing' && (
-                      <div>
-                        <table className="ev2-table statutory-table">
-                          <thead>
-                            <tr>
-                              <th>Line in Official Report</th>
-                              <th>This Period ({effectiveReport.fiscal_period})</th>
-                              <th>Last Period ({activeCard.filing_reality.comparison_basis})</th>
-                              <th>Real Change</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr>
-                              <td style={{ fontWeight: 500 }}>
-                                Claimed on Call ({activeCard.audio_claim.speaker_role})
-                              </td>
-                              <td className="tabular-mono num">
-                                {activeCard.audio_claim.claimed_value_raw}
-                              </td>
-                              <td className="tabular-mono num" style={{ color: 'var(--ink-muted)' }}>
-                                {activeCard.audio_claim.comparison_basis}
-                              </td>
-                              <td className="tabular-mono num" style={{ color: 'var(--accent-claim)', fontWeight: 600 }}>
-                                Spoken Claim
-                              </td>
-                            </tr>
-                            <tr className="is-highlight-row">
-                              <td style={{ fontWeight: 600 }}>
-                                {activeCard.filing_reality.metric_name} (
-                                {formatUnitDisplay(activeCard.filing_reality.unit)})
-                              </td>
-                              <td className="tabular-mono num">
-                                {formatDecimalDisplay(activeCard.filing_reality.current_period_value)}
-                              </td>
-                              <td className="tabular-mono num" style={{ color: 'var(--ink-muted)' }}>
-                                {formatDecimalDisplay(activeCard.filing_reality.prior_period_value)}
-                              </td>
-                              <td
-                                className="tabular-mono num"
-                                style={{ fontWeight: 700, color: 'var(--sev-critical-text)' }}
+                          {(
+                            [
+                              {
+                                key: 'US_10Q' as DatasetKey,
+                                label: 'HP Inc.',
+                                ticker: 'HPQ',
+                              },
+                              {
+                                key: 'SEBI_LODR' as DatasetKey,
+                                label: 'Infosys',
+                                ticker: 'INFY',
+                              },
+                              {
+                                key: 'IPO_DRHP' as DatasetKey,
+                                label: 'Fractal',
+                                ticker: 'FRAC',
+                              },
+                            ] as const
+                          ).map((item) => {
+                            const isSelected =
+                              !isCustomReportActive &&
+                              selectedDataset === item.key &&
+                              !previewState;
+                            return (
+                              <button
+                                key={item.key}
+                                type="button"
+                                className={`ev2-audit-switch-pill ${
+                                  isSelected ? 'is-active' : ''
+                                }`}
+                                onClick={() => {
+                                  setPreviewState(null);
+                                  pulseTransientLoader();
+                                  selectDataset(item.key);
+                                }}
                               >
-                                {formatSignedBps(activeCard.verified_math.computed_bps_delta)} (
-                                {formatSignedPct(activeCard.verified_math.computed_pct_delta)})
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-
-                        {(activeCard.filing_reality.footnote_ref ||
-                          activeCard.filing_reality.footnote_disclosure_risk) && (
-                          <div className="ev2-footnote">
-                            {activeCard.filing_reality.footnote_ref && (
-                              <strong style={{ color: 'var(--ink-primary)' }}>
-                                {activeCard.filing_reality.footnote_ref}:{' '}
-                              </strong>
-                            )}
-                            {activeCard.filing_reality.footnote_disclosure_risk}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {deskTab === 'pdf' && (() => {
-                      const resolvedPdfBase = resolveAuditMediaUrl(
-                        effectiveReport.audit_id,
-                        effectiveReport.pdf_url,
-                        'pdf',
-                      ).split('#')[0];
-                      const pdfUrlWithPage = `${resolvedPdfBase}#page=${pdfJumpTarget.page}&view=FitH&navpanes=0`;
-                      return (
-                        <div className="pdf-frame-wrapper">
-                          <object
-                            key={`${effectiveReport.audit_id}-p${pdfJumpTarget.page}-n${pdfJumpTarget.nonce}`}
-                            data={pdfUrlWithPage}
-                            type="application/pdf"
-                            className="pdf-iframe"
-                            aria-label={`Official Filing PDF ${effectiveReport.company_name} page ${pdfJumpTarget.page}`}
-                          >
-                            <iframe
-                              title={`Official Filing PDF — ${effectiveReport.company_name} (Page ${pdfJumpTarget.page})`}
-                              src={pdfUrlWithPage}
-                              className="pdf-iframe"
-                            />
-                          </object>
+                                <span>{item.label}</span>
+                                <span className="tabular-mono ev2-audit-switch-ticker">
+                                  {item.ticker}
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
                       );
-                    })()}
-
-                    {deskTab === 'history' && (
-                      <HistoricalDriftTimeline
-                        matches={activeCard.historical_drift}
-                        currentPeriodLabel={effectiveReport.fiscal_period}
-                        currentClaimSummary={`${activeCard.audio_claim.speaker_role} claimed "${activeCard.audio_claim.claimed_value_raw}", whereas the filing reports ${formatDecimalDisplay(
-                          activeCard.filing_reality.current_period_value,
-                        )} (${formatUnitDisplay(activeCard.filing_reality.unit)}).`}
-                        allCards={sortedCards}
-                        onSelectCard={(card) => handleSelectCardEvidence(card, 'history', false)}
-                      />
-                    )}
-
-                    {deskTab === 'proof' && (
-                      <SandboxProofInspector
-                        verifiedMath={activeCard.verified_math}
-                        report={effectiveReport}
-                        testIdPrefix="desk-proof-toggle-"
-                      />
-                    )}
-                  </div>
+                    })()
+                  )}
                 </div>
-              </div>
-            </section>
-          )}
+
+                {activeInFlightTarget ? (
+                  <LiveAuditLoadingStudio
+                    target={activeInFlightTarget}
+                    events={isRunningAudit ? report.pipeline_events || [] : []}
+                  />
+                ) : (
+                  <>
+                    {/* 1. Full-Width Frosted Hero Scorecard */}
+                    <ExecutiveCredibilityDial report={effectiveReport} />
+
+                    {/* 2. 2×2 Compact Finding / Verified Proof Cards Grid */}
+                    <DiscrepancyCardList
+                      report={effectiveReport}
+                      density={density}
+                      onChangeDensity={setDensity}
+                      focusedCardId={focusedCardId}
+                      onSelectCardEvidence={handleSelectCardEvidence}
+                      onPlayAudioAtSec={handlePlayAudioAtSec}
+                      onJumpPdfPage={(page, label, cardId) => {
+                        handleJumpPdfPage(page, label, cardId);
+                        setDeskTab('pdf');
+                        scrollToProofSheet();
+                      }}
+                      onOpenEvidenceTab={handleOpenEvidenceTab}
+                      onScrollToProofSheet={scrollToProofSheet}
+                      onResetCleanPreview={
+                        previewState === 'CLEAN_REPORT' ? resetToHomeSummary : undefined
+                      }
+                    />
+
+                    {/* 3. Full-Width Side-by-Side Proof Sheet Below 2×2 Grid */}
+                    {activeCard && (
+                      <section
+                        ref={proofSheetRef}
+                        className={`ev2-evidence-sheet evidence-desk-pane ${
+                          isProofLockedPulse ? 'is-locked-pulse' : ''
+                        }`}
+                        aria-label="Side-by-Side Proof"
+                      >
+                        <div className="ev2-sheet-head desk-top-header">
+                          <div>
+                            <div className="ev2-sheet-kicker">
+                              Side-by-Side Proof · Official Report Page{' '}
+                              {activeCard.filing_reality.page_number}
+                            </div>
+                            <h2 className="ev2-sheet-title">
+                              {activeCard.filing_reality.statement_or_table}
+                            </h2>
+                          </div>
+
+                          <div
+                            className="ev2-seg-group"
+                            role="tablist"
+                            aria-label="Evidence Views"
+                          >
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={deskTab === 'filing'}
+                              data-testid="desk-tab-filing"
+                              className={`ev2-seg-btn ${
+                                deskTab === 'filing' ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setDeskTab('filing');
+                                ensureProofSheetVisible();
+                              }}
+                            >
+                              Numbers in Report
+                            </button>
+
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={deskTab === 'pdf'}
+                              data-testid="desk-tab-pdf"
+                              className={`ev2-seg-btn ${
+                                deskTab === 'pdf' ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setDeskTab('pdf');
+                                ensureProofSheetVisible();
+                              }}
+                            >
+                              Official Filing PDF (Page {pdfJumpTarget.page})
+                            </button>
+
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={deskTab === 'history'}
+                              data-testid="desk-tab-history"
+                              className={`ev2-seg-btn ${
+                                deskTab === 'history' ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setDeskTab('history');
+                                ensureProofSheetVisible();
+                              }}
+                            >
+                              What They Said Past Quarters
+                              {displayedDriftBadge > 0 ? ` (${displayedDriftBadge})` : ''}
+                            </button>
+
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={deskTab === 'proof'}
+                              data-testid="desk-tab-proof"
+                              className={`ev2-seg-btn ${
+                                deskTab === 'proof' ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setDeskTab('proof');
+                                ensureProofSheetVisible();
+                              }}
+                            >
+                              Math Double-Check
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Always-mounted Citation & Page Jump Strip (keeps #page=N synced) */}
+                        <PdfDeepViewer
+                          report={effectiveReport}
+                          jumpTarget={pdfJumpTarget}
+                          onManualPageChange={(nextPage) => handleJumpPdfPage(nextPage)}
+                          showFrame={false}
+                          onRequestOpenPdfTab={() => setDeskTab('pdf')}
+                        />
+
+                        <div className="ev2-sheet-body">
+                          <div className="ev2-evidence-split">
+                            {/* Left: Verbatim Spoken Quote + Plain-English Explanation + Clarity Tags */}
+                            <div>
+                              <div className="ev2-quote-box">
+                                <div
+                                  style={{
+                                    fontSize: '11.5px',
+                                    color: 'var(--ink-muted)',
+                                    marginBottom: '6px',
+                                    fontWeight: 600,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '8px',
+                                  }}
+                                >
+                                  <span>
+                                    What {activeCard.audio_claim.speaker_role} said at{' '}
+                                    {activeCard.audio_claim.timestamp_mm_ss}:
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="ev2-time-pill tabular-mono"
+                                    onClick={() =>
+                                      handlePlayAudioAtSec(
+                                        activeCard.audio_claim.audio_timestamp_sec,
+                                        activeCard.card_id,
+                                        { autoplay: true },
+                                      )
+                                    }
+                                  >
+                                    <Play size={10} />
+                                    Hear Clip ({activeCard.audio_claim.timestamp_mm_ss})
+                                  </button>
+                                </div>
+                                <blockquote className="ev2-quote-text">
+                                  &ldquo;{activeCard.audio_claim.verbatim_quote}&rdquo;
+                                </blockquote>
+                              </div>
+
+                              <p className="ev2-analysis-text">
+                                {activeCard.forensic_analysis}
+                              </p>
+
+                              <div className="ev2-feedback-row">
+                                <span
+                                  style={{
+                                    fontSize: '11px',
+                                    color: 'var(--ink-muted)',
+                                    marginRight: '2px',
+                                  }}
+                                >
+                                  Was this clear?
+                                </span>
+                                {FEEDBACK_TAGS_SEEDED.map((tag) => {
+                                  const count = effectiveReport.feedback_counts?.[tag] ?? 0;
+                                  const voteKey = `${effectiveReport.audit_id}:${activeCard.card_id}:${tag}`;
+                                  const hasVoted = Boolean(votedKeys[voteKey]);
+                                  const tagSlug = tag.toLowerCase().replace(/\s+/g, '-');
+
+                                  return (
+                                    <button
+                                      key={tag}
+                                      type="button"
+                                      data-testid={`feedback-tag-${activeCardIndex}-${tagSlug}`}
+                                      className={`feedback-tag-btn ${
+                                        hasVoted ? 'is-voted' : ''
+                                      }`}
+                                      onClick={() =>
+                                        submitFeedbackTag(tag, activeCard.card_id)
+                                      }
+                                    >
+                                      <ThumbsUp size={10} />
+                                      <span>{tag}</span>
+                                      {count > 0 && (
+                                        <span
+                                          className="tabular-mono"
+                                          style={{ fontWeight: 600 }}
+                                        >
+                                          {count}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Right: Segmented Tab Content (Numbers in Report / PDF / Drift / Math Proof) */}
+                            <div
+                              key={`${activeCard.card_id}-${deskTab}`}
+                              className="desk-tab-panel ev2-tab-glide"
+                            >
+                              {deskTab === 'filing' && (
+                                <div>
+                                  <table className="ev2-table statutory-table">
+                                    <thead>
+                                      <tr>
+                                        <th>Line in Official Report</th>
+                                        <th>This Period ({effectiveReport.fiscal_period})</th>
+                                        <th>
+                                          Last Period (
+                                          {activeCard.filing_reality.comparison_basis})
+                                        </th>
+                                        <th>Real Change</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      <tr>
+                                        <td style={{ fontWeight: 500 }}>
+                                          Claimed on Call (
+                                          {activeCard.audio_claim.speaker_role})
+                                        </td>
+                                        <td className="tabular-mono num">
+                                          {activeCard.audio_claim.claimed_value_raw}
+                                        </td>
+                                        <td
+                                          className="tabular-mono num"
+                                          style={{ color: 'var(--ink-muted)' }}
+                                        >
+                                          {activeCard.audio_claim.comparison_basis}
+                                        </td>
+                                        <td
+                                          className="tabular-mono num"
+                                          style={{
+                                            color: 'var(--accent-claim)',
+                                            fontWeight: 600,
+                                          }}
+                                        >
+                                          Spoken Claim
+                                        </td>
+                                      </tr>
+                                      <tr
+                                        className={
+                                          isActiveCardVerified
+                                            ? 'is-verified-row'
+                                            : 'is-highlight-row'
+                                        }
+                                      >
+                                        <td style={{ fontWeight: 600 }}>
+                                          {activeCard.filing_reality.metric_name} (
+                                          {formatUnitDisplay(
+                                            activeCard.filing_reality.unit,
+                                          )}
+                                          )
+                                        </td>
+                                        <td className="tabular-mono num">
+                                          {formatDecimalDisplay(
+                                            activeCard.filing_reality.current_period_value,
+                                          )}
+                                        </td>
+                                        <td
+                                          className="tabular-mono num"
+                                          style={{ color: 'var(--ink-muted)' }}
+                                        >
+                                          {formatDecimalDisplay(
+                                            activeCard.filing_reality.prior_period_value,
+                                          )}
+                                        </td>
+                                        <td
+                                          className="tabular-mono num"
+                                          style={{
+                                            fontWeight: 700,
+                                            color: isActiveCardVerified
+                                              ? 'var(--verified-text)'
+                                              : 'var(--sev-critical-text)',
+                                          }}
+                                        >
+                                          {formatSignedBps(
+                                            activeCard.verified_math.computed_bps_delta,
+                                          )}{' '}
+                                          (
+                                          {formatSignedPct(
+                                            activeCard.verified_math.computed_pct_delta,
+                                          )}
+                                          )
+                                        </td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+
+                                  {(activeCard.filing_reality.footnote_ref ||
+                                    activeCard.filing_reality.footnote_disclosure_risk) && (
+                                    <div className="ev2-footnote">
+                                      {activeCard.filing_reality.footnote_ref && (
+                                        <strong style={{ color: 'var(--ink-primary)' }}>
+                                          {activeCard.filing_reality.footnote_ref}:{' '}
+                                        </strong>
+                                      )}
+                                      {activeCard.filing_reality.footnote_disclosure_risk}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {deskTab === 'pdf' &&
+                                (() => {
+                                  const resolvedPdfBase = resolveAuditMediaUrl(
+                                    effectiveReport.audit_id,
+                                    effectiveReport.pdf_url,
+                                    'pdf',
+                                  ).split('#')[0];
+                                  const pdfUrlWithPage = `${resolvedPdfBase}#page=${pdfJumpTarget.page}&view=FitH&navpanes=0`;
+                                  return (
+                                    <div className="pdf-frame-wrapper">
+                                      <object
+                                        key={`${effectiveReport.audit_id}-p${pdfJumpTarget.page}-n${pdfJumpTarget.nonce}`}
+                                        data={pdfUrlWithPage}
+                                        type="application/pdf"
+                                        className="pdf-iframe"
+                                        aria-label={`Official Filing PDF ${effectiveReport.company_name} page ${pdfJumpTarget.page}`}
+                                      >
+                                        <iframe
+                                          title={`Official Filing PDF — ${effectiveReport.company_name} (Page ${pdfJumpTarget.page})`}
+                                          src={pdfUrlWithPage}
+                                          className="pdf-iframe"
+                                        />
+                                      </object>
+                                    </div>
+                                  );
+                                })()}
+
+                              {deskTab === 'history' && (
+                                <HistoricalDriftTimeline
+                                  matches={activeCard.historical_drift}
+                                  currentPeriodLabel={effectiveReport.fiscal_period}
+                                  currentClaimSummary={
+                                    isActiveCardVerified
+                                      ? `${activeCard.audio_claim.speaker_role} reported "${activeCard.audio_claim.claimed_value_raw}", matching the official filing figure of ${formatDecimalDisplay(
+                                          activeCard.filing_reality.current_period_value,
+                                        )} (${formatUnitDisplay(activeCard.filing_reality.unit)}).`
+                                      : `${activeCard.audio_claim.speaker_role} claimed "${activeCard.audio_claim.claimed_value_raw}", whereas the filing reports ${formatDecimalDisplay(
+                                          activeCard.filing_reality.current_period_value,
+                                        )} (${formatUnitDisplay(activeCard.filing_reality.unit)}).`
+                                  }
+                                  allCards={
+                                    sortedCards.length > 0 ? sortedCards : verifiedProofCards
+                                  }
+                                  onSelectCard={(card) =>
+                                    handleSelectCardEvidence(card, 'history', false)
+                                  }
+                                />
+                              )}
+
+                              {deskTab === 'proof' && (
+                                <SandboxProofInspector
+                                  verifiedMath={activeCard.verified_math}
+                                  report={effectiveReport}
+                                  testIdPrefix="desk-proof-toggle-"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
               </div>
 
               <footer className="ev2-scroll-end-seal">
                 <span>
                   MarginCall · Every number double-checked directly against the official company report
                 </span>
-                {activeCard?.verified_math?.sha256_proof_hash && (
+                {!activeInFlightTarget && activeCard?.verified_math?.sha256_proof_hash && (
                   <span className="tabular-mono">
                     Verified Receipt #{activeCard.verified_math.sha256_proof_hash.slice(0, 10).toUpperCase()}
                   </span>
@@ -1188,9 +1465,9 @@ export const App: React.FC = () => {
 
       {/* 4. Floating Centered Bottom Machined Audio Transport Console */}
       <WaveformAcousticPane
-        report={effectiveReport}
+        report={chromeDisplayReport}
         seekRequest={seekRequest}
-        focusedCardId={focusedCardId}
+        focusedCardId={activeInFlightTarget ? null : focusedCardId}
         onSelectCard={(card) => handleSelectCardEvidence(card)}
         onOpenCopilot={() => setIsCopilotOpen(true)}
         isDark={haloTheme === 'G3'}
@@ -1207,11 +1484,23 @@ export const App: React.FC = () => {
         onCompleteAndAnalyze={async (payload) => {
           setGrillWizardState((prev) => ({ ...prev, isOpen: false }));
           setActiveFilingBriefQuery(null);
+          setLocalLaunchTarget({
+            companyName: payload.companyName || payload.ticker,
+            ticker: (payload.ticker || 'AUDIT').toUpperCase(),
+            fiscalPeriod: payload.fiscalPeriod || 'Latest Filing',
+            datasetKey: payload.datasetKey,
+            mode: payload.mode,
+            startedAtMs: Date.now(),
+          });
           scrollToAuditReportAnchor();
           if (typeof window !== 'undefined') {
             window.setTimeout(() => scrollToAuditReportAnchor(), 75);
           }
-          await runLiveAudit(payload);
+          try {
+            await runLiveAudit(payload);
+          } finally {
+            setLocalLaunchTarget(null);
+          }
         }}
       />
 
@@ -1219,7 +1508,7 @@ export const App: React.FC = () => {
       <LiveVoiceCopilotDrawer
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
-        report={effectiveReport}
+        report={chromeDisplayReport}
         onJumpPdfPage={(page, label) => {
           handleJumpPdfPage(page, label);
           setDeskTab('pdf');
