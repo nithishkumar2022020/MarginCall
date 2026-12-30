@@ -23,6 +23,10 @@ import {
 } from 'firebase/firestore';
 import type { AuditReport, SeededFeedbackTag } from '../types/vericall';
 
+const rawCloudProvider = import.meta.env.VITE_CLOUD_PROVIDER as string | undefined;
+export const cloudProvider = (rawCloudProvider || 'gcp').trim().toLowerCase();
+export const isAzureMode = cloudProvider === 'azure';
+
 export interface ResolvedFirebaseConfig extends FirebaseOptions {
   isConfigured: boolean;
 }
@@ -31,13 +35,48 @@ function resolveFirebaseConfig(): ResolvedFirebaseConfig {
   const infraFallback =
     typeof __INFRA_FIREBASE_CONFIG__ !== 'undefined' ? __INFRA_FIREBASE_CONFIG__ : {};
 
-  const projectId =
-    import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-    infraFallback.projectId ||
-    'gemini-sprints26hyd-1328';
+  const envProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim() || '';
+  const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '';
 
-  const apiKey =
-    import.meta.env.VITE_FIREBASE_API_KEY?.trim() || infraFallback.apiKey || '';
+  if (isAzureMode) {
+    const isExplicitAzureFirebaseConfig =
+      Boolean(envApiKey) &&
+      envApiKey !== (infraFallback.apiKey || '') &&
+      Boolean(envProjectId) &&
+      envProjectId !== 'gemini-sprints26hyd-1328';
+
+    const projectId = isExplicitAzureFirebaseConfig ? envProjectId : '';
+    const apiKey = isExplicitAzureFirebaseConfig ? envApiKey : '';
+    const authDomain =
+      import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() ||
+      (projectId ? `${projectId}.firebaseapp.com` : '');
+    const storageBucket =
+      import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() ||
+      (projectId ? `${projectId}.firebasestorage.app` : '');
+    const messagingSenderId =
+      import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || '';
+    const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim() || '';
+
+    const isPortlessLocalStaticHost =
+      typeof window !== 'undefined' &&
+      window.location.protocol === 'http:' &&
+      window.location.hostname === 'localhost' &&
+      window.location.port === '';
+
+    return {
+      apiKey,
+      authDomain,
+      projectId,
+      storageBucket,
+      messagingSenderId,
+      appId,
+      isConfigured: Boolean(apiKey && projectId && !isPortlessLocalStaticHost),
+    };
+  }
+
+  const projectId = envProjectId || infraFallback.projectId || 'gemini-sprints26hyd-1328';
+
+  const apiKey = envApiKey || infraFallback.apiKey || '';
 
   const authDomain =
     import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() ||
@@ -106,6 +145,11 @@ export interface TerminalSessionState {
 }
 
 const LOCAL_GUEST_STORAGE_KEY = 'vericall_terminal_guest_uid';
+const AZURE_GUEST_STORAGE_KEY = 'vericall_azure_guest_uid';
+const AZURE_GUEST_UID_PATTERN = /^[a-zA-Z0-9-]{6,64}$/;
+
+let azureSessionSignedOut = false;
+const azureAuthListeners = new Set<(user: User | null, state: TerminalSessionState) => void>();
 
 function getOrCreateLocalGuestUid(): string {
   try {
@@ -121,9 +165,78 @@ function getOrCreateLocalGuestUid(): string {
   }
 }
 
+function generateAzureGuestUid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `azguest-${hex}`;
+  }
+  const randomSlug = Math.random()
+    .toString(36)
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(0, 12)
+    .padEnd(8, '0');
+  return `azguest-${randomSlug}`;
+}
+
+function getOrCreateAzureGuestUid(): string {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const existing = window.sessionStorage.getItem(AZURE_GUEST_STORAGE_KEY)?.trim();
+      if (existing && AZURE_GUEST_UID_PATTERN.test(existing)) {
+        return existing;
+      }
+      const generated = generateAzureGuestUid();
+      window.sessionStorage.setItem(AZURE_GUEST_STORAGE_KEY, generated);
+      return generated;
+    }
+  } catch {
+    // Storage restricted; use valid deterministic institutional Azure Guest UID
+  }
+  return 'azguest-institutional-01';
+}
+
+function buildAzureGuestSessionState(guestUid: string): TerminalSessionState {
+  return {
+    uid: guestUid,
+    displayName: 'Azure Institutional Guest',
+    email: null,
+    isAnonymous: true,
+    isLocalFallbackGuest: false,
+    firebaseReady: true,
+  };
+}
+
+function notifyAzureAuthListeners(state: TerminalSessionState): void {
+  azureAuthListeners.forEach((listener) => {
+    listener(null, state);
+  });
+}
+
 export function subscribeToAuthSession(
   onSession: (user: User | null, state: TerminalSessionState) => void,
 ): Unsubscribe {
+  if (isAzureMode && !firebaseAuth) {
+    azureAuthListeners.add(onSession);
+    if (azureSessionSignedOut) {
+      onSession(null, {
+        uid: null,
+        displayName: null,
+        email: null,
+        isAnonymous: false,
+        isLocalFallbackGuest: false,
+        firebaseReady: true,
+      });
+    } else {
+      const guestUid = getOrCreateAzureGuestUid();
+      onSession(null, buildAzureGuestSessionState(guestUid));
+    }
+    return () => {
+      azureAuthListeners.delete(onSession);
+    };
+  }
+
   if (!firebaseAuth) {
     onSession(null, {
       uid: null,
@@ -160,7 +273,8 @@ export function subscribeToAuthSession(
 }
 
 /**
- * One-Click Institutional Terminal Entry via Firebase Anonymous Auth.
+ * One-Click Institutional Terminal Entry via Firebase Anonymous Auth
+ * (or Azure Institutional Guest session when VITE_CLOUD_PROVIDER=azure).
  * Falls back cleanly to a session-scoped guest terminal identity only when
  * Firebase Web API keys are absent in offline unit-test runs.
  */
@@ -175,6 +289,14 @@ export async function signInTerminalGuest(): Promise<TerminalSessionState> {
       isLocalFallbackGuest: false,
       firebaseReady: true,
     };
+  }
+
+  if (isAzureMode) {
+    azureSessionSignedOut = false;
+    const guestUid = getOrCreateAzureGuestUid();
+    const nextState = buildAzureGuestSessionState(guestUid);
+    notifyAzureAuthListeners(nextState);
+    return nextState;
   }
 
   const localUid = getOrCreateLocalGuestUid();
@@ -193,6 +315,11 @@ export async function signInTerminalGuest(): Promise<TerminalSessionState> {
  */
 export async function signInInstitutionalGoogle(): Promise<TerminalSessionState> {
   if (!firebaseAuth) {
+    if (isAzureMode) {
+      throw new Error(
+        'Azure Institutional Guest authentication is active. Configure Microsoft Entra ID on Azure Container Apps or continue as Guest.',
+      );
+    }
     throw new Error(
       'Firebase Auth Web SDK config is not initialized. Use One-Click Terminal Entry or configure VITE_FIREBASE_API_KEY.',
     );
@@ -213,8 +340,21 @@ export async function signInInstitutionalGoogle(): Promise<TerminalSessionState>
 export async function signOutTerminalSession(): Promise<void> {
   try {
     window.sessionStorage.removeItem(LOCAL_GUEST_STORAGE_KEY);
+    window.sessionStorage.removeItem(AZURE_GUEST_STORAGE_KEY);
   } catch {
     // Ignore storage errors
+  }
+  if (isAzureMode && !firebaseAuth) {
+    azureSessionSignedOut = true;
+    notifyAzureAuthListeners({
+      uid: null,
+      displayName: null,
+      email: null,
+      isAnonymous: false,
+      isLocalFallbackGuest: false,
+      firebaseReady: true,
+    });
+    return;
   }
   if (firebaseAuth?.currentUser) {
     await signOut(firebaseAuth);
@@ -222,6 +362,13 @@ export async function signOutTerminalSession(): Promise<void> {
 }
 
 export async function getCurrentIdToken(forceRefresh = false): Promise<string | null> {
+  if (isAzureMode && !firebaseAuth) {
+    if (azureSessionSignedOut) {
+      return null;
+    }
+    const guestUid = getOrCreateAzureGuestUid();
+    return `azguest:${guestUid}`;
+  }
   if (!firebaseAuth?.currentUser) {
     return null;
   }
@@ -233,6 +380,15 @@ export async function getCurrentIdToken(forceRefresh = false): Promise<string | 
 }
 
 export async function ensureAuthenticatedIdToken(forceRefresh = false): Promise<string | null> {
+  if (isAzureMode && !firebaseAuth) {
+    const wasSignedOut = azureSessionSignedOut;
+    azureSessionSignedOut = false;
+    const guestUid = getOrCreateAzureGuestUid();
+    if (wasSignedOut) {
+      notifyAzureAuthListeners(buildAzureGuestSessionState(guestUid));
+    }
+    return `azguest:${guestUid}`;
+  }
   if (firebaseAuth?.currentUser) {
     try {
       return await firebaseAuth.currentUser.getIdToken(forceRefresh);
@@ -366,7 +522,7 @@ export function resolveApiBaseUrl(): string {
 
 export function resolveWsBaseUrl(): string {
   const configuredWs = import.meta.env.VITE_API_WS_BASE_URL?.trim();
-  if (configuredWs) {
+  if (configuredWs && !(isAzureMode && /\.run\.app\/?$/i.test(configuredWs))) {
     return configuredWs.replace(/\/+$/, '');
   }
   const configuredApi = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -396,7 +552,15 @@ export function resolveAuditMediaUrl(
     return proxyUrl;
   }
   const trimmed = rawUrl.trim();
-  if (trimmed.startsWith('gs://') || (!trimmed.startsWith('http') && !trimmed.startsWith('/'))) {
+  const isUnsignedAzureBlob =
+    isAzureMode &&
+    /^https:\/\/[^/]+\.blob\.core\.windows\.net\//i.test(trimmed) &&
+    !trimmed.includes('sv=');
+  if (
+    trimmed.startsWith('gs://') ||
+    isUnsignedAzureBlob ||
+    (!trimmed.startsWith('http') && !trimmed.startsWith('/'))
+  ) {
     return proxyUrl;
   }
   if (trimmed.startsWith('/api/')) {

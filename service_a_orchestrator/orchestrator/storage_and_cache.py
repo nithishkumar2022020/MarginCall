@@ -205,6 +205,20 @@ def detect_audio_mime_type(filename_or_path: str, audio_bytes: bytes | None = No
     return guessed or "audio/wav"
 
 
+def _get_azure_blob_service_client(cfg: Settings) -> tuple[Any, Any] | tuple[None, None]:
+    """Return ``(BlobServiceClient, blob_module)`` when Azure Blob Storage is configured."""
+    conn_str = cfg.AZURE_STORAGE_CONNECTION_STRING.strip()
+    account_url = cfg.AZURE_STORAGE_ACCOUNT_URL.strip()
+    if not conn_str and not account_url:
+        return None, None
+    blob_mod: Any = importlib.import_module("azure.storage.blob")
+    if conn_str:
+        return blob_mod.BlobServiceClient.from_connection_string(conn_str), blob_mod
+    azure_identity: Any = importlib.import_module("azure.identity")
+    credential = azure_identity.DefaultAzureCredential()
+    return blob_mod.BlobServiceClient(account_url=account_url, credential=credential), blob_mod
+
+
 def persist_and_upload_audit_media(
     audit_id: str,
     *,
@@ -213,7 +227,7 @@ def persist_and_upload_audit_media(
     audio_mime_type: str = "audio/wav",
     settings: Settings | None = None,
 ) -> dict[str, str]:
-    """Persist audit PDF + audio locally for fast Range streaming AND upload to GCS vault."""
+    """Persist audit PDF + audio locally for fast Range streaming AND upload to GCS or Azure Blob vault."""
     cfg = settings or get_settings()
     audio_ext = ".mp3" if "mpeg" in audio_mime_type or "mp3" in audio_mime_type else ".wav"
 
@@ -233,6 +247,46 @@ def persist_and_upload_audit_media(
         "gcs_pdf_uri": "",
         "gcs_audio_uri": "",
     }
+
+    if cfg.CLOUD_PROVIDER == "azure":
+        should_upload_azure = (
+            not cfg.VERICALL_SKIP_GCS_UPLOAD
+            and not cfg.VERICALL_USE_MEMORY_STORE
+            and not cfg.ADK_EVAL_MODE
+            and bool(cfg.AZURE_STORAGE_CONTAINER.strip())
+            and bool(
+                cfg.AZURE_STORAGE_CONNECTION_STRING.strip() or cfg.AZURE_STORAGE_ACCOUNT_URL.strip()
+            )
+        )
+        if should_upload_azure:
+            try:
+                blob_service, blob_mod = _get_azure_blob_service_client(cfg)
+                if blob_service is not None and blob_mod is not None:
+                    container_name = cfg.AZURE_STORAGE_CONTAINER.strip()
+                    container_client = blob_service.get_container_client(container_name)
+                    pdf_blob_name = f"audits/{audit_id}/filing.pdf"
+                    audio_blob_name = f"audits/{audit_id}/audio{audio_ext}"
+
+                    pdf_client = container_client.get_blob_client(pdf_blob_name)
+                    pdf_client.upload_blob(
+                        pdf_bytes,
+                        overwrite=True,
+                        content_settings=blob_mod.ContentSettings(content_type="application/pdf"),
+                    )
+                    audio_client = container_client.get_blob_client(audio_blob_name)
+                    audio_client.upload_blob(
+                        audio_bytes,
+                        overwrite=True,
+                        content_settings=blob_mod.ContentSettings(content_type=audio_mime_type),
+                    )
+                    result["gcs_pdf_uri"] = str(pdf_client.url)
+                    result["gcs_audio_uri"] = str(audio_client.url)
+                    result["azure_pdf_uri"] = str(pdf_client.url)
+                    result["azure_audio_uri"] = str(audio_client.url)
+            except Exception as exc:
+                logger.warning("Azure Blob vault upload skipped for audit %s: %s", audit_id, exc)
+        meta_file.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
 
     should_upload_gcs = (
         not cfg.VERICALL_SKIP_GCS_UPLOAD
@@ -279,26 +333,20 @@ def build_media_part(
     mime_type: str,
     settings: Settings | None = None,
 ) -> types.Part:
-    """Build deterministic ``types.Part.from_uri`` in Enterprise mode, or ``from_bytes`` in BYOK mode."""
+    """Build deterministic ``types.Part.from_uri`` on GCP ``gs://``, or inline ``from_bytes`` otherwise."""
     cfg = settings or get_settings()
-    if cfg.effective_use_enterprise:
-        if gcs_uri and gcs_uri.startswith("gs://"):
-            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
-        if raw_bytes is not None:
-            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
-        if local_path is not None:
-            path_obj = Path(local_path)
-            if path_obj.is_file():
-                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
-    else:
-        if raw_bytes is not None:
-            return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
-        if local_path is not None:
-            path_obj = Path(local_path)
-            if path_obj.is_file():
-                return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
-        if gcs_uri and gcs_uri.startswith("gs://"):
-            return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
+    is_gs_uri = bool(gcs_uri and gcs_uri.startswith("gs://"))
+    if cfg.CLOUD_PROVIDER != "azure" and cfg.effective_use_enterprise and is_gs_uri:
+        return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
+
+    if raw_bytes is not None:
+        return types.Part.from_bytes(data=raw_bytes, mime_type=mime_type)
+    if local_path is not None:
+        path_obj = Path(local_path)
+        if path_obj.is_file():
+            return types.Part.from_bytes(data=path_obj.read_bytes(), mime_type=mime_type)
+    if cfg.CLOUD_PROVIDER != "azure" and is_gs_uri:
+        return types.Part.from_uri(file_uri=gcs_uri, mime_type=mime_type)
     raise ValueError(f"No media source available for mime_type={mime_type}")
 
 
@@ -390,26 +438,58 @@ def load_audit_media_bytes(
                 inferred_ds = ds_candidate  # type: ignore[assignment]
                 break
 
-    # 3. Prefer Google Cloud Storage vault in production (full-duration TTS audio & sealed PDFs),
+    # 3. Prefer cloud vault (Azure Blob Storage or Google Cloud Storage) in production,
     # caching locally for <1ms subsequent Range slices. Skipped in memory/eval offline modes.
-    if not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE and cfg.GCS_VAULT_BUCKET:
+    vault_ids = [audit_id]
+    if inferred_ds is not None and audit_id.lower().startswith(("showcase_", "showcase-")):
+        canonical_showcase_id = f"showcase_{inferred_ds.lower()}"
+        if canonical_showcase_id not in vault_ids:
+            vault_ids.append(canonical_showcase_id)
+
+    candidates: list[str] = []
+    for vid in vault_ids:
+        if kind == "pdf":
+            candidates.append(f"audits/{vid}/filing.pdf")
+        else:
+            candidates.extend([f"audits/{vid}/audio.wav", f"audits/{vid}/audio.mp3"])
+
+    if (
+        cfg.CLOUD_PROVIDER == "azure"
+        and not cfg.VERICALL_USE_MEMORY_STORE
+        and not cfg.ADK_EVAL_MODE
+        and bool(cfg.AZURE_STORAGE_CONTAINER.strip())
+        and bool(cfg.AZURE_STORAGE_CONNECTION_STRING.strip() or cfg.AZURE_STORAGE_ACCOUNT_URL.strip())
+    ):
+        try:
+            blob_service, _ = _get_azure_blob_service_client(cfg)
+            if blob_service is not None:
+                container_client = blob_service.get_container_client(cfg.AZURE_STORAGE_CONTAINER.strip())
+                for blob_name in candidates:
+                    blob_client = container_client.get_blob_client(blob_name)
+                    if blob_client.exists():
+                        data = bytes(blob_client.download_blob().readall())
+                        audit_cache_dir.mkdir(parents=True, exist_ok=True)
+                        local_copy = audit_cache_dir / Path(blob_name).name
+                        local_copy.write_bytes(data)
+                        mime = (
+                            "application/pdf"
+                            if kind == "pdf"
+                            else detect_audio_mime_type(blob_name, data)
+                        )
+                        return data, mime, f"{audit_id}-{Path(blob_name).name}"
+        except Exception as exc:
+            logger.warning("Azure Blob media lookup failed for %s/%s: %s", audit_id, kind, exc)
+    elif (
+        cfg.CLOUD_PROVIDER == "gcp"
+        and not cfg.VERICALL_USE_MEMORY_STORE
+        and not cfg.ADK_EVAL_MODE
+        and cfg.GCS_VAULT_BUCKET
+    ):
         try:
             storage: Any = importlib.import_module("google.cloud.storage")
 
             storage_client = storage.Client(project=cfg.GCP_PROJECT_ID)
             bucket = storage_client.bucket(cfg.GCS_VAULT_BUCKET)
-            vault_ids = [audit_id]
-            if inferred_ds is not None and audit_id.lower().startswith(("showcase_", "showcase-")):
-                canonical_showcase_id = f"showcase_{inferred_ds.lower()}"
-                if canonical_showcase_id not in vault_ids:
-                    vault_ids.append(canonical_showcase_id)
-
-            candidates: list[str] = []
-            for vid in vault_ids:
-                if kind == "pdf":
-                    candidates.append(f"audits/{vid}/filing.pdf")
-                else:
-                    candidates.extend([f"audits/{vid}/audio.wav", f"audits/{vid}/audio.mp3"])
 
             for blob_name in candidates:
                 blob = bucket.blob(blob_name)

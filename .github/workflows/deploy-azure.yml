@@ -1,0 +1,142 @@
+name: Deploy MarginCall to Microsoft Azure (Manual Only)
+run-name: "☁️ [AZURE-DEPLOY] ${{ inputs.dry_run && 'DRY-RUN' || 'LIVE DEPLOY' }} -> rg:${{ inputs.resource_group || 'rg-margincall-prod' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate Bicep, shell scripts, containers, and Azure frontend bundle without mutating Azure'
+        required: false
+        default: true
+        type: boolean
+      resource_group:
+        description: 'Target Azure Resource Group'
+        required: false
+        default: 'rg-margincall-prod'
+        type: string
+      azure_location:
+        description: 'Primary Azure region for Container Apps, Cosmos DB, Storage, and ACR'
+        required: false
+        default: 'centralus'
+        type: string
+      swa_location:
+        description: 'Azure Static Web Apps region (centralus, eastus2, westus2, westeurope, eastasia)'
+        required: false
+        default: 'centralus'
+        type: string
+      environment_name:
+        description: 'GitHub Environment holding Azure OIDC and GEMINI_API_KEY secrets'
+        required: false
+        default: 'azure-prod'
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: azure-deploy-${{ inputs.resource_group || 'rg-margincall-prod' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-azure:
+    name: deploy-azure
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment_name || 'azure-prod' }}
+    env:
+      AZURE_RESOURCE_GROUP: ${{ inputs.resource_group || 'rg-margincall-prod' }}
+      AZURE_LOCATION: ${{ inputs.azure_location || 'centralus' }}
+      AZURE_SWA_LOCATION: ${{ inputs.swa_location || 'centralus' }}
+      AZURE_ENVIRONMENT_NAME: 'prod'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Bicep template and deployment script
+        run: |
+          shellcheck infra/azure/deploy_azure.sh
+          bash -n infra/azure/deploy_azure.sh
+          ./infra/azure/deploy_azure.sh --dry-run
+          az bicep build --file infra/azure/main.bicep --stdout > /tmp/main.arm.json
+          python3 -m json.tool /tmp/main.arm.json > /dev/null
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate Azure-mode Editorial Sheet frontend build (Dry-Run)
+        if: inputs.dry_run == true
+        working-directory: frontend
+        run: |
+          npm ci
+          VITE_CLOUD_PROVIDER=azure \
+          VITE_API_BASE_URL=https://vericall-orchestrator.centralus.azurecontainerapps.io \
+          VITE_API_WS_BASE_URL=wss://vericall-orchestrator.centralus.azurecontainerapps.io \
+          npm run build
+
+      - name: Validate Service B and Service A Dockerfiles (Dry-Run)
+        if: inputs.dry_run == true
+        run: |
+          docker build -f service_b_verifier/Dockerfile -t vericall-math-verifier:dryrun .
+          docker build -f service_a_orchestrator/Dockerfile -t vericall-orchestrator:dryrun .
+
+      - name: Verify required Azure OIDC & Gemini secrets before live deploy
+        if: inputs.dry_run == false
+        env:
+          HAS_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT_ID: ${{ secrets.AZURE_TENANT_ID != '' }}
+          HAS_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}
+          HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          MISSING=()
+          [[ "${HAS_CLIENT_ID}" != "true" ]] && MISSING+=("secrets.AZURE_CLIENT_ID")
+          [[ "${HAS_TENANT_ID}" != "true" ]] && MISSING+=("secrets.AZURE_TENANT_ID")
+          [[ "${HAS_SUBSCRIPTION_ID}" != "true" ]] && MISSING+=("secrets.AZURE_SUBSCRIPTION_ID")
+          [[ "${HAS_GEMINI_KEY}" != "true" ]] && MISSING+=("secrets.GEMINI_API_KEY")
+          if (( ${#MISSING[@]} > 0 )); then
+            echo "::error::Missing required secrets for live Azure deploy: ${MISSING[*]}"
+            exit 1
+          fi
+
+      - name: Authenticate to Microsoft Azure via Federated OIDC
+        if: inputs.dry_run == false
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build ACR images, deploy Bicep IaC, and publish Azure Static Web App
+        id: live_deploy
+        if: inputs.dry_run == false
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          ./infra/azure/deploy_azure.sh
+          DEPLOYMENT_NAME="vericall-${AZURE_ENVIRONMENT_NAME}-${IMAGE_TAG}"
+          ORCH_URL="$(az deployment group show -g "${AZURE_RESOURCE_GROUP}" -n "${DEPLOYMENT_NAME}" --query 'properties.outputs.orchestratorUrl.value' -o tsv)"
+          VERIF_URL="$(az deployment group show -g "${AZURE_RESOURCE_GROUP}" -n "${DEPLOYMENT_NAME}" --query 'properties.outputs.verifierInternalUrl.value' -o tsv)"
+          SWA_HOST="$(az deployment group show -g "${AZURE_RESOURCE_GROUP}" -n "${DEPLOYMENT_NAME}" --query 'properties.outputs.staticWebAppHostname.value' -o tsv)"
+          echo "orchestrator_url=${ORCH_URL}" >> "${GITHUB_OUTPUT}"
+          echo "verifier_internal_url=${VERIF_URL}" >> "${GITHUB_OUTPUT}"
+          echo "swa_url=https://${SWA_HOST}" >> "${GITHUB_OUTPUT}"
+          curl -fsS "${ORCH_URL}/api/healthz"
+
+      - name: Write Deployment Summary
+        run: |
+          {
+            echo "## MarginCall Azure Deployment Summary"
+            echo ""
+            echo "| Setting | Value |"
+            echo "|---|---|"
+            echo "| **Mode** | \`${{ inputs.dry_run && 'DRY-RUN (Zero Azure Mutations)' || 'LIVE DEPLOYMENT' }}\` |"
+            echo "| **Resource Group** | \`${AZURE_RESOURCE_GROUP}\` (\`${AZURE_LOCATION}\`) |"
+            if [[ "${{ inputs.dry_run }}" == "false" ]]; then
+              echo "| **Static Web App** | ${{ steps.live_deploy.outputs.swa_url }} |"
+              echo "| **Orchestrator API** | \`${{ steps.live_deploy.outputs.orchestrator_url }}\` |"
+              echo "| **Internal Verifier** | \`${{ steps.live_deploy.outputs.verifier_internal_url }}\` |"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

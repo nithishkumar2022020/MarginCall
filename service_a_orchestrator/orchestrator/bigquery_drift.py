@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
 from google import genai
 from google.genai import types
 
@@ -302,6 +303,126 @@ def seed_quarterly_corpus_to_bigquery(
     return len(bq_rows)
 
 
+def _query_azure_ai_search_drift(
+    *,
+    clean_ticker: str,
+    jurisdiction: str,
+    combined_probe: str,
+    query_vec: list[float],
+    top_k: int,
+    cfg: Settings,
+) -> list[HistoricalClaimMatch]:
+    """Query Azure AI Search vector index (`api-version=2024-07-01`) via SDK or REST."""
+    endpoint = cfg.AZURE_SEARCH_ENDPOINT.strip().rstrip("/")
+    index_name = cfg.AZURE_SEARCH_INDEX.strip() or "quarterly-corpus"
+    if not endpoint:
+        return []
+
+    safe_ticker = clean_ticker.replace("'", "''")
+    safe_jur = jurisdiction.replace("'", "''")
+    if safe_ticker and safe_jur:
+        odata_filter = f"(ticker eq '{safe_ticker}' or jurisdiction eq '{safe_jur}')"
+    elif safe_ticker:
+        odata_filter = f"ticker eq '{safe_ticker}'"
+    elif safe_jur:
+        odata_filter = f"jurisdiction eq '{safe_jur}'"
+    else:
+        odata_filter = ""
+
+    raw_items: list[dict[str, Any]] = []
+    search_key = cfg.AZURE_SEARCH_KEY.strip()
+
+    # Prefer azure-search-documents SDK if installed, else REST api-version=2024-07-01 via httpx
+    try:
+        search_mod: Any = importlib.import_module("azure.search.documents")
+        models_mod: Any = importlib.import_module("azure.search.documents.models")
+        core_creds: Any = importlib.import_module("azure.core.credentials")
+        if search_key:
+            credential: Any = core_creds.AzureKeyCredential(search_key)
+        else:
+            az_id: Any = importlib.import_module("azure.identity")
+            credential = az_id.DefaultAzureCredential()
+        search_client = search_mod.SearchClient(
+            endpoint=endpoint,
+            index_name=index_name,
+            credential=credential,
+        )
+        vec_query = models_mod.VectorizedQuery(
+            vector=query_vec,
+            k_nearest_neighbors=top_k,
+            fields="embedding",
+        )
+        results_iter = search_client.search(
+            search_text=None,
+            vector_queries=[vec_query],
+            filter=odata_filter or None,
+            top=top_k,
+        )
+        raw_items = [dict(hit) for hit in results_iter]
+    except ImportError:
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if search_key:
+            headers["api-key"] = search_key
+        else:
+            az_id_mod: Any = importlib.import_module("azure.identity")
+            tok = az_id_mod.DefaultAzureCredential().get_token("https://search.azure.com/.default")
+            headers["Authorization"] = f"Bearer {tok.token}"
+
+        url = f"{endpoint}/indexes/{index_name}/docs/search?api-version=2024-07-01"
+        payload: dict[str, Any] = {
+            "count": False,
+            "top": top_k,
+            "select": (
+                "doc_id,ticker,jurisdiction,fiscal_period,speaker_or_section,"
+                "narrative_text,reported_value,unit,metric_category"
+            ),
+            "vectorQueries": [
+                {
+                    "kind": "vector",
+                    "vector": query_vec,
+                    "fields": "embedding",
+                    "k": top_k,
+                }
+            ],
+        }
+        if odata_filter:
+            payload["filter"] = odata_filter
+        with httpx.Client(timeout=10.0) as http_client:
+            resp = http_client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+            body = resp.json()
+            if isinstance(body, dict) and isinstance(body.get("value"), list):
+                raw_items = [item for item in body["value"] if isinstance(item, dict)]
+
+    matches: list[HistoricalClaimMatch] = []
+    for item in raw_items:
+        prior_quote = str(item.get("narrative_text") or "")
+        if not prior_quote:
+            continue
+        score_raw = item.get("@search.score", 0.0)
+        sim = float(score_raw) if score_raw is not None else 0.0
+        raw_rep = item.get("reported_value")
+        rep_val: float | None = None
+        if raw_rep is not None and raw_rep != "":
+            try:
+                rep_val = float(raw_rep)
+            except (TypeError, ValueError):
+                rep_val = None
+        drift_cls = classify_narrative_drift(combined_probe, prior_quote)
+        matches.append(
+            HistoricalClaimMatch(
+                prior_period=str(item.get("fiscal_period") or "Prior Quarter"),
+                speaker_or_section=str(item.get("speaker_or_section") or "Executive"),
+                prior_quote=prior_quote,
+                prior_reported_value=rep_val,
+                unit=str(item["unit"]) if item.get("unit") else None,
+                cosine_similarity=round(max(0.0, min(1.0, sim)), 4),
+                drift_classification=drift_cls,
+            )
+        )
+    return matches
+
+
 def query_historical_drift(
     *,
     ticker: str,
@@ -312,7 +433,7 @@ def query_historical_drift(
     bq_client: Any | None = None,
     genai_client: Any | None = None,
 ) -> HistoricalDriftResult:
-    """Query BigQuery ``VECTOR_SEARCH`` / SQL cosine similarity filtered by ``ticker`` for narrative drift."""
+    """Query BigQuery ``VECTOR_SEARCH`` (GCP) or Azure AI Search (Azure) for narrative drift."""
     cfg = configure_genai_environment(settings)
     clean_ticker = (ticker or "").strip().upper()
     probe_texts = [q.strip() for q in claim_queries if q and q.strip()]
@@ -329,8 +450,27 @@ def query_historical_drift(
 
     matches: list[HistoricalClaimMatch] = []
 
+    if (
+        cfg.CLOUD_PROVIDER == "azure"
+        and bq_client is None
+        and cfg.AZURE_SEARCH_ENDPOINT.strip()
+        and not cfg.VERICALL_USE_MEMORY_STORE
+        and not cfg.ADK_EVAL_MODE
+    ):
+        try:
+            matches = _query_azure_ai_search_drift(
+                clean_ticker=clean_ticker,
+                jurisdiction=jurisdiction,
+                combined_probe=combined_probe,
+                query_vec=query_vec,
+                top_k=top_k,
+                cfg=cfg,
+            )
+        except Exception as exc:
+            logger.warning("Azure AI Search vector query fallback to local history JSONL: %s", exc)
+
     should_query_bq = bq_client is not None or (
-        not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE
+        cfg.CLOUD_PROVIDER == "gcp" and not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE
     )
 
     if should_query_bq:

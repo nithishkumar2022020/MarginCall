@@ -26,7 +26,7 @@ ALLOWED_FEEDBACK_TAGS: frozenset[str] = frozenset(
 
 
 class AuditRepository:
-    """Persists sealed & in-flight AuditReports to Firestore with clean in-memory test fallback."""
+    """Persists sealed & in-flight AuditReports to Firestore or Azure Cosmos DB with memory fallback."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -34,13 +34,14 @@ class AuditRepository:
         self._memory_stage_events: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)
         self._firestore_client: Any | None = None
+        self._cosmos_container: Any | None = None
 
     @property
     def use_memory_only(self) -> bool:
         return bool(self.settings.VERICALL_USE_MEMORY_STORE)
 
     def _get_firestore_client(self) -> Any | None:
-        if self.use_memory_only:
+        if self.use_memory_only or self.settings.CLOUD_PROVIDER == "azure":
             return None
         if self._firestore_client is not None:
             return self._firestore_client
@@ -51,6 +52,32 @@ class AuditRepository:
             return self._firestore_client
         except Exception as exc:
             logger.warning("Firestore client unavailable, falling back to memory store: %s", exc)
+            return None
+
+    def _get_cosmos_container(self) -> Any | None:
+        if self.use_memory_only or self.settings.CLOUD_PROVIDER != "azure":
+            return None
+        endpoint = self.settings.AZURE_COSMOS_ENDPOINT.strip()
+        if not endpoint:
+            return None
+        if self._cosmos_container is not None:
+            return self._cosmos_container
+        try:
+            cosmos_mod: Any = importlib.import_module("azure.cosmos")
+            cosmos_key = self.settings.AZURE_COSMOS_KEY.strip()
+            if cosmos_key:
+                credential: Any = cosmos_key
+            else:
+                azure_identity: Any = importlib.import_module("azure.identity")
+                credential = azure_identity.DefaultAzureCredential()
+            client = cosmos_mod.CosmosClient(endpoint, credential=credential)
+            database = client.get_database_client(self.settings.AZURE_COSMOS_DATABASE)
+            self._cosmos_container = database.get_container_client(self.settings.AZURE_COSMOS_CONTAINER)
+            return self._cosmos_container
+        except Exception as exc:
+            logger.warning(
+                "Azure Cosmos DB container unavailable, falling back to memory store: %s", exc
+            )
             return None
 
     # ------------------------------------------------------------------
@@ -100,6 +127,32 @@ class AuditRepository:
         if audit_id in self._memory_audits:
             self._memory_audits[audit_id]["pipeline_events"] = list(existing)
 
+        cosmos_container = self._get_cosmos_container()
+        if cosmos_container is not None:
+            try:
+
+                def _upsert_cosmos_stage() -> None:
+                    base_doc: dict[str, Any] = {}
+                    try:
+                        existing_doc = cosmos_container.read_item(
+                            item=audit_id,
+                            partition_key=audit_id,
+                        )
+                        if isinstance(existing_doc, dict):
+                            base_doc.update(existing_doc)
+                    except Exception:
+                        if audit_id in self._memory_audits:
+                            base_doc.update(self._memory_audits[audit_id])
+                    base_doc["id"] = audit_id
+                    base_doc["audit_id"] = audit_id
+                    base_doc["pipeline_events"] = list(existing)
+                    base_doc["updated_at_iso"] = datetime.now(timezone.utc).isoformat()
+                    cosmos_container.upsert_item(base_doc)
+
+                await asyncio.to_thread(_upsert_cosmos_stage)
+            except Exception as exc:
+                logger.debug("Cosmos DB stage progression update skipped for %s: %s", audit_id, exc)
+
         client = self._get_firestore_client()
         if client is not None:
             try:
@@ -137,6 +190,16 @@ class AuditRepository:
         self._memory_audits[report.audit_id] = doc_dict
         self._memory_stage_events[report.audit_id] = list(doc_dict.get("pipeline_events", []))
 
+        cosmos_container = self._get_cosmos_container()
+        if cosmos_container is not None:
+            try:
+                cosmos_doc = {"id": report.audit_id, **doc_dict}
+                await asyncio.to_thread(cosmos_container.upsert_item, cosmos_doc)
+            except Exception as exc:
+                logger.warning(
+                    "Cosmos DB save_audit_report fallback to memory for %s: %s", report.audit_id, exc
+                )
+
         client = self._get_firestore_client()
         if client is not None:
             try:
@@ -151,6 +214,25 @@ class AuditRepository:
         return report
 
     async def get_audit_report(self, audit_id: str) -> AuditReport | None:
+        cosmos_container = self._get_cosmos_container()
+        if cosmos_container is not None:
+            try:
+                cosmos_data = await asyncio.to_thread(
+                    cosmos_container.read_item,
+                    item=audit_id,
+                    partition_key=audit_id,
+                )
+                if (
+                    isinstance(cosmos_data, dict)
+                    and "dataset_key" in cosmos_data
+                    and "discrepancy_cards" in cosmos_data
+                ):
+                    report = AuditReport.model_validate(cosmos_data)
+                    self._memory_audits[audit_id] = report.model_dump(mode="json")
+                    return report
+            except Exception as exc:
+                logger.debug("Cosmos DB get_audit_report fallback to memory for %s: %s", audit_id, exc)
+
         client = self._get_firestore_client()
         if client is not None:
             try:
@@ -172,6 +254,45 @@ class AuditRepository:
 
     async def list_audits(self, *, viewer_uid: str | None = None) -> list[AuditReport]:
         reports_by_id: dict[str, AuditReport] = {}
+
+        cosmos_container = self._get_cosmos_container()
+        if cosmos_container is not None:
+            try:
+                showcase_items = await asyncio.to_thread(
+                    lambda: list(
+                        cosmos_container.query_items(
+                            query="SELECT * FROM c WHERE c.is_showcase = true",
+                            enable_cross_partition_query=True,
+                            max_item_count=20,
+                        )
+                    )
+                )
+                for item in showcase_items:
+                    if isinstance(item, dict) and "dataset_key" in item and "discrepancy_cards" in item:
+                        rep = AuditReport.model_validate(item)
+                        reports_by_id[rep.audit_id] = rep
+
+                if viewer_uid:
+                    owner_items = await asyncio.to_thread(
+                        lambda: list(
+                            cosmos_container.query_items(
+                                query="SELECT * FROM c WHERE c.owner_uid = @uid",
+                                parameters=[{"name": "@uid", "value": viewer_uid}],
+                                enable_cross_partition_query=True,
+                                max_item_count=30,
+                            )
+                        )
+                    )
+                    for item in owner_items:
+                        if (
+                            isinstance(item, dict)
+                            and "dataset_key" in item
+                            and "discrepancy_cards" in item
+                        ):
+                            rep = AuditReport.model_validate(item)
+                            reports_by_id[rep.audit_id] = rep
+            except Exception as exc:
+                logger.warning("Cosmos DB list_audits fallback to memory: %s", exc)
 
         client = self._get_firestore_client()
         if client is not None:
@@ -248,7 +369,40 @@ class AuditRepository:
         updated_counts[clean_tag] = int(updated_counts.get(clean_tag, 0)) + 1
 
         updated_report = report.model_copy(update={"feedback_counts": updated_counts})
-        self._memory_audits[audit_id] = updated_report.model_dump(mode="json")
+        updated_doc = updated_report.model_dump(mode="json")
+        self._memory_audits[audit_id] = updated_doc
+
+        cosmos_container = self._get_cosmos_container()
+        if cosmos_container is not None:
+            try:
+
+                def _cosmos_fb_write() -> None:
+                    fb_entry: dict[str, Any] = {
+                        "audit_id": audit_id,
+                        "card_id": card_id or "general",
+                        "tag": clean_tag,
+                        "author_uid": author_uid,
+                        "created_at_iso": datetime.now(timezone.utc).isoformat(),
+                    }
+                    if note:
+                        fb_entry["note"] = note[:500]
+                    cosmos_doc: dict[str, Any] = {"id": audit_id, **updated_doc}
+                    try:
+                        existing_item = cosmos_container.read_item(
+                            item=audit_id,
+                            partition_key=audit_id,
+                        )
+                        if isinstance(existing_item, dict):
+                            history = list(existing_item.get("feedback_entries") or [])
+                            history.append(fb_entry)
+                            cosmos_doc["feedback_entries"] = history
+                    except Exception:
+                        cosmos_doc["feedback_entries"] = [fb_entry]
+                    cosmos_container.upsert_item(cosmos_doc)
+
+                await asyncio.to_thread(_cosmos_fb_write)
+            except Exception as exc:
+                logger.warning("Cosmos DB feedback write fallback to memory for %s: %s", audit_id, exc)
 
         client = self._get_firestore_client()
         if client is not None:

@@ -39,11 +39,49 @@ async def dispatch_audit_job(
     repository: AuditRepository,
     settings: Settings | None = None,
 ) -> str:
-    """Enqueue heavy audit on Cloud Tasks when ``ORCHESTRATOR_PUBLIC_URL`` is configured, else background task."""
+    """Enqueue heavy audit on Cloud Tasks (GCP) or Service Bus (Azure), else local background task."""
     cfg = settings or get_settings()
 
     if (
-        cfg.ORCHESTRATOR_PUBLIC_URL.strip().startswith("https://")
+        cfg.CLOUD_PROVIDER == "azure"
+        and cfg.AZURE_SERVICE_BUS_CONNECTION_STRING.strip()
+        and cfg.AZURE_SERVICE_BUS_QUEUE.strip()
+        and not cfg.VERICALL_USE_MEMORY_STORE
+        and not cfg.ADK_EVAL_MODE
+    ):
+        try:
+            servicebus_mod: Any = importlib.import_module("azure.servicebus")
+
+            def _enqueue_service_bus() -> str:
+                conn_str = cfg.AZURE_SERVICE_BUS_CONNECTION_STRING.strip()
+                queue_name = cfg.AZURE_SERVICE_BUS_QUEUE.strip()
+                headers = inject_trace_headers(
+                    {
+                        "X-VeriCall-Task-Secret": cfg.INTERNAL_TASK_SECRET,
+                    }
+                )
+                sb_client = servicebus_mod.ServiceBusClient.from_connection_string(conn_str)
+                message = servicebus_mod.ServiceBusMessage(
+                    body=payload.model_dump_json(),
+                    content_type="application/json",
+                    subject=payload.audit_id,
+                    application_properties=headers,
+                )
+                with sb_client:
+                    sender = sb_client.get_queue_sender(queue_name=queue_name)
+                    with sender:
+                        sender.send_messages(message)
+                return f"azure-servicebus:{queue_name}:{payload.audit_id}"
+
+            sb_ref = await asyncio.to_thread(_enqueue_service_bus)
+            logger.info("Enqueued Azure Service Bus message %s for audit %s", sb_ref, payload.audit_id)
+            return sb_ref
+        except Exception as exc:
+            logger.warning("Azure Service Bus enqueue fallback to local asyncio task: %s", exc)
+
+    if (
+        cfg.CLOUD_PROVIDER == "gcp"
+        and cfg.ORCHESTRATOR_PUBLIC_URL.strip().startswith("https://")
         and not cfg.VERICALL_USE_MEMORY_STORE
         and not cfg.ADK_EVAL_MODE
     ):

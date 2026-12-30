@@ -255,6 +255,77 @@ async def call_model_armor_sanitize_prompt(
         return False, []
 
 
+async def call_azure_prompt_shields(
+    *,
+    user_prompt: str = "",
+    document_text: str = "",
+    endpoint: str,
+    api_key: str,
+    http_client: httpx.AsyncClient | None = None,
+) -> tuple[bool, bool, list[str]]:
+    """Call Azure AI Content Safety Prompt Shields REST API (`2024-09-01`).
+
+    Endpoint:
+      ``{endpoint}/contentsafety/text:shieldPrompt?api-version=2024-09-01``
+
+    Returns ``(user_attack_detected, doc_attack_detected, finding_labels)``.
+    """
+    clean_endpoint = endpoint.strip().rstrip("/")
+    clean_key = api_key.strip()
+    if not clean_endpoint or not clean_key or (not user_prompt.strip() and not document_text.strip()):
+        return False, False, []
+
+    url = f"{clean_endpoint}/contentsafety/text:shieldPrompt?api-version=2024-09-01"
+    headers = {
+        "Content-Type": "application/json",
+        "Ocp-Apim-Subscription-Key": clean_key,
+    }
+    documents: list[str] = []
+    if document_text.strip():
+        if len(document_text) <= 9_500:
+            documents.append(document_text)
+        else:
+            documents.append(document_text[:9_500])
+            documents.append(document_text[-9_500:])
+
+    payload: dict[str, Any] = {
+        "userPrompt": user_prompt[:9_500] if user_prompt.strip() else "",
+        "documents": documents,
+    }
+
+    try:
+        if http_client is not None:
+            resp = await http_client.post(url, json=payload, headers=headers, timeout=10.0)
+        else:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(url, json=payload, headers=headers)
+
+        if resp.status_code >= 400:
+            logger.warning(
+                "Azure Content Safety Prompt Shields returned HTTP %s",
+                resp.status_code,
+            )
+            return False, False, []
+
+        body: dict[str, Any] = resp.json()
+        user_analysis = body.get("userPromptAnalysis")
+        user_attack = bool(isinstance(user_analysis, dict) and user_analysis.get("attackDetected"))
+        doc_analyses = body.get("documentsAnalysis")
+        doc_attack = bool(
+            isinstance(doc_analyses, list)
+            and any(isinstance(d, dict) and d.get("attackDetected") for d in doc_analyses)
+        )
+        labels: list[str] = []
+        if user_attack:
+            labels.append("azure_prompt_shield:user_prompt_attack")
+        if doc_attack:
+            labels.append("azure_prompt_shield:document_indirect_attack")
+        return user_attack, doc_attack, labels
+    except Exception as exc:
+        logger.warning("Azure Prompt Shields request skipped due to transport error: %s", exc)
+        return False, False, []
+
+
 async def screen_audit_inputs(
     extracted_pdf_text: str,
     *,
@@ -263,7 +334,7 @@ async def screen_audit_inputs(
     settings: Settings | None = None,
     http_client: httpx.AsyncClient | None = None,
 ) -> SecurityScreenResult:
-    """Screen extracted PDF text and user inputs via Model Armor REST API + deterministic shield."""
+    """Screen extracted PDF text and user inputs via Model Armor / Azure Prompt Shields + local shield."""
     cfg = settings or get_settings()
 
     # 1. Screen explicit custom user input strictly (direct override attempts are BLOCKED)
@@ -284,44 +355,71 @@ async def screen_audit_inputs(
 
     findings = list(local_result.findings)
     model_armor_checked = False
-    template_name = cfg.resolved_model_armor_template
 
-    should_call_remote_ma = bool(template_name) and (
-        http_client is not None or (not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE)
-    )
-
-    if should_call_remote_ma:
-        combined_probe = (
-            f"{custom_user_input}\n{extracted_pdf_text}"
-            if custom_user_input.strip()
-            else extracted_pdf_text
-        )
-        ma_matched, ma_labels = await call_model_armor_sanitize_prompt(
-            combined_probe,
-            template_name=template_name,
-            region=cfg.GCP_REGION,
-            http_client=http_client,
-        )
-        model_armor_checked = True
-        for lbl in ma_labels:
-            if lbl not in findings:
-                findings.append(lbl)
-        if ma_matched and custom_user_input.strip():
-            # Check if the user input itself caused the match
-            user_ma_match, _ = await call_model_armor_sanitize_prompt(
-                custom_user_input,
-                template_name=template_name,
-                region=cfg.GCP_REGION,
+    if cfg.CLOUD_PROVIDER == "azure":
+        should_call_azure_ps = bool(
+            cfg.AZURE_CONTENT_SAFETY_ENDPOINT.strip() and cfg.AZURE_CONTENT_SAFETY_KEY.strip()
+        ) and (http_client is not None or (not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE))
+        if should_call_azure_ps:
+            user_attack, _, ps_labels = await call_azure_prompt_shields(
+                user_prompt=custom_user_input,
+                document_text=extracted_pdf_text,
+                endpoint=cfg.AZURE_CONTENT_SAFETY_ENDPOINT,
+                api_key=cfg.AZURE_CONTENT_SAFETY_KEY,
                 http_client=http_client,
             )
-            if user_ma_match:
+            model_armor_checked = True
+            for lbl in ps_labels:
+                if lbl not in findings:
+                    findings.append(lbl)
+            if user_attack and custom_user_input.strip():
                 return SecurityScreenResult(
                     status="BLOCKED",
                     sanitized_text=local_result.sanitized_text,
                     findings=findings,
                     model_armor_checked=True,
-                    blocked_reason="Model Armor blocked adversarial prompt injection in user input.",
+                    blocked_reason=(
+                        "Azure AI Content Safety Prompt Shields blocked adversarial prompt injection in user input."
+                    ),
                 )
+    else:
+        template_name = cfg.resolved_model_armor_template
+        should_call_remote_ma = bool(template_name) and (
+            http_client is not None or (not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE)
+        )
+
+        if should_call_remote_ma:
+            combined_probe = (
+                f"{custom_user_input}\n{extracted_pdf_text}"
+                if custom_user_input.strip()
+                else extracted_pdf_text
+            )
+            ma_matched, ma_labels = await call_model_armor_sanitize_prompt(
+                combined_probe,
+                template_name=template_name,
+                region=cfg.GCP_REGION,
+                http_client=http_client,
+            )
+            model_armor_checked = True
+            for lbl in ma_labels:
+                if lbl not in findings:
+                    findings.append(lbl)
+            if ma_matched and custom_user_input.strip():
+                # Check if the user input itself caused the match
+                user_ma_match, _ = await call_model_armor_sanitize_prompt(
+                    custom_user_input,
+                    template_name=template_name,
+                    region=cfg.GCP_REGION,
+                    http_client=http_client,
+                )
+                if user_ma_match:
+                    return SecurityScreenResult(
+                        status="BLOCKED",
+                        sanitized_text=local_result.sanitized_text,
+                        findings=findings,
+                        model_armor_checked=True,
+                        blocked_reason="Model Armor blocked adversarial prompt injection in user input.",
+                    )
 
     final_status: ModelArmorStatus = "SANITIZED" if findings else "CLEAN"
     return SecurityScreenResult(
@@ -381,7 +479,10 @@ def redact_sensitive_text(
     working = text
 
     should_call_dlp = dlp_client is not None or (
-        cfg.ENABLE_CLOUD_DLP and not cfg.VERICALL_USE_MEMORY_STORE and not cfg.ADK_EVAL_MODE
+        cfg.CLOUD_PROVIDER == "gcp"
+        and cfg.ENABLE_CLOUD_DLP
+        and not cfg.VERICALL_USE_MEMORY_STORE
+        and not cfg.ADK_EVAL_MODE
     )
 
     if should_call_dlp:
