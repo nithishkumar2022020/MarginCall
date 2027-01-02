@@ -14,10 +14,12 @@ COPY shared /build/shared
 COPY service_b_verifier/pyproject.toml /build/service_b_verifier/pyproject.toml
 COPY service_b_verifier/math_verifier /build/service_b_verifier/math_verifier
 
+ARG INSTALL_EXTRAS=""
+
 # Install shared library and Service B via pinned uv into /opt/venv
 RUN pip install --no-cache-dir uv==0.6.6 && \
     uv pip install --python /opt/venv/bin/python --no-cache /build/shared && \
-    uv pip install --python /opt/venv/bin/python --no-cache /build/service_b_verifier
+    uv pip install --python /opt/venv/bin/python --no-cache "/build/service_b_verifier${INSTALL_EXTRAS}"
 
 FROM python:3.12-slim AS runtime
 

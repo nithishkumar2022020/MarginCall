@@ -33,7 +33,7 @@ param geminiApiKey string
 
 @secure()
 @description('Internal HMAC/shared secret between Service A and background workers.')
-param internalTaskSecret string = uniqueString(resourceGroup().id, 'vericall-task-secret', environmentName)
+param internalTaskSecret string = ''
 
 var suffix = toLower(substring(uniqueString(resourceGroup().id, environmentName), 0, 8))
 var storageAccountName = take('vericallst${uniqueString(resourceGroup().id, environmentName)}', 24)
@@ -335,6 +335,10 @@ resource verifierApp 'Microsoft.App/containerApps@2024-03-01' = {
               value: 'false'
             }
             {
+              name: 'GOOGLE_GENAI_USE_VERTEXAI'
+              value: 'false'
+            }
+            {
               name: 'AZURE_CLIENT_ID'
               value: verifierIdentity.properties.clientId
             }
@@ -445,6 +449,14 @@ resource orchestratorApp 'Microsoft.App/containerApps@2024-03-01' = {
             }
             {
               name: 'GOOGLE_GENAI_USE_ENTERPRISE'
+              value: 'false'
+            }
+            {
+              name: 'GOOGLE_GENAI_USE_VERTEXAI'
+              value: 'false'
+            }
+            {
+              name: 'ENABLE_CLOUD_DLP'
               value: 'false'
             }
             {

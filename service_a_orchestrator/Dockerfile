@@ -18,10 +18,12 @@ COPY service_a_orchestrator/orchestrator /build/service_a_orchestrator/orchestra
 ENV VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:${PATH}"
 
+ARG INSTALL_EXTRAS=""
+
 WORKDIR /build/service_a_orchestrator
 RUN uv venv /opt/venv && \
     uv pip install --no-cache /build/shared && \
-    uv pip install --no-cache .
+    uv pip install --no-cache ".${INSTALL_EXTRAS}"
 
 FROM python:3.12-slim AS runtime
 
