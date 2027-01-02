@@ -1,0 +1,63 @@
+name: Build Azure Container Images
+
+on:
+  push:
+    branches:
+      - feat/azure-migration
+    paths:
+      - '.github/workflows/build-azure-images.yml'
+
+permissions:
+  contents: read
+
+env:
+  ACR_LOGIN_SERVER: vericallacre58cba0364.azurecr.io
+  IMAGE_TAG: 519dc98
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ACR_LOGIN_SERVER }}
+          username: 00000000-0000-0000-0000-000000000000
+          password: ${{ secrets.TEMP_ACR_TOKEN }}
+
+      - name: Build and push Service B (vericall-math-verifier)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service_b_verifier/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            INSTALL_EXTRAS=[azure]
+          tags: |
+            ${{ env.ACR_LOGIN_SERVER }}/vericall-math-verifier:${{ env.IMAGE_TAG }}
+            ${{ env.ACR_LOGIN_SERVER }}/vericall-math-verifier:latest
+          cache-from: type=gha,scope=verifier-azure
+          cache-to: type=gha,mode=max,scope=verifier-azure
+
+      - name: Build and push Service A (vericall-orchestrator)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service_a_orchestrator/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            INSTALL_EXTRAS=[azure]
+          tags: |
+            ${{ env.ACR_LOGIN_SERVER }}/vericall-orchestrator:${{ env.IMAGE_TAG }}
+            ${{ env.ACR_LOGIN_SERVER }}/vericall-orchestrator:latest
+          cache-from: type=gha,scope=orchestrator-azure
+          cache-to: type=gha,mode=max,scope=orchestrator-azure
